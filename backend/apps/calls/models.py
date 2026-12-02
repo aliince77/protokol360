@@ -30,4 +30,4 @@ class CallLog(models.Model):
         ordering = ['-created_at']
 
     def __str__(self):
-        return f"{self.contact.name} - {self.call_type} - {self.created_at}"
+        return f"{self.contact} - {self.call_type} - {self.created_at}"

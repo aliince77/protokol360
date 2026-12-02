@@ -41,11 +41,13 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+
     'apps.accounts',
     'apps.institutions',
     "apps.auditlogs",
     "apps.contacts",
     'apps.calls',
+    'apps.meetings',
 ]
 
 MIDDLEWARE = [
