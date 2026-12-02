@@ -1,0 +1,30 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.sqlite3
+
+# JavaScript
+node_modules/
+dist/
+build/
+coverage/
+
+# Local VS Code preference
+.vscode/settings.json
+
+# Generated or user-uploaded files
+backend/media/
+backend/staticfiles/
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db

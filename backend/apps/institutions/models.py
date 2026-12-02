@@ -1,0 +1,19 @@
+from django.db import models
+
+
+class Institution(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    short_name = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    address = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "institutions"
+        ordering = ['name']
+
+    def __str__(self):
+        return self.short_name or self.name
