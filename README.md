@@ -1,6 +1,10 @@
-# protokol360
-Modern Executive Office Management System for Governorates, District Governorships, Municipalities and Public Institutions built with Django, PostgreSQL and Next.js.
+<p align="center">
+  <img src="docs/brand/protokol360-logo.svg" alt="Protokol360 — Kurumun tüm akışı, tek merkezde." width="560">
+</p>
+
 # Protokol360
+
+> **Kurumun tüm akışı, tek merkezde.**
 
 > Kurumlar için modern Özel Kalem, Sekretarya, Protokol, Rehber, Toplantı ve Ajanda Yönetim Sistemi
 
@@ -30,6 +34,26 @@ Proje;
 - Ajanda Yönetimi
 
 ihtiyaçlarını tek noktada toplamayı hedeflemektedir.
+
+---
+
+## Kurumsal Kimlik
+
+<p align="center">
+  <img src="docs/brand/protokol360-mark.svg" alt="Protokol360 amblemi" width="128">
+</p>
+
+- **Ana slogan:** Kurumun tüm akışı, tek merkezde.
+- **Destekleyici mesaj:** Protokolde düzen, yönetimde bütünlük.
+
+| Marka rengi | HEX | Kullanım |
+| --- | --- | --- |
+| Kurumsal lacivert | `#10243A` | Ana renk ve güven vurgusu |
+| Bağlantı turkuazı | `#27A99A` | Etkileşim ve süreklilik |
+| Saten altın | `#C5A66A` | Ölçülü vurgu |
+| Açık yüzey | `#F7F9FC` | Açık zemin ve kontrast |
+
+Logo dosyaları: [yatay logo](docs/brand/protokol360-logo.svg) · [amblem](docs/brand/protokol360-mark.svg) · [kurumsal kimlik rehberi](docs/brand/brand-guide.md)
 
 ---
 
@@ -238,6 +262,10 @@ protokol360/
 ├── infrastructure/
 │
 └── docs/
+    └── brand/
+        ├── brand-guide.md
+        ├── protokol360-logo.svg
+        └── protokol360-mark.svg
 ```
 
 ---

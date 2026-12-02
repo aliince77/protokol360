@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 210" role="img" aria-labelledby="title description">
+  <title id="title">Protokol360</title>
+  <desc id="description">360 derece kurumsal koordinasyonu simgeleyen Protokol360 logosu</desc>
+  <g transform="translate(16 22)">
+    <rect width="160" height="160" rx="36" fill="#10243A"/>
+    <circle cx="80" cy="80" r="54" fill="none" stroke="#27A99A" stroke-width="7"/>
+    <path d="M62 116V44h31c22 0 35 12 35 31s-13 31-35 31H62" fill="none" stroke="#F7F9FC" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+    <circle cx="119" cy="41" r="8" fill="#C5A66A"/>
+  </g>
+  <text x="210" y="98" fill="#10243A" font-family="Inter, Segoe UI, sans-serif" font-size="54" font-weight="750" letter-spacing="1">PROTOKOL</text>
+  <text x="523" y="98" fill="#C5A66A" font-family="Inter, Segoe UI, sans-serif" font-size="54" font-weight="750">360</text>
+  <text x="213" y="137" fill="#16877F" font-family="Inter, Segoe UI, sans-serif" font-size="16" font-weight="650" letter-spacing="2.4">KURUMSAL YÖNETİM PLATFORMU</text>
+  <text x="213" y="174" fill="#526273" font-family="Inter, Segoe UI, sans-serif" font-size="19" font-weight="450">Kurumun tüm akışı, tek merkezde.</text>
+</svg>

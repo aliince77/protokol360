@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title description">
+  <title id="title">Protokol360 simgesi</title>
+  <desc id="description">360 derece kurumsal koordinasyonu ve Protokol360 adının P harfini simgeleyen işaret</desc>
+  <rect width="160" height="160" rx="36" fill="#10243A"/>
+  <circle cx="80" cy="80" r="54" fill="none" stroke="#27A99A" stroke-width="7"/>
+  <path d="M62 116V44h31c22 0 35 12 35 31s-13 31-35 31H62" fill="none" stroke="#F7F9FC" stroke-linecap="round" stroke-linejoin="round" stroke-width="10"/>
+  <circle cx="119" cy="41" r="8" fill="#C5A66A"/>
+</svg>
