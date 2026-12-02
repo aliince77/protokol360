@@ -10,11 +10,14 @@ Protokol360; kamu kurumları ve kurumsal yönetim birimlerinin özel kalem, prot
 
 İkincil iletişim cümlesi: **Protokolde düzen, yönetimde bütünlük.**
 
+Platform tanımı: **Kurumsal yönetim platformu.**
+
 ## Logo
 
 - [Yatay logo](./protokol360-logo.svg): web sitesi, sunumlar ve belgeler için.
 - [Amblem](./protokol360-mark.svg): uygulama simgesi, favicon ve dar alanlar için.
-- Amblemdeki çevre halkası bütünleşik iş akışını, `P` harfi Protokol360'ı, altın düğüm ise koordinasyon noktasını temsil eder.
+- Amblemdeki çevre halkası 360 derece koordinasyonu, yalın `P` harfi ise Protokol360'ı temsil eder.
+- Logo okunaklı ve modern kalması için lacivert, turkuaz ve açık yüzey renkleriyle sınırlandırılmıştır; altın rengi yalnızca ikincil arayüz vurgularında kullanılır.
 
 ## Renk paleti
 

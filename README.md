@@ -45,6 +45,7 @@ ihtiyaçlarını tek noktada toplamayı hedeflemektedir.
 
 - **Ana slogan:** Kurumun tüm akışı, tek merkezde.
 - **Destekleyici mesaj:** Protokolde düzen, yönetimde bütünlük.
+- **Platform tanımı:** Kurumsal yönetim platformu.
 
 | Marka rengi | HEX | Kullanım |
 | --- | --- | --- |
