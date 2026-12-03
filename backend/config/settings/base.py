@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'apps.meetings',
     'apps.agendas',
     'apps.tasks',
+    'apps.dashboard',
 ]
 
 MIDDLEWARE = [
