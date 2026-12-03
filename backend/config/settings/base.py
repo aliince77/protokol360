@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'apps.calls',
     'apps.meetings',
     'apps.agendas',
+    'apps.tasks',
 ]
 
 MIDDLEWARE = [
