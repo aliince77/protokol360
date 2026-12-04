@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCurrentUser } from "./current-user-context";
 import {
   Sheet,
   SheetContent,
@@ -86,10 +87,9 @@ export const navigation: NavigationItem[] = [
   },
   {
     title: "Kullanıcılar",
-    href: null,
+    href: "/users",
     section: "Sistem",
     icon: UsersRound,
-    disabled: true,
   },
   {
     title: "Kurumlar",
@@ -117,6 +117,10 @@ const sections: NavigationSection[] = [
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { user } = useCurrentUser();
+  const canManageUsers =
+    user?.role === "Sistem Yöneticisi" ||
+    user?.role === "Kurum Yöneticisi";
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -147,7 +151,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         className="flex-1 space-y-6 overflow-y-auto px-4 py-6"
       >
         {sections.map((section) => {
-          const items = navigation.filter((item) => item.section === section);
+          const items = navigation.filter(
+            (item) =>
+              item.section === section &&
+              (item.title !== "Kullanıcılar" || canManageUsers)
+          );
 
           return (
             <section key={section} aria-label={section}>

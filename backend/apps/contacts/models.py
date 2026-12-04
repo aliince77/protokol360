@@ -30,6 +30,13 @@ class Contact(models.Model):
         ContactCategory, on_delete=models.SET_NULL, null=True, blank=True)
     institution = models.ForeignKey(
         "institutions.Institution", on_delete=models.SET_NULL, null=True, blank=True)
+    owner_institution = models.ForeignKey(
+        "institutions.Institution",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="owned_contacts",
+    )
 
     class Meta:
         db_table = "contacts"

@@ -96,6 +96,22 @@ amacıyla geliştirilmiştir.
 - JWT Authentication
 - Kurum bazlı erişim kontrolü
 
+### Uygulama Rolleri
+
+| Rol | Yetki kapsamı |
+| --- | --- |
+| Sistem Yöneticisi | Tüm kurumlarda tam erişim ve kullanıcı yönetimi |
+| Kurum Yöneticisi | Kendi kurumunda tam erişim ve kullanıcı yönetimi |
+| Özel Kalem | Kendi kurumunda operasyonel kayıtları yönetme |
+| Personel | Kendi kurumundaki kayıtları görüntüleme |
+| Görüntüleyici | Salt okunur erişim |
+
+Kullanıcı yönetiminde kayıtlar silinmek yerine devre dışı bırakılır. Geçmiş
+rehber ve bağımsız ajanda kayıtlarında kurum sahipliği otomatik atanmaz;
+kurum ataması yapılana kadar bu kayıtlar yalnızca Sistem Yöneticisine görünür.
+Personelin kendisine atanmış görevlerde durum ve yorum güncelleme kuralı, görev
+API'si uygulamaya eklendiğinde devreye alınmalıdır.
+
 ---
 
 ## Kurum Yönetimi

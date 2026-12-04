@@ -5,6 +5,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from apps.accounts.rbac import INSTITUTION_ADMIN, assign_application_role
 from apps.agendas.models import AgendaItem
 from apps.calls.models import CallLog
 from apps.contacts.models import Contact
@@ -24,12 +25,16 @@ class DashboardApiTests(APITestCase):
         self.institution = Institution.objects.create(
             name="Dashboard Test Institution"
         )
+        self.user.institution = self.institution
+        self.user.save(update_fields=["institution"])
+        assign_application_role(self.user, INSTITUTION_ADMIN)
 
     def test_dashboard_returns_metrics_and_todays_meeting_list(self):
         for index in range(6):
             start_time = self.now + timedelta(minutes=index)
             Meeting.objects.create(
                 title=f"Toplantı {index + 1}",
+                institution=self.institution,
                 meeting_date=self.today,
                 start_time=start_time,
                 end_time=start_time + timedelta(minutes=30),
@@ -39,13 +44,35 @@ class DashboardApiTests(APITestCase):
         future_time = self.now + timedelta(days=1)
         Meeting.objects.create(
             title="Yarının toplantısı",
+            institution=self.institution,
             meeting_date=self.today + timedelta(days=1),
             start_time=future_time,
             end_time=future_time + timedelta(minutes=30),
         )
-        contact = Contact.objects.create(first_name="Test")
+        other_institution = Institution.objects.create(name="Other Institution")
+        outsider_time = self.now + timedelta(hours=4)
+        Meeting.objects.create(
+            title="Başka kurum toplantısı",
+            institution=other_institution,
+            meeting_date=self.today,
+            start_time=outsider_time,
+            end_time=outsider_time + timedelta(minutes=30),
+        )
+        contact = Contact.objects.create(
+            first_name="Test", owner_institution=self.institution
+        )
         CallLog.objects.create(
             contact=contact,
+            created_by=self.user,
+            call_type="incoming",
+            status="callback",
+        )
+        outsider_contact = Contact.objects.create(
+            first_name="Başka kurum",
+            owner_institution=other_institution,
+        )
+        CallLog.objects.create(
+            contact=outsider_contact,
             created_by=self.user,
             call_type="incoming",
             status="callback",
@@ -56,20 +83,35 @@ class DashboardApiTests(APITestCase):
             institution=self.institution,
             status="pending",
         )
+        Task.objects.create(
+            title="Diğer kurum görevi",
+            created_by=self.user,
+            institution=other_institution,
+            status="pending",
+        )
         AgendaItem.objects.create(
             title="Bugünkü ajanda",
+            owner_institution=self.institution,
             start_datetime=self.now,
             completed=False,
         )
         AgendaItem.objects.create(
             title="Yarının ajandası",
+            owner_institution=self.institution,
             start_datetime=self.now + timedelta(days=1),
             completed=False,
         )
         AgendaItem.objects.create(
             title="Tamamlanan bugünkü ajanda",
+            owner_institution=self.institution,
             start_datetime=self.now,
             completed=True,
+        )
+        AgendaItem.objects.create(
+            title="Diğer kurum ajandası",
+            owner_institution=other_institution,
+            start_datetime=self.now,
+            completed=False,
         )
 
         response = self.client.get("/api/v1/dashboard/")

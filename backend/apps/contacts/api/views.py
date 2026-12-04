@@ -1,8 +1,14 @@
 from .serializers import ContactSerializer
+from apps.accounts.rbac import (
+    CanManageContacts,
+    IsApplicationUser,
+    is_system_admin,
+    scope_to_institution,
+)
 from apps.contacts.models import Contact, ContactCategory
 from apps.institutions.models import Institution
 from rest_framework import serializers, status, viewsets
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -20,7 +26,13 @@ class ContactOptionCreateSerializer(serializers.Serializer):
 
 
 class ContactOptionsAPIView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsApplicationUser]
+
+    def get_permissions(self):
+        permissions = super().get_permissions()
+        if self.request.method not in SAFE_METHODS:
+            permissions.append(CanManageContacts())
+        return permissions
 
     def get(self, request):
         institutions = Institution.objects.order_by("name").values(
@@ -42,6 +54,16 @@ class ContactOptionsAPIView(APIView):
         name = serializer.validated_data["name"]
 
         if option_type == "institution":
+            if not is_system_admin(request.user):
+                return Response(
+                    {
+                        "detail": (
+                            "Kurum kaydı oluşturma yetkisi yalnızca "
+                            "Sistem Yöneticisindedir."
+                        )
+                    },
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             option, created = Institution.objects.get_or_create(
                 name__iexact=name,
                 defaults={"name": name},
@@ -65,6 +87,32 @@ class ContactOptionsAPIView(APIView):
 
 
 class ContactViewSet(viewsets.ModelViewSet):
-    queryset = Contact.objects.select_related("institution").all()
+    queryset = Contact.objects.select_related(
+        "institution", "owner_institution"
+    ).all()
     serializer_class = ContactSerializer
-    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        permissions = [IsApplicationUser()]
+        if self.request.method not in SAFE_METHODS:
+            permissions.append(CanManageContacts())
+        return permissions
+
+    def get_queryset(self):
+        return scope_to_institution(
+            super().get_queryset(),
+            self.request.user,
+            "owner_institution_id",
+        )
+
+    def perform_create(self, serializer):
+        if is_system_admin(self.request.user):
+            serializer.save()
+        else:
+            serializer.save(owner_institution=self.request.user.institution)
+
+    def perform_update(self, serializer):
+        if is_system_admin(self.request.user):
+            serializer.save()
+        else:
+            serializer.save(owner_institution=self.request.user.institution)

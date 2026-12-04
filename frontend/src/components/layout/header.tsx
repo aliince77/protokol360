@@ -1,6 +1,20 @@
 import { MobileSidebar } from "./sidebar";
+import { useCurrentUser } from "./current-user-context";
 
 export default function Header() {
+  const { user, isLoading, error } = useCurrentUser();
+  const name =
+    [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+    user?.username ||
+    "";
+  const initials =
+    name
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join("")
+      .toLocaleUpperCase("tr-TR") || "?";
+
   return (
     <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
       <div className="flex min-w-0 items-center gap-3">
@@ -16,15 +30,19 @@ export default function Header() {
       </div>
       <div className="ml-4 flex shrink-0 items-center gap-3">
         <div className="hidden text-right sm:block">
-          <p className="text-xs font-semibold text-slate-800">Ali MENTESE</p>
-          <p className="mt-0.5 text-[10px] text-slate-500">Yönetici</p>
+          <p className="text-xs font-semibold text-slate-800">
+            {isLoading ? "Yükleniyor..." : name || "Kullanıcı"}
+          </p>
+          <p className="mt-0.5 text-[10px] text-slate-500">
+            {error ? "Profil alınamadı" : user?.role ?? ""}
+          </p>
         </div>
         <div
-          aria-label="Ali MENTESE kullanıcı profili"
+          aria-label={`${name || "Kullanıcı"} profili`}
           className="flex size-10 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white ring-2 ring-slate-100"
           role="img"
         >
-          AM
+          {initials}
         </div>
       </div>
     </header>

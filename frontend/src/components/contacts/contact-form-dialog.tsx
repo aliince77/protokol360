@@ -24,6 +24,8 @@ interface ContactFormDialogProps {
   errorMessage: string;
   isOpen: boolean;
   isSaving: boolean;
+  canCreateInstitution: boolean;
+  canAssignOwnerInstitution: boolean;
   options: ContactOptions;
   titleOptions: string[];
   onOpenChange: (open: boolean) => void;
@@ -46,6 +48,7 @@ interface ContactFormState {
   is_active: boolean;
   category: string;
   institution: string;
+  owner_institution: string;
 }
 
 function normalizeFirstName(value: string) {
@@ -79,6 +82,7 @@ function getInitialValues(contact: Contact | null): ContactFormState {
     is_active: contact?.is_active ?? true,
     category: contact?.category?.toString() ?? "",
     institution: contact?.institution?.toString() ?? "",
+    owner_institution: contact?.owner_institution?.toString() ?? "",
   };
 }
 
@@ -91,6 +95,8 @@ export function ContactFormDialog({
   errorMessage,
   isOpen,
   isSaving,
+  canCreateInstitution,
+  canAssignOwnerInstitution,
   options,
   titleOptions,
   onOpenChange,
@@ -131,6 +137,13 @@ export function ContactFormDialog({
       is_active: values.is_active,
       category: values.category ? Number(values.category) : null,
       institution: values.institution ? Number(values.institution) : null,
+      ...(canAssignOwnerInstitution
+        ? {
+            owner_institution: values.owner_institution
+              ? Number(values.owner_institution)
+              : null,
+          }
+        : {}),
     });
   }
 
@@ -435,8 +448,34 @@ export function ContactFormDialog({
                     ))}
                   </select>
                 </label>
-                {renderOptionCreator("institution", "Kurum")}
+                {canCreateInstitution &&
+                  renderOptionCreator("institution", "Kurum")}
               </div>
+
+              {canAssignOwnerInstitution && (
+                <label
+                  className="space-y-2 text-sm font-medium text-slate-700"
+                  htmlFor="contact-owner-institution"
+                >
+                  <span>Kayıt sahibi kurum</span>
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    id="contact-owner-institution"
+                    onChange={(event) =>
+                      updateTextField("owner_institution", event.target.value)
+                    }
+                    value={values.owner_institution}
+                  >
+                    <option value="">Yalnızca Sistem Yöneticisi</option>
+                    {options.institutions.map((institution) => (
+                      <option key={institution.id} value={institution.id}>
+                        {institution.name}
+                        {institution.is_active === false ? " (Pasif)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <div className="space-y-2">
                 <label

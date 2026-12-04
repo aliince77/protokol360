@@ -13,6 +13,7 @@ export interface Contact {
   is_active: boolean;
   category: number | null;
   institution: number | null;
+  owner_institution: number | null;
   institution_name: string | null;
 }
 
@@ -41,6 +42,7 @@ export interface ContactPayload {
   is_active: boolean;
   category: number | null;
   institution: number | null;
+  owner_institution?: number | null;
 }
 
 export async function getContacts(): Promise<Contact[]> {

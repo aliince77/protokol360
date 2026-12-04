@@ -3,6 +3,7 @@ from django.test import SimpleTestCase
 from django.urls import resolve
 from rest_framework import status
 from rest_framework.test import APITestCase
+from apps.accounts.rbac import PRIVATE_SECRETARY, SYSTEM_ADMIN, assign_application_role
 from apps.contacts.models import Contact, ContactCategory
 from apps.institutions.models import Institution
 
@@ -22,8 +23,11 @@ class ContactApiRoutingTests(SimpleTestCase):
 class ContactApiTests(APITestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(username="contacts-test-user")
-        self.client.force_authenticate(user=user)
         self.institution = Institution.objects.create(name="Test Institution")
+        user.institution = self.institution
+        user.save(update_fields=["institution"])
+        assign_application_role(user, PRIVATE_SECRETARY)
+        self.client.force_authenticate(user=user)
         self.category = ContactCategory.objects.create(name="Test Category")
 
     def test_contacts_can_be_created_read_updated_and_deleted(self):
@@ -48,6 +52,10 @@ class ContactApiTests(APITestCase):
         self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
         contact_id = create_response.data["id"]
         self.assertEqual(
+            Contact.objects.get(pk=contact_id).owner_institution_id,
+            self.institution.pk,
+        )
+        self.assertEqual(
             create_response.data["institution_name"], "Test Institution"
         )
 
@@ -71,6 +79,66 @@ class ContactApiTests(APITestCase):
         self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Contact.objects.filter(pk=contact_id).exists())
 
+    def test_contact_list_only_includes_records_owned_by_users_institution(self):
+        other_institution = Institution.objects.create(name="Other Institution")
+        Contact.objects.create(
+            first_name="Visible",
+            owner_institution=self.institution,
+        )
+        Contact.objects.create(
+            first_name="Private",
+            owner_institution=other_institution,
+        )
+        Contact.objects.create(first_name="Unassigned")
+
+        response = self.client.get("/api/v1/contacts/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [contact["first_name"] for contact in response.data],
+            ["Visible"],
+        )
+
+    def test_viewer_can_read_contacts_but_cannot_change_them(self):
+        viewer = get_user_model().objects.create_user(
+            username="contacts-viewer",
+            institution=self.institution,
+        )
+        assign_application_role(viewer, "Görüntüleyici")
+        self.client.force_authenticate(user=viewer)
+
+        read_response = self.client.get("/api/v1/contacts/")
+        write_response = self.client.post(
+            "/api/v1/contacts/",
+            {"first_name": "Denied"},
+            format="json",
+        )
+
+        self.assertEqual(read_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(write_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_system_admin_can_assign_contact_to_an_institution(self):
+        system_admin = get_user_model().objects.create_superuser(
+            username="contact-owner-admin",
+            password="Str0ng-password!",
+        )
+        self.client.force_authenticate(user=system_admin)
+
+        response = self.client.post(
+            "/api/v1/contacts/",
+            {
+                "first_name": "Kuruma Atanan",
+                "owner_institution": self.institution.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            Contact.objects.get(pk=response.data["id"]).owner_institution_id,
+            self.institution.pk,
+        )
+
     def test_contact_options_return_institutions_and_categories(self):
         response = self.client.get("/api/v1/contacts/options/")
 
@@ -91,6 +159,11 @@ class ContactApiTests(APITestCase):
         )
 
     def test_contact_options_can_create_institutions_and_categories(self):
+        system_admin = get_user_model().objects.create_superuser(
+            username="system-admin",
+            password="Str0ng-password!",
+        )
+        self.client.force_authenticate(user=system_admin)
         institution_response = self.client.post(
             "/api/v1/contacts/options/",
             {"type": "institution", "name": "New Institution"},

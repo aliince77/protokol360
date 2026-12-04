@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog";
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
+import { useCurrentUser } from "@/components/layout/current-user-context";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -73,6 +74,12 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export default function ContactsPage() {
   const router = useRouter();
+  const { user } = useCurrentUser();
+  const canManageContacts = [
+    "Sistem Yöneticisi",
+    "Kurum Yöneticisi",
+    "Özel Kalem",
+  ].includes(user?.role ?? "");
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [options, setOptions] = useState<ContactOptions>({
     institutions: [],
@@ -350,14 +357,16 @@ export default function ContactsPage() {
             <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
             {contacts.length.toLocaleString("tr-TR")} kişi
           </div>
-          <Button
-            className="gap-2"
-            onClick={openCreateForm}
-            type="button"
-          >
-            <Plus aria-hidden="true" />
-            Yeni kişi
-          </Button>
+          {canManageContacts && (
+            <Button
+              className="gap-2"
+              onClick={openCreateForm}
+              type="button"
+            >
+              <Plus aria-hidden="true" />
+              Yeni kişi
+            </Button>
+          )}
         </div>
       </header>
 
@@ -408,9 +417,11 @@ export default function ContactsPage() {
                 <TableHead className="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
                   Cep Telefonu
                 </TableHead>
-                <TableHead className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
-                  İşlemler
-                </TableHead>
+                {canManageContacts && (
+                  <TableHead className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                    İşlemler
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -453,8 +464,9 @@ export default function ContactsPage() {
                   <TableCell className="px-6 py-4 text-slate-600">
                     {formatPhoneNumber(contact.mobile_phone) || "—"}
                   </TableCell>
-                  <TableCell className="px-6 py-4">
-                    <div className="flex justify-end gap-1">
+                  {canManageContacts && (
+                    <TableCell className="px-6 py-4">
+                      <div className="flex justify-end gap-1">
                       <Button
                         aria-label={`${getFullName(contact)} kaydını düzenle`}
                         onClick={() => openEditForm(contact)}
@@ -476,13 +488,17 @@ export default function ContactsPage() {
                       >
                         <Trash2 aria-hidden="true" className="text-red-600" />
                       </Button>
-                    </div>
-                  </TableCell>
+                      </div>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
               {filteredContacts.length === 0 && (
                 <TableRow>
-                  <TableCell className="px-6 py-14 text-center" colSpan={6}>
+                  <TableCell
+                    className="px-6 py-14 text-center"
+                    colSpan={canManageContacts ? 6 : 5}
+                  >
                     <ContactRound
                       aria-hidden="true"
                       className="mx-auto mb-3 size-8 text-slate-300"
@@ -519,6 +535,8 @@ export default function ContactsPage() {
         errorMessage={formError}
         isOpen={isFormOpen}
         isSaving={isSaving}
+        canCreateInstitution={user?.role === "Sistem Yöneticisi"}
+        canAssignOwnerInstitution={user?.role === "Sistem Yöneticisi"}
         onOpenChange={handleFormOpenChange}
         onSave={handleSaveContact}
         onCreateOption={handleCreateContactOption}
