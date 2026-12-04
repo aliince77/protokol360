@@ -1,0 +1,255 @@
+"use client";
+
+import axios from "axios";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ContactRound, Search } from "lucide-react";
+import { isAuthenticated } from "@/lib/auth";
+import { getContacts, type Contact } from "@/services/contacts";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+function getFullName(contact: Contact) {
+  return [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+}
+
+function getInitials(contact: Contact) {
+  const initials = `${contact.first_name.charAt(0)}${contact.last_name?.charAt(0) ?? ""}`;
+  return initials.toLocaleUpperCase("tr-TR") || "K";
+}
+
+export default function ContactsPage() {
+  const router = useRouter();
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [search, setSearch] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace("/login");
+      return;
+    }
+
+    let isMounted = true;
+
+    async function loadContacts() {
+      try {
+        const response = await getContacts();
+        if (isMounted) {
+          setContacts(response);
+        }
+      } catch (error: unknown) {
+        if (!isMounted) {
+          return;
+        }
+
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+          window.localStorage.removeItem("access");
+          window.localStorage.removeItem("refresh");
+          router.replace("/login");
+          return;
+        }
+
+        const responseMessage = axios.isAxiosError<{ detail?: string }>(error)
+          ? error.response?.data?.detail
+          : undefined;
+        setErrorMessage(
+          responseMessage ?? "Rehber kayıtları yüklenemedi. Lütfen tekrar deneyin."
+        );
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadContacts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [router]);
+
+  const filteredContacts = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase("tr-TR");
+    if (!query) {
+      return contacts;
+    }
+
+    return contacts.filter((contact) =>
+      [
+        getFullName(contact),
+        contact.title ?? "",
+        contact.institution_name ?? "",
+        contact.email ?? "",
+        contact.phone ?? "",
+        contact.mobile_phone ?? "",
+      ].some((value) => value.toLocaleLowerCase("tr-TR").includes(query))
+    );
+  }, [contacts, search]);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div className="space-y-2">
+          <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+          <div className="h-8 w-40 animate-pulse rounded bg-slate-200" />
+        </div>
+        <Card>
+          <CardContent className="space-y-5 py-5">
+            <div className="h-10 w-full animate-pulse rounded-lg bg-slate-100" />
+            {Array.from({ length: 5 }, (_, index) => (
+              <div
+                key={index}
+                className="h-12 animate-pulse rounded-lg bg-slate-100"
+              />
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (errorMessage) {
+    return (
+      <Card className="border-red-200">
+        <CardHeader>
+          <CardTitle className="text-red-800">Rehber yüklenemedi</CardTitle>
+          <CardDescription role="alert">{errorMessage}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-semibold text-[#16877F]">İletişim Yönetimi</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
+            Rehber
+          </h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Kurumunuzun kişi kayıtlarını tek yerde görüntüleyin.
+          </p>
+        </div>
+        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
+          <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
+          {contacts.length.toLocaleString("tr-TR")} kişi
+        </div>
+      </header>
+
+      <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        <CardHeader>
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="text-base font-semibold text-slate-900">
+                Kişi listesi
+              </CardTitle>
+              <CardDescription>
+                Ad, ünvan, kurum veya telefon numarasına göre arayın.
+              </CardDescription>
+            </div>
+            <div className="relative w-full md:max-w-sm">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                aria-label="Rehberde ara"
+                className="h-10 rounded-xl border-slate-200 bg-white pl-9"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Rehberde ara..."
+                type="search"
+                value={search}
+              />
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="px-0 pb-0">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left text-sm">
+              <thead className="border-y border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-6 py-3.5" scope="col">Ad Soyad</th>
+                  <th className="px-4 py-3.5" scope="col">Ünvan</th>
+                  <th className="px-4 py-3.5" scope="col">Kurum</th>
+                  <th className="px-4 py-3.5" scope="col">Telefon</th>
+                  <th className="px-6 py-3.5" scope="col">Cep Telefonu</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredContacts.map((contact) => (
+                  <tr
+                    key={contact.id}
+                    className="transition-colors hover:bg-slate-50/80"
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-semibold text-teal-800">
+                          {getInitials(contact)}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-slate-800">
+                            {getFullName(contact)}
+                          </span>
+                          {contact.email && (
+                            <span className="mt-0.5 block truncate text-xs text-slate-500">
+                              {contact.email}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-slate-600">
+                      {contact.title || "—"}
+                    </td>
+                    <td className="px-4 py-4 text-slate-600">
+                      {contact.institution_name || "—"}
+                    </td>
+                    <td className="px-4 py-4 text-slate-600">
+                      {contact.phone || "—"}
+                    </td>
+                    <td className="px-6 py-4 text-slate-600">
+                      {contact.mobile_phone || "—"}
+                    </td>
+                  </tr>
+                ))}
+                {filteredContacts.length === 0 && (
+                  <tr>
+                    <td className="px-6 py-14 text-center" colSpan={5}>
+                      <ContactRound
+                        aria-hidden="true"
+                        className="mx-auto mb-3 size-8 text-slate-300"
+                        strokeWidth={1.5}
+                      />
+                      <p className="font-medium text-slate-700">
+                        {contacts.length === 0
+                          ? "Henüz kişi kaydı bulunmuyor."
+                          : "Aramanızla eşleşen kişi bulunamadı."}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        {contacts.length === 0
+                          ? "Kişi kayıtları eklendiğinde burada listelenecek."
+                          : "Farklı bir arama terimi deneyin."}
+                      </p>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-slate-100 px-6 py-3">
+            <p className="text-xs text-slate-500">
+              {filteredContacts.length === contacts.length
+                ? `${contacts.length.toLocaleString("tr-TR")} kayıt`
+                : `${filteredContacts.length.toLocaleString("tr-TR")} / ${contacts.length.toLocaleString("tr-TR")} kayıt`}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

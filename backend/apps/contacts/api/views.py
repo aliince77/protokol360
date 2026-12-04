@@ -5,6 +5,6 @@ from rest_framework.permissions import IsAuthenticated
 
 
 class ContactViewSet(viewsets.ModelViewSet):
-    queryset = Contact.objects.all()
+    queryset = Contact.objects.select_related("institution").all()
     serializer_class = ContactSerializer
     permission_classes = [IsAuthenticated]
