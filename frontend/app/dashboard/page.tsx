@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { isAuthenticated } from "@/lib/auth";
+import { useCurrentUser } from "@/components/layout/current-user-context";
 import { getDashboard, type DashboardData } from "@/services/dashboard";
 
 type DashboardMetric = {
@@ -34,6 +35,7 @@ type DashboardMetric = {
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { user } = useCurrentUser();
   const [data, setData] = useState<DashboardData | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -134,12 +136,16 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div className="mb-6">
-        <p className="text-sm font-semibold text-[#16877F]">Genel Bakış</p>
+        <p className="text-sm font-semibold text-[#16877F]">
+          {user?.institution_name || "Genel Bakış"}
+        </p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
           Dashboard
         </h1>
         <p className="mt-2 text-sm text-slate-500">
-          Kurumunuzun iş akışına ait güncel özet.
+          {user?.institution_name
+            ? `${user.institution_name} iş akışına ait güncel özet.`
+            : "Kurumunuzun iş akışına ait güncel özet."}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

@@ -140,8 +140,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <span className="block text-[15px] font-bold tracking-tight text-slate-900">
             PROTOKOL<span className="text-[#16877F]">360</span>
           </span>
-          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-            Yönetim Platformu
+          <span className="mt-0.5 block truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+            {user?.institution_name || "Yönetim Platformu"}
           </span>
         </span>
       </Link>
@@ -227,8 +227,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="shrink-0 border-t border-slate-100 px-6 py-4">
-        <p className="text-[10px] font-medium tracking-wide text-slate-400">
-          PROTOKOL360 · KURUMSAL
+        <p className="truncate text-[10px] font-medium tracking-wide text-slate-400">
+          {user?.institution_name
+            ? `${user.institution_name} · PROTOKOL360`
+            : "PROTOKOL360 · KURUMSAL"}
         </p>
       </div>
     </div>

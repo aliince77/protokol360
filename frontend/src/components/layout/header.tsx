@@ -35,10 +35,19 @@ export default function Header() {
         <MobileSidebar />
         <div className="min-w-0">
           <p className="truncate text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-            Protokol360 <span className="px-1 text-slate-300">/</span> Kurum Paneli
+            Protokol360 <span className="px-1 text-slate-300">/</span>{" "}
+            {user?.institution_name ? "Kurum Yönetim Portalı" : "Kurum Paneli"}
           </p>
-          <p className="mt-1 truncate text-sm font-semibold text-slate-800">
-            Yönetim Merkezi
+          <p className="mt-1 flex items-center gap-1.5 truncate text-sm font-semibold text-slate-800">
+            {user?.institution_name && (
+              <Building2
+                aria-hidden="true"
+                className="size-4 shrink-0 text-[#16877F]"
+              />
+            )}
+            <span className="truncate">
+              {user?.institution_name || "Yönetim Merkezi"}
+            </span>
           </p>
         </div>
       </div>

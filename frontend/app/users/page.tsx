@@ -255,7 +255,9 @@ export default function UsersPage() {
             <div>
               <CardTitle className="text-base">Yeni kullanıcı</CardTitle>
               <CardDescription className="mt-1">
-                Kullanıcı oluşturun ve kurum içindeki rolünü belirleyin.
+                {user?.institution_name && !isSystemAdmin
+                  ? `${user.institution_name} için kullanıcı oluşturun ve rolünü belirleyin.`
+                  : "Kullanıcı oluşturun ve kurum içindeki rolünü belirleyin."}
               </CardDescription>
             </div>
           </div>
