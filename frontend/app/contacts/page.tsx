@@ -12,6 +12,14 @@ import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import { Input } from "@/components/ui/input";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   createContact,
   createContactOption,
   deleteContact,
@@ -382,109 +390,119 @@ export default function ContactsPage() {
         </CardHeader>
 
         <CardContent className="px-0 pb-0">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-left text-sm">
-              <thead className="border-y border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-6 py-3.5" scope="col">Ad Soyad</th>
-                  <th className="px-4 py-3.5" scope="col">Ünvan</th>
-                  <th className="px-4 py-3.5" scope="col">Kurum</th>
-                  <th className="px-4 py-3.5" scope="col">Telefon</th>
-                  <th className="px-6 py-3.5" scope="col">Cep Telefonu</th>
-                  <th className="px-6 py-3.5 text-right" scope="col">İşlemler</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredContacts.map((contact) => (
-                  <tr
-                    key={contact.id}
-                    className="transition-colors hover:bg-slate-50/80"
-                  >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-semibold text-teal-800">
-                          {getInitials(contact)}
+          <Table className="min-w-[900px] text-left">
+            <TableHeader className="border-y border-slate-100 bg-slate-50/80">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  Ad Soyad
+                </TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  Ünvan
+                </TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  Kurum
+                </TableHead>
+                <TableHead className="px-4 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  Telefon
+                </TableHead>
+                <TableHead className="px-6 py-3.5 text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  Cep Telefonu
+                </TableHead>
+                <TableHead className="px-6 py-3.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500" scope="col">
+                  İşlemler
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredContacts.map((contact) => (
+                <TableRow
+                  key={contact.id}
+                  className="transition-colors hover:bg-slate-50/80"
+                >
+                  <TableCell className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-teal-50 text-xs font-semibold text-teal-800">
+                        {getInitials(contact)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold text-slate-800">
+                          {getFullName(contact)}
                         </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold text-slate-800">
-                            {getFullName(contact)}
+                        {!contact.is_active && (
+                          <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            Pasif
                           </span>
-                          {!contact.is_active && (
-                            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                              Pasif
-                            </span>
-                          )}
-                          {contact.email && (
-                            <span className="mt-0.5 block truncate text-xs text-slate-500">
-                              {contact.email}
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-4 text-slate-600">
-                      {contact.title || "—"}
-                    </td>
-                    <td className="px-4 py-4 text-slate-600">
-                      {contact.institution_name || "—"}
-                    </td>
-                    <td className="px-4 py-4 text-slate-600">
-                      {formatPhoneNumber(contact.phone) || "—"}
-                    </td>
-                    <td className="px-6 py-4 text-slate-600">
-                      {formatPhoneNumber(contact.mobile_phone) || "—"}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          aria-label={`${getFullName(contact)} kaydını düzenle`}
-                          onClick={() => openEditForm(contact)}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                        <Button
-                          aria-label={`${getFullName(contact)} kaydını sil`}
-                          onClick={() => {
-                            setContactToDelete(contact);
-                            setDeleteError("");
-                          }}
-                          size="icon-sm"
-                          type="button"
-                          variant="ghost"
-                        >
-                          <Trash2 aria-hidden="true" className="text-red-600" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {filteredContacts.length === 0 && (
-                  <tr>
-                    <td className="px-6 py-14 text-center" colSpan={6}>
-                      <ContactRound
-                        aria-hidden="true"
-                        className="mx-auto mb-3 size-8 text-slate-300"
-                        strokeWidth={1.5}
-                      />
-                      <p className="font-medium text-slate-700">
-                        {contacts.length === 0
-                          ? "Henüz kişi kaydı bulunmuyor."
-                          : "Aramanızla eşleşen kişi bulunamadı."}
-                      </p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        {contacts.length === 0
-                          ? "Kişi kayıtları eklendiğinde burada listelenecek."
-                          : "Farklı bir arama terimi deneyin."}
-                      </p>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                        )}
+                        {contact.email && (
+                          <span className="mt-0.5 block truncate text-xs text-slate-500">
+                            {contact.email}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-4 py-4 text-slate-600">
+                    {contact.title || "—"}
+                  </TableCell>
+                  <TableCell className="px-4 py-4 text-slate-600">
+                    {contact.institution_name || "—"}
+                  </TableCell>
+                  <TableCell className="px-4 py-4 text-slate-600">
+                    {formatPhoneNumber(contact.phone) || "—"}
+                  </TableCell>
+                  <TableCell className="px-6 py-4 text-slate-600">
+                    {formatPhoneNumber(contact.mobile_phone) || "—"}
+                  </TableCell>
+                  <TableCell className="px-6 py-4">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        aria-label={`${getFullName(contact)} kaydını düzenle`}
+                        onClick={() => openEditForm(contact)}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Pencil aria-hidden="true" />
+                      </Button>
+                      <Button
+                        aria-label={`${getFullName(contact)} kaydını sil`}
+                        onClick={() => {
+                          setContactToDelete(contact);
+                          setDeleteError("");
+                        }}
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                      >
+                        <Trash2 aria-hidden="true" className="text-red-600" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {filteredContacts.length === 0 && (
+                <TableRow>
+                  <TableCell className="px-6 py-14 text-center" colSpan={6}>
+                    <ContactRound
+                      aria-hidden="true"
+                      className="mx-auto mb-3 size-8 text-slate-300"
+                      strokeWidth={1.5}
+                    />
+                    <p className="font-medium text-slate-700">
+                      {contacts.length === 0
+                        ? "Henüz kişi kaydı bulunmuyor."
+                        : "Aramanızla eşleşen kişi bulunamadı."}
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {contacts.length === 0
+                        ? "Kişi kayıtları eklendiğinde burada listelenecek."
+                        : "Farklı bir arama terimi deneyin."}
+                    </p>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
           <div className="border-t border-slate-100 px-6 py-3">
             <p className="text-xs text-slate-500">
               {filteredContacts.length === contacts.length
