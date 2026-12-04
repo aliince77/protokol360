@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Building2,
   CalendarDays,
   ClipboardCheck,
   Clock3,
@@ -135,18 +136,16 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="mb-6">
-        <p className="text-sm font-semibold text-[#16877F]">
-          {user?.institution_name || "Genel Bakış"}
-        </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
-          Dashboard
-        </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          {user?.institution_name
-            ? `${user.institution_name} iş akışına ait güncel özet.`
-            : "Kurumunuzun iş akışına ait güncel özet."}
-        </p>
+      <div className="mb-6 flex items-center gap-3.5">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-teal-200/70 bg-teal-50 text-[#16877F] shadow-xs">
+          <Building2 aria-hidden="true" className="size-5" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-bold tracking-tight text-[#16877F] sm:text-3xl">
+            {user?.institution_name || "Genel Bakış"}
+          </h1>
+          <div className="mt-1.5 h-1 w-16 rounded-full bg-gradient-to-r from-[#16877F] to-[#C5A66A]" />
+        </div>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => {
