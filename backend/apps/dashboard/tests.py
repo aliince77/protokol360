@@ -152,3 +152,31 @@ class DashboardApiTests(APITestCase):
             self.today,
         )
         self.assertIn("start_time", response.data["today_meetings_list"][0])
+
+    def test_dashboard_calendar_returns_meetings_agendas_and_tasks_with_due_date(self):
+        Meeting.objects.create(
+            title="Takvim toplantısı",
+            institution=self.institution,
+            meeting_date=self.today,
+            start_time=self.now,
+            end_time=self.now + timedelta(minutes=30),
+        )
+        AgendaItem.objects.create(
+            title="Takvim ajanda kaydı",
+            owner_institution=self.institution,
+            start_datetime=self.now,
+        )
+        Task.objects.create(
+            title="Vadeli görev",
+            created_by=self.user,
+            institution=self.institution,
+            due_date=self.today,
+            status="pending",
+        )
+
+        res = self.client.get(
+            f"/api/v1/dashboard/calendar/?start_date={self.today.isoformat()}&end_date={self.today.isoformat()}"
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        types = {item["type"] for item in res.data}
+        self.assertEqual(types, {"meeting", "agenda", "task"})

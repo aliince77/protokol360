@@ -37,6 +37,7 @@ import { isAuthenticated } from "@/lib/auth";
 import {
   cancelMeeting,
   createMeeting,
+  getMeetingLocations,
   getMeetings,
   updateMeeting,
   type Meeting,
@@ -118,6 +119,7 @@ export default function MeetingsPage() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
+  const [locations, setLocations] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [formError, setFormError] = useState("");
@@ -146,15 +148,18 @@ export default function MeetingsPage() {
 
     async function loadMeetings() {
       try {
-        const [meetingList, contactList, contactOptions] = await Promise.all([
-          getMeetings(),
-          getContacts(),
-          getContactOptions(),
-        ]);
+        const [meetingList, contactList, contactOptions, locationList] =
+          await Promise.all([
+            getMeetings(),
+            getContacts(),
+            getContactOptions(),
+            getMeetingLocations(),
+          ]);
         if (isMounted) {
           setMeetings(meetingList);
           setContacts(contactList);
           setInstitutions(contactOptions.institutions);
+          setLocations(locationList);
         }
       } catch (error: unknown) {
         if (!isMounted) {
@@ -533,12 +538,16 @@ export default function MeetingsPage() {
         contacts={contacts}
         errorMessage={formError}
         institutions={institutions}
+        locations={locations}
         isOpen={isFormOpen}
         isSaving={isSaving}
-        isSystemAdmin={isSystemAdmin}
+        isSystemAdmin={isSystemAdmin && !user?.institution_id}
         meeting={selectedMeeting}
         onOpenChange={handleFormOpenChange}
         onSave={handleSaveMeeting}
+        onContactCreated={(contact) =>
+          setContacts((prev) => [contact, ...prev])
+        }
       />
       <MeetingCancelDialog
         errorMessage={cancelError}

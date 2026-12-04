@@ -2,10 +2,9 @@
 
 import axios from "axios";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   CalendarDays,
   ClipboardCheck,
   Clock3,
@@ -21,9 +20,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { AgendaCalendarPanel } from "@/components/dashboard/agenda-calendar-panel";
 import { isAuthenticated } from "@/lib/auth";
-import { useCurrentUser } from "@/components/layout/current-user-context";
-import { getDashboard, type DashboardData } from "@/services/dashboard";
+import {
+  getDashboard,
+  type DashboardData,
+  type DashboardPeriod,
+} from "@/services/dashboard";
 
 type DashboardMetric = {
   title: string;
@@ -34,12 +37,38 @@ type DashboardMetric = {
   iconBackgroundClassName: string;
 };
 
+const PERIOD_OPTIONS: { id: DashboardPeriod; label: string }[] = [
+  { id: "today", label: "Bugün" },
+  { id: "week", label: "Bu Hafta" },
+  { id: "month", label: "Bu Ay" },
+];
+
+function getPeriodTitle(period: DashboardPeriod, noun: string) {
+  if (period === "today") return `Bugünkü ${noun}`;
+  if (period === "week") return `Bu Haftaki ${noun}`;
+  return `Bu Ayki ${noun}`;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
-  const { user } = useCurrentUser();
   const [data, setData] = useState<DashboardData | null>(null);
+  const [meetingsPeriod, setMeetingsPeriod] =
+    useState<DashboardPeriod>("today");
+  const [tasksPeriod, setTasksPeriod] = useState<DashboardPeriod>("today");
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+
+  const refreshDashboard = useCallback(async () => {
+    try {
+      const response = await getDashboard({
+        meetings_range: meetingsPeriod,
+        tasks_range: tasksPeriod,
+      });
+      setData(response);
+    } catch {
+      // Keep existing state on background refresh
+    }
+  }, [meetingsPeriod, tasksPeriod]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -51,7 +80,10 @@ export default function DashboardPage() {
 
     async function loadData() {
       try {
-        const response = await getDashboard();
+        const response = await getDashboard({
+          meetings_range: meetingsPeriod,
+          tasks_range: tasksPeriod,
+        });
         if (isMounted) {
           setData(response);
         }
@@ -85,7 +117,7 @@ export default function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, meetingsPeriod, tasksPeriod]);
 
   if (isLoading) {
     return <div>Yükleniyor...</div>;
@@ -135,19 +167,9 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="mb-6 flex items-center gap-3.5">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-teal-200/70 bg-teal-50 text-[#16877F] shadow-xs">
-          <Building2 aria-hidden="true" className="size-5" strokeWidth={2} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-bold tracking-tight text-[#16877F] sm:text-3xl">
-            {user?.institution_name || "Genel Bakış"}
-          </h1>
-          <div className="mt-1.5 h-1 w-16 rounded-full bg-gradient-to-r from-[#16877F] to-[#C5A66A]" />
-        </div>
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px] xl:items-start">
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         {metrics.map((metric) => {
           const Icon = metric.icon;
 
@@ -191,21 +213,37 @@ export default function DashboardPage() {
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="border border-slate-200/80 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
-            <div className="space-y-1">
-              <CardDescription className="text-xs font-medium text-slate-500">
-                Bugün
-              </CardDescription>
+          <CardHeader className="space-y-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold text-slate-800">
-                Bugünkü Toplantılar
+                {getPeriodTitle(meetingsPeriod, "Toplantılar")}
               </CardTitle>
+              <Link
+                href="/meetings"
+                className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+              >
+                {(
+                  data.meetings_range_count ?? data.today_meetings
+                ).toLocaleString("tr-TR")}{" "}
+                toplantı
+              </Link>
             </div>
-            <Link
-              href="/meetings"
-              className="rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-            >
-              {data.today_meetings.toLocaleString("tr-TR")} toplantı
-            </Link>
+            <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              {PERIOD_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setMeetingsPeriod(option.id)}
+                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    meetingsPeriod === option.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {data.today_meetings_list.length > 0 ? (
@@ -216,10 +254,15 @@ export default function DashboardPage() {
                     key={meeting.id}
                   >
                     <time
-                      className="inline-flex min-w-16 items-center justify-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold tabular-nums text-teal-800"
+                      className="inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg bg-teal-50 px-2.5 py-2 text-xs font-semibold tabular-nums text-teal-800"
                       dateTime={meeting.start_time}
                     >
-                      <Clock3 aria-hidden="true" className="size-4" />
+                      <Clock3 aria-hidden="true" className="size-3.5" />
+                      {meetingsPeriod !== "today" &&
+                        `${new Date(`${meeting.meeting_date}T00:00:00`).toLocaleDateString("tr-TR", {
+                          day: "2-digit",
+                          month: "2-digit",
+                        })} `}
                       {new Date(meeting.start_time).toLocaleTimeString("tr-TR", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -239,7 +282,7 @@ export default function DashboardPage() {
                   strokeWidth={1.5}
                 />
                 <p className="font-medium text-slate-700">
-                  Bugün için toplantı planlanmamış.
+                  Seçili dönem için toplantı planlanmamış.
                 </p>
                 <p className="mt-1 text-sm text-slate-500">
                   Yeni toplantılar eklendiğinde burada görünecek.
@@ -250,21 +293,37 @@ export default function DashboardPage() {
         </Card>
 
         <Card className="border border-slate-200/80 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
-            <div className="space-y-1">
-              <CardDescription className="text-xs font-medium text-slate-500">
-                Açık İşler
-              </CardDescription>
+          <CardHeader className="space-y-3 border-b border-slate-100">
+            <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold text-slate-800">
-                Bekleyen Görevler
+                {getPeriodTitle(tasksPeriod, "Görevler")}
               </CardTitle>
+              <Link
+                href="/tasks"
+                className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+              >
+                {(data.tasks_range_count ?? data.pending_tasks).toLocaleString(
+                  "tr-TR"
+                )}{" "}
+                görev
+              </Link>
             </div>
-            <Link
-              href="/tasks"
-              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-            >
-              {data.pending_tasks.toLocaleString("tr-TR")} görev
-            </Link>
+            <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              {PERIOD_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setTasksPeriod(option.id)}
+                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    tasksPeriod === option.id
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {data.pending_tasks_list.length > 0 ? (
@@ -280,6 +339,9 @@ export default function DashboardPage() {
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         {task.assigned_to_name ?? "Atanmamış"}
+                        {task.due_date
+                          ? ` • ${new Date(`${task.due_date}T00:00:00`).toLocaleDateString("tr-TR")}`
+                          : ""}
                       </p>
                     </div>
                     <span
@@ -304,7 +366,7 @@ export default function DashboardPage() {
                   strokeWidth={1.5}
                 />
                 <p className="font-medium text-slate-700">
-                  Bekleyen görev bulunmuyor.
+                  Seçili dönem için bekleyen görev bulunmuyor.
                 </p>
                 <p className="mt-1 text-sm text-slate-500">
                   Yeni görevler eklendiğinde burada listelenecek.
@@ -314,6 +376,9 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+      </div>
+
+      <AgendaCalendarPanel onDataChanged={() => void refreshDashboard()} />
     </div>
   );
 }

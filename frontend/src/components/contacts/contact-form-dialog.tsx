@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { formatPhoneNumber } from "@/lib/phone";
+import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
 import type {
   Contact,
   ContactOption,
@@ -51,32 +53,14 @@ interface ContactFormState {
   owner_institution: string;
 }
 
-function normalizeFirstName(value: string) {
-  return value
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase("tr-TR")
-    .split(/([\s'-]+)/)
-    .map((part) =>
-      /^[\s'-]+$/.test(part)
-        ? part
-        : part.charAt(0).toLocaleUpperCase("tr-TR") + part.slice(1)
-    )
-    .join("");
-}
-
-function normalizeLastName(value: string) {
-  return value.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
-}
-
 function getInitialValues(contact: Contact | null): ContactFormState {
   return {
-    first_name: normalizeFirstName(contact?.first_name ?? ""),
-    last_name: normalizeLastName(contact?.last_name ?? ""),
-    title: contact?.title?.trim() ?? "",
+    first_name: normalizeTurkishTitle(contact?.first_name ?? ""),
+    last_name: normalizeTurkishUpper(contact?.last_name ?? ""),
+    title: normalizeTurkishTitle(contact?.title ?? ""),
     email: contact?.email ?? "",
-    phone: contact?.phone ?? "",
-    mobile_phone: contact?.mobile_phone ?? "",
+    phone: formatPhoneNumber(contact?.phone),
+    mobile_phone: formatPhoneNumber(contact?.mobile_phone),
     notes: contact?.notes ?? "",
     is_favorite: contact?.is_favorite ?? false,
     is_active: contact?.is_active ?? true,
@@ -126,12 +110,12 @@ export function ContactFormDialog({
 
     setValidationMessage("");
     void onSave({
-      first_name: normalizeFirstName(firstName),
-      last_name: getNullableValue(normalizeLastName(values.last_name)),
-      title: getNullableValue(values.title),
+      first_name: normalizeTurkishTitle(firstName),
+      last_name: getNullableValue(normalizeTurkishUpper(values.last_name)),
+      title: getNullableValue(normalizeTurkishTitle(values.title)),
       email: getNullableValue(values.email),
-      phone: getNullableValue(values.phone),
-      mobile_phone: getNullableValue(values.mobile_phone),
+      phone: getNullableValue(formatPhoneNumber(values.phone)),
+      mobile_phone: getNullableValue(formatPhoneNumber(values.mobile_phone)),
       notes: getNullableValue(values.notes),
       is_favorite: values.is_favorite,
       is_active: values.is_active,
@@ -289,7 +273,7 @@ export function ContactFormDialog({
                   onBlur={(event) =>
                     updateTextField(
                       "first_name",
-                      normalizeFirstName(event.target.value)
+                      normalizeTurkishTitle(event.target.value)
                     )
                   }
                   required
@@ -312,7 +296,7 @@ export function ContactFormDialog({
                   onBlur={(event) =>
                     updateTextField(
                       "last_name",
-                      normalizeLastName(event.target.value)
+                      normalizeTurkishUpper(event.target.value)
                     )
                   }
                   value={values.last_name}

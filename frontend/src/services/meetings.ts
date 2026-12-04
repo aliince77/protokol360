@@ -71,3 +71,8 @@ export async function cancelMeeting(id: number): Promise<Meeting> {
   const response = await api.post<Meeting>(`/meetings/${id}/cancel/`);
   return response.data;
 }
+
+export async function getMeetingLocations(): Promise<string[]> {
+  const response = await api.get<string[]>("/meetings/locations/");
+  return response.data;
+}

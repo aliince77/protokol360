@@ -44,7 +44,7 @@ type NavigationItem = {
 
 export const navigation: NavigationItem[] = [
   {
-    title: "Dashboard",
+    title: "Ana Sayfa",
     href: "/dashboard",
     section: "Ana Sayfa",
     icon: LayoutDashboard,
@@ -127,24 +127,39 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         href="/dashboard"
         onClick={onNavigate}
-        className="flex h-[88px] shrink-0 items-center gap-3 border-b border-slate-100 px-6"
+        className="flex h-[92px] shrink-0 items-center gap-3 border-b border-slate-100 px-6"
       >
         <Image
           src="/logo/protokol360-mark.svg"
           alt=""
-          width={44}
-          height={44}
+          width={50}
+          height={50}
           priority
         />
         <span className="min-w-0">
-          <span className="block text-[15px] font-bold tracking-tight text-slate-900">
+          <span className="block text-[16px] font-bold tracking-tight text-slate-900">
             PROTOKOL<span className="text-[#16877F]">360</span>
           </span>
-          <span className="mt-0.5 block truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
-            {user?.institution_name || "Yönetim Platformu"}
+          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+            Yönetim Platformu
           </span>
         </span>
       </Link>
+
+      {user?.institution_name && (
+        <div className="shrink-0 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 text-center">
+          <div className="inline-flex max-w-full flex-col items-center gap-1.5">
+            <Building2
+              aria-hidden="true"
+              className="size-4 shrink-0 text-[#16877F]"
+              strokeWidth={2}
+            />
+            <p className="text-center text-xs font-semibold leading-snug tracking-wide text-slate-800 break-words">
+              {user.institution_name}
+            </p>
+          </div>
+        </div>
+      )}
 
       <nav
         aria-label="Ana navigasyon"
@@ -159,9 +174,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
           return (
             <section key={section} aria-label={section}>
-              <h2 className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                {section}
-              </h2>
+              {section !== "Ana Sayfa" && (
+                <h2 className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                  {section}
+                </h2>
+              )}
               <ul className="space-y-1">
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -227,10 +244,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="shrink-0 border-t border-slate-100 px-6 py-4">
-        <p className="truncate text-[10px] font-medium tracking-wide text-slate-400">
-          {user?.institution_name
-            ? `${user.institution_name} · PROTOKOL360`
-            : "PROTOKOL360 · KURUMSAL"}
+        <p className="text-[10px] font-medium tracking-wide text-slate-400">
+          PROTOKOL360 · KURUMSAL
         </p>
       </div>
     </div>

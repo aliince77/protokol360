@@ -66,3 +66,15 @@ class MeetingViewSet(viewsets.ModelViewSet):
         meeting.status = "cancelled"
         meeting.save(update_fields=["status", "updated_at"])
         return Response(self.get_serializer(meeting).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get"])
+    def locations(self, request):
+        values = (
+            self.get_queryset()
+            .exclude(location__isnull=True)
+            .exclude(location="")
+            .values_list("location", flat=True)
+            .distinct()
+            .order_by("location")
+        )
+        return Response(list(values))

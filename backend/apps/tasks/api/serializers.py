@@ -76,6 +76,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "institution_name",
             "priority",
             "status",
+            "due_date",
             "comments_count",
             "created_at",
             "updated_at",

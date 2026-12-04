@@ -136,6 +136,13 @@ class TaskViewSet(viewsets.ModelViewSet):
             .filter(is_active=True)
             .order_by("first_name", "last_name", "username")
         )
-        users = scope_to_institution(users, request.user, "institution_id")
+        institution_param = request.query_params.get("institution")
+        if is_system_admin(request.user):
+            if institution_param and institution_param.isdigit():
+                users = users.filter(institution_id=int(institution_param))
+            elif request.user.institution_id:
+                users = users.filter(institution_id=request.user.institution_id)
+        else:
+            users = scope_to_institution(users, request.user, "institution_id")
         serializer = TaskAssigneeSerializer(users, many=True)
         return Response(serializer.data)

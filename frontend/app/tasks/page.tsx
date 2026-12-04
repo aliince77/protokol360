@@ -402,6 +402,7 @@ export default function TasksPage() {
                 <TableRow>
                   <TableHead>Görev</TableHead>
                   <TableHead>Atanan Kişi</TableHead>
+                  <TableHead>Son Tarih</TableHead>
                   <TableHead>Öncelik</TableHead>
                   <TableHead>Durum</TableHead>
                   <TableHead className="text-right">İşlemler</TableHead>
@@ -432,6 +433,13 @@ export default function TasksPage() {
                       </TableCell>
                       <TableCell className="text-sm text-slate-700">
                         {task.assigned_to_name ?? "Atanmamış"}
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-600">
+                        {task.due_date
+                          ? new Date(`${task.due_date}T00:00:00`).toLocaleDateString(
+                              "tr-TR"
+                            )
+                          : "—"}
                       </TableCell>
                       <TableCell>
                         <span

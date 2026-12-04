@@ -27,5 +27,6 @@ urlpatterns = [
     path('api/v1/contacts/', include('apps.contacts.api.urls')),
     path('api/v1/meetings/', include('apps.meetings.api.urls')),
     path('api/v1/tasks/', include('apps.tasks.api.urls')),
+    path('api/v1/agendas/', include('apps.agendas.api.urls')),
     path('api/v1/dashboard/', include('apps.dashboard.api.urls')),
 ]

@@ -2,6 +2,10 @@ from rest_framework import serializers
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 
+from apps.accounts.formatting import (
+    normalize_tr_title,
+    normalize_tr_upper,
+)
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     APPLICATION_ROLES,
@@ -167,6 +171,11 @@ class UserManagementSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"institution": "Bu rol için kurum seçilmelidir."}
             )
+
+        if "first_name" in attrs:
+            attrs["first_name"] = normalize_tr_title(attrs["first_name"])
+        if "last_name" in attrs:
+            attrs["last_name"] = normalize_tr_upper(attrs["last_name"])
 
         return attrs
 

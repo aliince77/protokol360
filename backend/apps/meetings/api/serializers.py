@@ -48,6 +48,9 @@ class MeetingSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("created_by", "created_at", "updated_at")
+        extra_kwargs = {
+            "institution": {"required": False, "allow_null": True},
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -104,6 +107,12 @@ class MeetingSerializer(serializers.ModelSerializer):
                     {"institution": "Toplantı yalnızca kendi kurumunuzda yönetilebilir."}
                 )
             attrs["institution"] = user.institution
+        else:
+            if institution is None:
+                raise serializers.ValidationError(
+                    {"institution": "Kurum seçimi zorunludur."}
+                )
+            attrs["institution"] = institution
 
         start_time = attrs.get(
             "start_time",

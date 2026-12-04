@@ -16,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getContactOptions, type ContactOption } from "@/services/contacts";
+import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
 import {
   APPLICATION_ROLES,
   createManagedUser,
@@ -133,8 +134,8 @@ export default function UsersPage() {
       await createManagedUser({
         username: username.trim(),
         password,
-        first_name: firstName.trim(),
-        last_name: lastName.trim(),
+        first_name: normalizeTurkishTitle(firstName),
+        last_name: normalizeTurkishUpper(lastName),
         email: email.trim(),
         role_assignment: role,
         ...(isSystemAdmin && institutionId
@@ -255,9 +256,7 @@ export default function UsersPage() {
             <div>
               <CardTitle className="text-base">Yeni kullanıcı</CardTitle>
               <CardDescription className="mt-1">
-                {user?.institution_name && !isSystemAdmin
-                  ? `${user.institution_name} için kullanıcı oluşturun ve rolünü belirleyin.`
-                  : "Kullanıcı oluşturun ve kurum içindeki rolünü belirleyin."}
+                Kullanıcı oluşturun ve kurum içindeki rolünü belirleyin.
               </CardDescription>
             </div>
           </div>
@@ -310,6 +309,9 @@ export default function UsersPage() {
               <Input
                 value={firstName}
                 onChange={(event) => setFirstName(event.target.value)}
+                onBlur={(event) =>
+                  setFirstName(normalizeTurkishTitle(event.target.value))
+                }
               />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-slate-700">
@@ -317,6 +319,9 @@ export default function UsersPage() {
               <Input
                 value={lastName}
                 onChange={(event) => setLastName(event.target.value)}
+                onBlur={(event) =>
+                  setLastName(normalizeTurkishUpper(event.target.value))
+                }
               />
             </label>
             <label className="space-y-1.5 text-sm font-medium text-slate-700">

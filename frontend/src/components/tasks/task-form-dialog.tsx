@@ -22,6 +22,7 @@ import type {
 interface TaskFormDialogProps {
   task: Task | null;
   assignees: TaskAssignee[];
+  defaultDueDate?: string;
   errorMessage: string;
   isOpen: boolean;
   isSaving: boolean;
@@ -45,6 +46,7 @@ const STATUS_OPTIONS: { value: Exclude<TaskStatus, "cancelled">; label: string }
 export function TaskFormDialog({
   task,
   assignees,
+  defaultDueDate,
   errorMessage,
   isOpen,
   isSaving,
@@ -62,6 +64,9 @@ export function TaskFormDialog({
   const [status, setStatus] = useState<Exclude<TaskStatus, "cancelled">>(
     task && task.status !== "cancelled" ? task.status : "pending"
   );
+  const [dueDate, setDueDate] = useState(
+    task?.due_date ?? defaultDueDate ?? ""
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,6 +76,7 @@ export function TaskFormDialog({
       assigned_to: assignedTo ? Number(assignedTo) : null,
       priority,
       status,
+      due_date: dueDate || null,
     });
   }
 
@@ -112,8 +118,8 @@ export function TaskFormDialog({
             />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5 sm:col-span-1">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-800" htmlFor="task-priority">
                 Öncelik
               </label>
@@ -131,7 +137,7 @@ export function TaskFormDialog({
               </select>
             </div>
 
-            <div className="space-y-1.5 sm:col-span-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-800" htmlFor="task-status">
                 Durum
               </label>
@@ -151,7 +157,7 @@ export function TaskFormDialog({
               </select>
             </div>
 
-            <div className="space-y-1.5 sm:col-span-1">
+            <div className="space-y-1.5">
               <label className="text-sm font-medium text-slate-800" htmlFor="task-assignee">
                 Atanan Kişi
               </label>
@@ -171,6 +177,18 @@ export function TaskFormDialog({
                   );
                 })}
               </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-800" htmlFor="task-due-date">
+                Son Tarih
+              </label>
+              <Input
+                id="task-due-date"
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
             </div>
           </div>
 

@@ -42,6 +42,7 @@ export interface Task {
   institution_name: string | null;
   priority: TaskPriority;
   status: TaskStatus;
+  due_date: string | null;
   comments_count: number;
   created_at: string;
   updated_at: string;
@@ -53,6 +54,7 @@ export interface TaskPayload {
   assigned_to: number | null;
   priority: TaskPriority;
   status: Exclude<TaskStatus, "cancelled">;
+  due_date?: string | null;
 }
 
 export async function getTasks(): Promise<Task[]> {

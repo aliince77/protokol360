@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { Plus, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +12,13 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Contact, ContactOption } from "@/services/contacts";
+import { formatPhoneNumber } from "@/lib/phone";
+import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
+import {
+  createContact,
+  type Contact,
+  type ContactOption,
+} from "@/services/contacts";
 import {
   MEETING_STATUSES,
   type Meeting,
@@ -23,12 +30,15 @@ interface MeetingFormDialogProps {
   meeting: Meeting | null;
   contacts: Contact[];
   institutions: ContactOption[];
+  locations?: string[];
   isSystemAdmin: boolean;
+  defaultDate?: string;
   errorMessage: string;
   isOpen: boolean;
   isSaving: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (payload: MeetingPayload) => Promise<void>;
+  onContactCreated?: (contact: Contact) => void;
 }
 
 interface MeetingFormState {
@@ -60,7 +70,10 @@ function formatLocalDateTime(value: string) {
   return localDate.toISOString().slice(0, 16);
 }
 
-function getDefaultValues(meeting: Meeting | null): MeetingFormState {
+function getDefaultValues(
+  meeting: Meeting | null,
+  defaultDate?: string
+): MeetingFormState {
   if (meeting) {
     return {
       title: meeting.title,
@@ -78,9 +91,11 @@ function getDefaultValues(meeting: Meeting | null): MeetingFormState {
     };
   }
 
-  const start = new Date();
-  start.setDate(start.getDate() + 1);
-  start.setHours(9, 0, 0, 0);
+  const start = defaultDate ? new Date(`${defaultDate}T09:00:00`) : new Date();
+  if (!defaultDate) {
+    start.setDate(start.getDate() + 1);
+    start.setHours(9, 0, 0, 0);
+  }
   const end = new Date(start.getTime() + 60 * 60 * 1000);
 
   return {
@@ -109,28 +124,66 @@ export function MeetingFormDialog({
   meeting,
   contacts,
   institutions,
+  locations = [],
   isSystemAdmin,
+  defaultDate,
   errorMessage,
   isOpen,
   isSaving,
   onOpenChange,
   onSave,
+  onContactCreated,
 }: MeetingFormDialogProps) {
   const [values, setValues] = useState<MeetingFormState>(() =>
-    getDefaultValues(meeting)
+    getDefaultValues(meeting, defaultDate)
   );
+  const [isCustomLocation, setIsCustomLocation] = useState(() => {
+    const initialLoc = meeting?.location ?? "";
+    return Boolean(initialLoc) && !locations.includes(initialLoc);
+  });
+  const [addedContacts, setAddedContacts] = useState<Contact[]>([]);
+  const [participantSearch, setParticipantSearch] = useState("");
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [quickFirstName, setQuickFirstName] = useState("");
+  const [quickLastName, setQuickLastName] = useState("");
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickMobilePhone, setQuickMobilePhone] = useState("");
+  const [isCreatingContact, setIsCreatingContact] = useState(false);
+  const [quickAddError, setQuickAddError] = useState("");
   const [validationMessage, setValidationMessage] = useState("");
   const [participantsChanged, setParticipantsChanged] = useState(false);
 
-  const availableContacts = useMemo(() => {
-    if (!isSystemAdmin || !values.institution) {
-      return contacts;
+  const locationOptions = useMemo(() => {
+    const set = new Set(locations);
+    if (meeting?.location) {
+      set.add(meeting.location);
     }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "tr"));
+  }, [locations, meeting]);
 
-    return contacts.filter(
-      (contact) => contact.owner_institution === Number(values.institution)
-    );
-  }, [contacts, isSystemAdmin, values.institution]);
+  const mergedContacts = useMemo(() => {
+    const seen = new Set(contacts.map((c) => c.id));
+    return [...addedContacts.filter((c) => !seen.has(c.id)), ...contacts];
+  }, [addedContacts, contacts]);
+
+  const availableContacts = useMemo(() => {
+    const scoped =
+      !isSystemAdmin || !values.institution
+        ? mergedContacts
+        : mergedContacts.filter(
+            (contact) =>
+              contact.owner_institution === Number(values.institution)
+          );
+    const query = participantSearch.trim().toLowerCase();
+    if (!query) {
+      return scoped;
+    }
+    return scoped.filter((contact) => {
+      const fullName = getParticipantName(contact).toLowerCase();
+      const title = (contact.title ?? "").toLowerCase();
+      return fullName.includes(query) || title.includes(query);
+    });
+  }, [mergedContacts, isSystemAdmin, values.institution, participantSearch]);
 
   const institutionOptions = institutions.filter(
     (institution) =>
@@ -144,6 +197,54 @@ export function MeetingFormDialog({
   ) {
     setValues((current) => ({ ...current, [field]: value }));
     setValidationMessage("");
+  }
+
+  async function handleQuickCreateContact() {
+    const formattedFirstName = normalizeTurkishTitle(quickFirstName);
+    if (!formattedFirstName) {
+      setQuickAddError("Kişi adı zorunludur.");
+      return;
+    }
+    const formattedLastName = normalizeTurkishUpper(quickLastName);
+    const formattedTitle = normalizeTurkishTitle(quickTitle);
+    const formattedPhone = formatPhoneNumber(quickMobilePhone);
+
+    setIsCreatingContact(true);
+    setQuickAddError("");
+    try {
+      const created = await createContact({
+        first_name: formattedFirstName,
+        last_name: formattedLastName || null,
+        title: formattedTitle || null,
+        email: null,
+        phone: null,
+        mobile_phone: formattedPhone || null,
+        notes: null,
+        is_favorite: false,
+        is_active: true,
+        category: null,
+        institution: null,
+        ...(isSystemAdmin && values.institution
+          ? { owner_institution: Number(values.institution) }
+          : {}),
+      });
+      setAddedContacts((prev) => [created, ...prev]);
+      setValues((current) => ({
+        ...current,
+        participants: [...current.participants, created.id.toString()],
+      }));
+      setParticipantsChanged(true);
+      onContactCreated?.(created);
+      setQuickFirstName("");
+      setQuickLastName("");
+      setQuickTitle("");
+      setQuickMobilePhone("");
+      setIsQuickAddOpen(false);
+    } catch {
+      setQuickAddError("Kişi rehbere eklenemedi.");
+    } finally {
+      setIsCreatingContact(false);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -246,9 +347,24 @@ export function MeetingFormDialog({
               <label className="block space-y-2 text-sm font-medium text-slate-700">
                 Tarih
                 <Input
-                  onChange={(event) =>
-                    updateField("meeting_date", event.target.value)
-                  }
+                  onChange={(event) => {
+                    const nextDate = event.target.value;
+                    setValues((current) => {
+                      const startTimePart = current.start_time.split("T")[1] ?? "09:00";
+                      const endTimePart = current.end_time.split("T")[1] ?? "10:00";
+                      return {
+                        ...current,
+                        meeting_date: nextDate,
+                        start_time: nextDate
+                          ? `${nextDate}T${startTimePart}`
+                          : current.start_time,
+                        end_time: nextDate
+                          ? `${nextDate}T${endTimePart}`
+                          : current.end_time,
+                      };
+                    });
+                    setValidationMessage("");
+                  }}
                   required
                   type="date"
                   value={values.meeting_date}
@@ -281,9 +397,25 @@ export function MeetingFormDialog({
               <label className="block space-y-2 text-sm font-medium text-slate-700">
                 Başlangıç
                 <Input
-                  onChange={(event) =>
-                    updateField("start_time", event.target.value)
-                  }
+                  onChange={(event) => {
+                    const nextStart = event.target.value;
+                    const parsedStart = new Date(nextStart);
+                    setValues((current) => {
+                      if (Number.isNaN(parsedStart.getTime())) {
+                        return { ...current, start_time: nextStart };
+                      }
+                      const nextEnd = new Date(
+                        parsedStart.getTime() + 60 * 60 * 1000
+                      );
+                      return {
+                        ...current,
+                        meeting_date: formatLocalDate(parsedStart),
+                        start_time: nextStart,
+                        end_time: formatLocalDateTime(nextEnd.toISOString()),
+                      };
+                    });
+                    setValidationMessage("");
+                  }}
                   required
                   type="datetime-local"
                   value={values.start_time}
@@ -302,19 +434,146 @@ export function MeetingFormDialog({
               </label>
             </div>
 
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
-              Konum
-              <Input
-                maxLength={255}
-                onChange={(event) => updateField("location", event.target.value)}
-                value={values.location}
-              />
-            </label>
+            <div className="space-y-2">
+              <label
+                htmlFor="meeting-location-select"
+                className="block text-sm font-medium text-slate-700"
+              >
+                Toplantı Yeri
+              </label>
+              <select
+                id="meeting-location-select"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                value={isCustomLocation ? "__new__" : values.location}
+                onChange={(event) => {
+                  const selected = event.target.value;
+                  if (selected === "__new__") {
+                    setIsCustomLocation(true);
+                    updateField("location", "");
+                  } else {
+                    setIsCustomLocation(false);
+                    updateField("location", selected);
+                  }
+                }}
+              >
+                <option value="">Toplantı yeri seçin</option>
+                {locationOptions.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {loc}
+                  </option>
+                ))}
+                <option value="__new__">+ Yeni toplantı yeri ekle...</option>
+              </select>
+
+              {isCustomLocation && (
+                <Input
+                  autoFocus
+                  maxLength={255}
+                  placeholder="Yeni toplantı yeri adını yazın..."
+                  onChange={(event) =>
+                    updateField("location", event.target.value)
+                  }
+                  value={values.location}
+                />
+              )}
+            </div>
 
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700">
-                Katılımcılar
-              </legend>
+              <div className="flex items-center justify-between gap-2">
+                <legend className="text-sm font-medium text-slate-700">
+                  Katılımcılar
+                </legend>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => {
+                    setQuickAddError("");
+                    setIsQuickAddOpen((prev) => !prev);
+                  }}
+                >
+                  <Plus className="mr-1 size-3.5" />
+                  {isQuickAddOpen ? "Kapat" : "Yeni Kişi Ekle"}
+                </Button>
+              </div>
+
+              {isQuickAddOpen && (
+                <div className="space-y-2.5 rounded-xl border border-teal-200 bg-teal-50/40 p-3">
+                  <p className="text-xs font-medium text-slate-700">
+                    Rehbere hızlı kişi ekle (otomatik katılımcı olarak seçilir)
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <Input
+                      placeholder="Ad *"
+                      value={quickFirstName}
+                      onChange={(e) => setQuickFirstName(e.target.value)}
+                      onBlur={(e) =>
+                        setQuickFirstName(normalizeTurkishTitle(e.target.value))
+                      }
+                    />
+                    <Input
+                      placeholder="Soyad"
+                      value={quickLastName}
+                      onChange={(e) => setQuickLastName(e.target.value)}
+                      onBlur={(e) =>
+                        setQuickLastName(normalizeTurkishUpper(e.target.value))
+                      }
+                    />
+                    <Input
+                      placeholder="Ünvan"
+                      value={quickTitle}
+                      onChange={(e) => setQuickTitle(e.target.value)}
+                      onBlur={(e) =>
+                        setQuickTitle(normalizeTurkishTitle(e.target.value))
+                      }
+                    />
+                    <Input
+                      placeholder="0 (5XX) XXX XX XX"
+                      value={quickMobilePhone}
+                      onChange={(e) => setQuickMobilePhone(e.target.value)}
+                      onBlur={(e) =>
+                        setQuickMobilePhone(formatPhoneNumber(e.target.value))
+                      }
+                    />
+                  </div>
+                  {quickAddError && (
+                    <p className="text-xs text-red-700" role="alert">
+                      {quickAddError}
+                    </p>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={isCreatingContact}
+                      onClick={() => setIsQuickAddOpen(false)}
+                    >
+                      Vazgeç
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isCreatingContact}
+                      onClick={() => void handleQuickCreateContact()}
+                    >
+                      {isCreatingContact ? "Ekleniyor..." : "Rehbere Ekle"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+                <Input
+                  className="h-9 pl-8 text-sm"
+                  placeholder="Rehberde kişi veya ünvan ara..."
+                  value={participantSearch}
+                  onChange={(e) => setParticipantSearch(e.target.value)}
+                />
+              </div>
+
               <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2">
                 {availableContacts.length > 0 ? (
                   <div className="space-y-1">

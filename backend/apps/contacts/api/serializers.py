@@ -1,4 +1,9 @@
 from rest_framework import serializers
+from apps.accounts.formatting import (
+    format_tr_phone,
+    normalize_tr_title,
+    normalize_tr_upper,
+)
 from apps.contacts.models import Contact
 
 
@@ -12,3 +17,16 @@ class ContactSerializer(serializers.ModelSerializer):
     class Meta:
         model = Contact
         fields = '__all__'
+
+    def validate(self, attrs):
+        if "first_name" in attrs:
+            attrs["first_name"] = normalize_tr_title(attrs["first_name"])
+        if "last_name" in attrs and attrs["last_name"] is not None:
+            attrs["last_name"] = normalize_tr_upper(attrs["last_name"]) or None
+        if "title" in attrs and attrs["title"] is not None:
+            attrs["title"] = normalize_tr_title(attrs["title"]) or None
+        if "phone" in attrs and attrs["phone"] is not None:
+            attrs["phone"] = format_tr_phone(attrs["phone"]) or None
+        if "mobile_phone" in attrs and attrs["mobile_phone"] is not None:
+            attrs["mobile_phone"] = format_tr_phone(attrs["mobile_phone"]) or None
+        return attrs

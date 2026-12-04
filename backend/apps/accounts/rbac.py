@@ -62,6 +62,14 @@ def can_manage_tasks(user):
     }
 
 
+def can_manage_agendas(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
 def is_personnel(user):
     return get_application_role(user) == PERSONNEL
 
@@ -121,6 +129,13 @@ class CanManageTasks(BasePermission):
 
     def has_permission(self, request, view):
         return can_manage_tasks(request.user)
+
+
+class CanManageAgendas(BasePermission):
+    message = "Ajanda kayıtlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_agendas(request.user)
 
 
 class CanManageUsers(BasePermission):
