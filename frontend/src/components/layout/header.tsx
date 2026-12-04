@@ -1,7 +1,21 @@
+"use client";
+
+import { Bell, Building2, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
 
 export default function Header() {
+  const router = useRouter();
   const { user, isLoading, error } = useCurrentUser();
   const name =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
@@ -29,21 +43,90 @@ export default function Header() {
         </div>
       </div>
       <div className="ml-4 flex shrink-0 items-center gap-3">
-        <div className="hidden text-right sm:block">
-          <p className="text-xs font-semibold text-slate-800">
-            {isLoading ? "Yükleniyor..." : name || "Kullanıcı"}
-          </p>
-          <p className="mt-0.5 text-[10px] text-slate-500">
-            {error ? "Profil alınamadı" : user?.role ?? ""}
-          </p>
-        </div>
-        <div
-          aria-label={`${name || "Kullanıcı"} profili`}
-          className="flex size-10 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white ring-2 ring-slate-100"
-          role="img"
-        >
-          {initials}
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="Bildirimler"
+              className="relative size-10 rounded-xl text-slate-500"
+              size="icon"
+              variant="ghost"
+            >
+              <Bell aria-hidden="true" className="size-[18px]" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-72">
+            <DropdownMenuLabel className="text-sm font-semibold text-slate-900">
+              Bildirimler
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-3 text-sm text-slate-500">
+              Bildirim servisi henüz etkin değil.
+            </div>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="Kullanıcı menüsünü aç"
+              className="h-11 gap-2 rounded-xl px-2 hover:bg-slate-50 sm:gap-3 sm:px-3"
+              variant="ghost"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white ring-2 ring-slate-100"
+              >
+                {initials}
+              </span>
+              <span className="hidden min-w-0 text-left sm:block">
+                <span className="block max-w-36 truncate text-xs font-semibold text-slate-800">
+                  {isLoading ? "Yükleniyor..." : name || "Kullanıcı"}
+                </span>
+                <span className="mt-0.5 block max-w-36 truncate text-[10px] text-slate-500">
+                  {error ? "Profil alınamadı" : user?.role ?? ""}
+                </span>
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="hidden size-4 text-slate-400 sm:block"
+              />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuLabel className="font-normal">
+              <span className="block truncate text-sm font-semibold text-slate-900">
+                {name || user?.username || "Kullanıcı"}
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
+                <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
+                {user?.role ?? "Rol atanmadı"}
+              </span>
+              {user?.institution_name && (
+                <span className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
+                  <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
+                  {user.institution_name}
+                </span>
+              )}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled>
+              <Settings aria-hidden="true" />
+              Ayarlar yakında
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-red-700 focus:text-red-700"
+              onSelect={() => {
+                window.localStorage.removeItem("access");
+                window.localStorage.removeItem("refresh");
+                router.replace("/auth/login");
+              }}
+            >
+              <LogOut aria-hidden="true" />
+              Çıkış yap
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </header>
   );

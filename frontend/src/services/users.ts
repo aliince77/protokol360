@@ -16,7 +16,8 @@ export interface CurrentUser {
   first_name: string;
   last_name: string;
   email: string;
-  institution: number | null;
+  institution: string | null;
+  institution_id: number | null;
   institution_name: string | null;
   title: string;
   phone: string | null;

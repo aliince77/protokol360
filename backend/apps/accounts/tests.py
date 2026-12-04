@@ -33,6 +33,8 @@ class AccountApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["role"], INSTITUTION_ADMIN)
+        self.assertEqual(response.data["institution"], "Kurum A")
+        self.assertEqual(response.data["institution_id"], self.institution.pk)
         self.assertEqual(response.data["institution_name"], "Kurum A")
         self.assertIn(INSTITUTION_ADMIN, response.data["groups"])
 

@@ -14,6 +14,15 @@ from apps.institutions.models import Institution
 
 
 class UserSerializer(serializers.ModelSerializer):
+    institution = serializers.CharField(
+        source="institution.name",
+        read_only=True,
+        allow_null=True,
+    )
+    institution_id = serializers.IntegerField(
+        read_only=True,
+        allow_null=True,
+    )
     groups = serializers.SlugRelatedField(
         many=True,
         read_only=True,
@@ -35,6 +44,7 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "email",
             "institution",
+            "institution_id",
             "institution_name",
             "title",
             "phone",

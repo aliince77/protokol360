@@ -95,6 +95,7 @@ amacıyla geliştirilmiştir.
 - Yetkilendirme sistemi
 - JWT Authentication
 - Kurum bazlı erişim kontrolü
+- `GET /api/v1/accounts/me/` ile oturum açmış kullanıcının profil ve rol bilgisi
 
 ### Uygulama Rolleri
 
