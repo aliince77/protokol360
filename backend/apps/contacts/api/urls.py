@@ -1,8 +1,8 @@
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 from .views import ContactViewSet
 
 
-router = DefaultRouter()
-router.register(r'contacts', ContactViewSet, basename='contact')
+router = SimpleRouter()
+router.register(r"", ContactViewSet, basename="contact")
 
 urlpatterns = router.urls
