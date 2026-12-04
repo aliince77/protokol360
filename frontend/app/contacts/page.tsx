@@ -3,12 +3,24 @@
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ContactRound, Search } from "lucide-react";
+import { ContactRound, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { isAuthenticated } from "@/lib/auth";
 import { formatPhoneNumber } from "@/lib/phone";
-import { getContacts, type Contact } from "@/services/contacts";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog";
+import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import { Input } from "@/components/ui/input";
+import {
+  createContact,
+  deleteContact,
+  getContactOptions,
+  getContacts,
+  updateContact,
+  type Contact,
+  type ContactOptions,
+  type ContactPayload,
+} from "@/services/contacts";
 
 function getFullName(contact: Contact) {
   return [contact.first_name, contact.last_name].filter(Boolean).join(" ");
@@ -19,26 +31,71 @@ function getInitials(contact: Contact) {
   return initials.toLocaleUpperCase("tr-TR") || "K";
 }
 
+function compareContacts(first: Contact, second: Contact) {
+  return (
+    (first.last_name ?? "").localeCompare(second.last_name ?? "", "tr-TR") ||
+    first.first_name.localeCompare(second.first_name, "tr-TR")
+  );
+}
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (!axios.isAxiosError(error)) {
+    return fallback;
+  }
+
+  const data = error.response?.data;
+  if (typeof data !== "object" || data === null) {
+    return fallback;
+  }
+
+  const detail = "detail" in data ? data.detail : undefined;
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  const fieldMessage = Object.values(data)
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .find((value): value is string => typeof value === "string");
+
+  return fieldMessage ?? fallback;
+}
+
 export default function ContactsPage() {
   const router = useRouter();
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [options, setOptions] = useState<ContactOptions>({
+    institutions: [],
+    categories: [],
+  });
   const [search, setSearch] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [formInstance, setFormInstance] = useState(0);
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [formError, setFormError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [contactToDelete, setContactToDelete] = useState<Contact | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated()) {
-      router.replace("/login");
+      router.replace("/auth/login");
       return;
     }
 
     let isMounted = true;
 
-    async function loadContacts() {
+    async function loadDirectory() {
       try {
-        const response = await getContacts();
+        const [contactList, contactOptions] = await Promise.all([
+          getContacts(),
+          getContactOptions(),
+        ]);
         if (isMounted) {
-          setContacts(response);
+          setContacts(contactList);
+          setOptions(contactOptions);
         }
       } catch (error: unknown) {
         if (!isMounted) {
@@ -48,15 +105,15 @@ export default function ContactsPage() {
         if (axios.isAxiosError(error) && error.response?.status === 401) {
           window.localStorage.removeItem("access");
           window.localStorage.removeItem("refresh");
-          router.replace("/login");
+          router.replace("/auth/login");
           return;
         }
 
-        const responseMessage = axios.isAxiosError<{ detail?: string }>(error)
-          ? error.response?.data?.detail
-          : undefined;
         setErrorMessage(
-          responseMessage ?? "Rehber kayıtları yüklenemedi. Lütfen tekrar deneyin."
+          getErrorMessage(
+            error,
+            "Rehber verileri yüklenemedi. Lütfen tekrar deneyin."
+          )
         );
       } finally {
         if (isMounted) {
@@ -65,12 +122,107 @@ export default function ContactsPage() {
       }
     }
 
-    void loadContacts();
+    void loadDirectory();
 
     return () => {
       isMounted = false;
     };
   }, [router]);
+
+  function handleUnauthorized(error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      window.localStorage.removeItem("access");
+      window.localStorage.removeItem("refresh");
+      router.replace("/auth/login");
+      return true;
+    }
+
+    return false;
+  }
+
+  function handleFormOpenChange(open: boolean) {
+    setIsFormOpen(open);
+    if (!open) {
+      setSelectedContact(null);
+      setFormError("");
+    }
+  }
+
+  function openCreateForm() {
+    setSelectedContact(null);
+    setFormError("");
+    setFormInstance((current) => current + 1);
+    setIsFormOpen(true);
+  }
+
+  function openEditForm(contact: Contact) {
+    setSelectedContact(contact);
+    setFormError("");
+    setFormInstance((current) => current + 1);
+    setIsFormOpen(true);
+  }
+
+  function handleDeleteOpenChange(open: boolean) {
+    if (isDeleting) {
+      return;
+    }
+
+    if (!open) {
+      setContactToDelete(null);
+      setDeleteError("");
+    }
+  }
+
+  async function handleSaveContact(payload: ContactPayload) {
+    setIsSaving(true);
+    setFormError("");
+
+    try {
+      const savedContact = selectedContact
+        ? await updateContact(selectedContact.id, payload)
+        : await createContact(payload);
+
+      setContacts((current) =>
+        [...current.filter((contact) => contact.id !== savedContact.id), savedContact]
+          .sort(compareContacts)
+      );
+      handleFormOpenChange(false);
+    } catch (error: unknown) {
+      if (!handleUnauthorized(error)) {
+        setFormError(
+          getErrorMessage(error, "Kişi kaydedilemedi. Lütfen tekrar deneyin.")
+        );
+      }
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleDeleteContact() {
+    if (!contactToDelete) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setDeleteError("");
+
+    try {
+      await deleteContact(contactToDelete.id);
+      setContacts((current) =>
+        current.filter((contact) => contact.id !== contactToDelete.id)
+      );
+      setContactToDelete(null);
+      setDeleteError("");
+    } catch (error: unknown) {
+      if (!handleUnauthorized(error)) {
+        setDeleteError(
+          getErrorMessage(error, "Kişi silinemedi. Lütfen tekrar deneyin.")
+        );
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   const filteredContacts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("tr-TR");
@@ -85,10 +237,13 @@ export default function ContactsPage() {
         contact.institution_name ?? "",
         contact.email ?? "",
         contact.phone ?? "",
+        formatPhoneNumber(contact.phone),
         contact.mobile_phone ?? "",
+        formatPhoneNumber(contact.mobile_phone),
+        options.categories.find((category) => category.id === contact.category)?.name ?? "",
       ].some((value) => value.toLocaleLowerCase("tr-TR").includes(query))
     );
-  }, [contacts, search]);
+  }, [contacts, options.categories, search]);
 
   if (isLoading) {
     return (
@@ -135,9 +290,19 @@ export default function ContactsPage() {
             Kurumunuzun kişi kayıtlarını tek yerde görüntüleyin.
           </p>
         </div>
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
-          <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
-          {contacts.length.toLocaleString("tr-TR")} kişi
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
+            <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
+            {contacts.length.toLocaleString("tr-TR")} kişi
+          </div>
+          <Button
+            className="gap-2"
+            onClick={openCreateForm}
+            type="button"
+          >
+            <Plus aria-hidden="true" />
+            Yeni kişi
+          </Button>
         </div>
       </header>
 
@@ -171,7 +336,7 @@ export default function ContactsPage() {
 
         <CardContent className="px-0 pb-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-y border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-6 py-3.5" scope="col">Ad Soyad</th>
@@ -179,6 +344,7 @@ export default function ContactsPage() {
                   <th className="px-4 py-3.5" scope="col">Kurum</th>
                   <th className="px-4 py-3.5" scope="col">Telefon</th>
                   <th className="px-6 py-3.5" scope="col">Cep Telefonu</th>
+                  <th className="px-6 py-3.5 text-right" scope="col">İşlemler</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -196,6 +362,11 @@ export default function ContactsPage() {
                           <span className="block truncate font-semibold text-slate-800">
                             {getFullName(contact)}
                           </span>
+                          {!contact.is_active && (
+                            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                              Pasif
+                            </span>
+                          )}
                           {contact.email && (
                             <span className="mt-0.5 block truncate text-xs text-slate-500">
                               {contact.email}
@@ -216,11 +387,36 @@ export default function ContactsPage() {
                     <td className="px-6 py-4 text-slate-600">
                       {formatPhoneNumber(contact.mobile_phone) || "—"}
                     </td>
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          aria-label={`${getFullName(contact)} kaydını düzenle`}
+                          onClick={() => openEditForm(contact)}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Pencil aria-hidden="true" />
+                        </Button>
+                        <Button
+                          aria-label={`${getFullName(contact)} kaydını sil`}
+                          onClick={() => {
+                            setContactToDelete(contact);
+                            setDeleteError("");
+                          }}
+                          size="icon-sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2 aria-hidden="true" className="text-red-600" />
+                        </Button>
+                      </div>
+                    </td>
                   </tr>
                 ))}
                 {filteredContacts.length === 0 && (
                   <tr>
-                    <td className="px-6 py-14 text-center" colSpan={5}>
+                    <td className="px-6 py-14 text-center" colSpan={6}>
                       <ContactRound
                         aria-hidden="true"
                         className="mx-auto mb-3 size-8 text-slate-300"
@@ -251,6 +447,25 @@ export default function ContactsPage() {
           </div>
         </CardContent>
       </Card>
+
+      <ContactFormDialog
+        key={formInstance}
+        contact={selectedContact}
+        errorMessage={formError}
+        isOpen={isFormOpen}
+        isSaving={isSaving}
+        onOpenChange={handleFormOpenChange}
+        onSave={handleSaveContact}
+        options={options}
+      />
+      <ContactDeleteDialog
+        contactName={contactToDelete ? getFullName(contactToDelete) : null}
+        errorMessage={deleteError}
+        isDeleting={isDeleting}
+        isOpen={contactToDelete !== null}
+        onConfirm={handleDeleteContact}
+        onOpenChange={handleDeleteOpenChange}
+      />
     </div>
   );
 }
