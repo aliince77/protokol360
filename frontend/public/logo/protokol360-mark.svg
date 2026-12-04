@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title description">
+  <title id="title">Protokol360 simgesi</title>
+  <desc id="description">P harfi ve turkuaz cevre halkasindan olusan Protokol360 amblemi</desc>
+  <rect width="160" height="160" rx="34" fill="#10243A"/>
+  <circle cx="80" cy="80" r="54" fill="none" stroke="#27A99A" stroke-width="7"/>
+  <path d="M59 116V44h33c22 0 35 12 35 31s-13 31-35 31H73v10z M73 92h19c13 0 21-6 21-17S105 62 92 62H73z" fill="#F7F9FC" fill-rule="evenodd"/>
+</svg>

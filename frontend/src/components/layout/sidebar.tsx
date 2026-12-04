@@ -1,0 +1,270 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import {
+  BarChart3,
+  Building2,
+  CalendarDays,
+  ClipboardList,
+  ContactRound,
+  LayoutDashboard,
+  Phone,
+  Settings,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+
+type NavigationSection =
+  | "Ana Sayfa"
+  | "İletişim Yönetimi"
+  | "Planlama"
+  | "Analiz"
+  | "Sistem";
+
+type NavigationItem = {
+  title: string;
+  href: string | null;
+  section: NavigationSection;
+  icon: LucideIcon;
+  disabled?: boolean;
+};
+
+export const navigation: NavigationItem[] = [
+  {
+    title: "Dashboard",
+    href: "/dashboard",
+    section: "Ana Sayfa",
+    icon: LayoutDashboard,
+  },
+  {
+    title: "Rehber",
+    href: "/contacts",
+    section: "İletişim Yönetimi",
+    icon: ContactRound,
+  },
+  {
+    title: "Aramalar",
+    href: "/calls",
+    section: "İletişim Yönetimi",
+    icon: Phone,
+  },
+  {
+    title: "Toplantılar",
+    href: "/meetings",
+    section: "Planlama",
+    icon: CalendarDays,
+  },
+  {
+    title: "Ajanda",
+    href: "/agendas",
+    section: "Planlama",
+    icon: CalendarDays,
+  },
+  {
+    title: "Görevler",
+    href: "/tasks",
+    section: "Planlama",
+    icon: ClipboardList,
+  },
+  {
+    title: "Raporlar",
+    href: "/reports",
+    section: "Analiz",
+    icon: BarChart3,
+  },
+  {
+    title: "Kullanıcılar",
+    href: null,
+    section: "Sistem",
+    icon: UsersRound,
+    disabled: true,
+  },
+  {
+    title: "Kurumlar",
+    href: null,
+    section: "Sistem",
+    icon: Building2,
+    disabled: true,
+  },
+  {
+    title: "Ayarlar",
+    href: null,
+    section: "Sistem",
+    icon: Settings,
+    disabled: true,
+  },
+];
+
+const sections: NavigationSection[] = [
+  "Ana Sayfa",
+  "İletişim Yönetimi",
+  "Planlama",
+  "Analiz",
+  "Sistem",
+];
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+
+  return (
+    <div className="flex h-full flex-col bg-white">
+      <Link
+        href="/dashboard"
+        onClick={onNavigate}
+        className="flex h-[88px] shrink-0 items-center gap-3 border-b border-slate-100 px-6"
+      >
+        <Image
+          src="/logo/protokol360-mark.svg"
+          alt=""
+          width={44}
+          height={44}
+          priority
+        />
+        <span className="min-w-0">
+          <span className="block text-[15px] font-bold tracking-tight text-slate-900">
+            PROTOKOL<span className="text-[#16877F]">360</span>
+          </span>
+          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+            Yönetim Platformu
+          </span>
+        </span>
+      </Link>
+
+      <nav
+        aria-label="Ana navigasyon"
+        className="flex-1 space-y-6 overflow-y-auto px-4 py-6"
+      >
+        {sections.map((section) => {
+          const items = navigation.filter((item) => item.section === section);
+
+          return (
+            <section key={section} aria-label={section}>
+              <h2 className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                {section}
+              </h2>
+              <ul className="space-y-1">
+                {items.map((item) => {
+                  const Icon = item.icon;
+
+                  if (item.disabled || !item.href) {
+                    return (
+                      <li key={item.title}>
+                        <div
+                          aria-disabled="true"
+                          className="flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium text-slate-400"
+                        >
+                          <Icon aria-hidden="true" className="size-[17px]" strokeWidth={1.8} />
+                          <span className="flex-1">{item.title}</span>
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
+                            Yakında
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  }
+
+                  const isActive =
+                    item.href === "/dashboard"
+                      ? pathname === item.href
+                      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={onNavigate}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`group flex h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors ${
+                          isActive
+                            ? "bg-slate-900 text-white shadow-sm shadow-slate-900/10"
+                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                        }`}
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className={`size-[17px] shrink-0 ${
+                            isActive
+                              ? "text-teal-300"
+                              : "text-slate-400 group-hover:text-slate-600"
+                          }`}
+                          strokeWidth={1.8}
+                        />
+                        <span className="flex-1">{item.title}</span>
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full bg-teal-300"
+                          />
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
+      </nav>
+
+      <div className="shrink-0 border-t border-slate-100 px-6 py-4">
+        <p className="text-[10px] font-medium tracking-wide text-slate-400">
+          PROTOKOL360 · KURUMSAL
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  return (
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[276px] border-r border-slate-200/80 bg-white lg:flex">
+      <SidebarContent />
+    </aside>
+  );
+}
+
+export function MobileSidebar() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <Button
+          aria-label="Menüyü aç"
+          className="size-10 rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm hover:bg-slate-50 lg:hidden"
+          size="icon"
+          variant="ghost"
+        >
+          <span className="flex flex-col gap-1" aria-hidden="true">
+            <span className="h-0.5 w-4 rounded-full bg-current" />
+            <span className="h-0.5 w-4 rounded-full bg-current" />
+            <span className="h-0.5 w-3 rounded-full bg-current" />
+          </span>
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        className="w-[280px] border-r border-slate-200 p-0 sm:max-w-[280px]"
+        side="left"
+        showCloseButton={false}
+      >
+        <SheetHeader className="sr-only">
+          <SheetTitle>Gezinme menüsü</SheetTitle>
+          <SheetDescription>Protokol360 sayfaları arasında gezinin.</SheetDescription>
+        </SheetHeader>
+        <SidebarContent onNavigate={() => setOpen(false)} />
+      </SheetContent>
+    </Sheet>
+  );
+}
