@@ -20,7 +20,9 @@ class DashboardAPIView(APIView):
         today_meetings = Meeting.objects.filter(meeting_date=today).exclude(
             status="cancelled"
         )
-        pending_tasks = Task.objects.filter(status="pending")
+        pending_tasks = Task.objects.select_related("assigned_to").filter(
+            status__in=["pending", "in_progress"]
+        )
         callback_calls = CallLog.objects.filter(status="callback")
         agenda_items = AgendaItem.objects.filter(
             start_datetime__date=today,
@@ -47,11 +49,29 @@ class DashboardAPIView(APIView):
             "id", "title", "meeting_date", "start_time"
         )[:5]
 
+        pending_tasks = pending_tasks.order_by("status", "-created_at")
+        pending_tasks_list = [
+            {
+                "id": task.id,
+                "title": task.title,
+                "status": task.status,
+                "priority": task.priority,
+                "assigned_to_name": (
+                    f"{task.assigned_to.first_name} {task.assigned_to.last_name}".strip()
+                    or task.assigned_to.username
+                )
+                if task.assigned_to
+                else None,
+            }
+            for task in pending_tasks[:5]
+        ]
+
         return Response(
             {
                 "today_meetings": today_meetings.count(),
                 "today_meetings_list": list(today_meetings_list),
                 "pending_tasks": pending_tasks.count(),
+                "pending_tasks_list": pending_tasks_list,
                 "callback_calls": callback_calls.count(),
                 "today_agenda_items": agenda_items.count(),
             }

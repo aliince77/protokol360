@@ -92,6 +92,18 @@ class DashboardApiTests(APITestCase):
             status="pending",
         )
         Task.objects.create(
+            title="Devam eden görev",
+            created_by=self.user,
+            institution=self.institution,
+            status="in_progress",
+        )
+        Task.objects.create(
+            title="Tamamlanan görev",
+            created_by=self.user,
+            institution=self.institution,
+            status="completed",
+        )
+        Task.objects.create(
             title="Diğer kurum görevi",
             created_by=self.user,
             institution=other_institution,
@@ -126,7 +138,8 @@ class DashboardApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["today_meetings"], 6)
-        self.assertEqual(response.data["pending_tasks"], 1)
+        self.assertEqual(response.data["pending_tasks"], 2)
+        self.assertEqual(len(response.data["pending_tasks_list"]), 2)
         self.assertEqual(response.data["callback_calls"], 1)
         self.assertEqual(response.data["today_agenda_items"], 1)
         self.assertEqual(len(response.data["today_meetings_list"]), 5)

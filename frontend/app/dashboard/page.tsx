@@ -1,6 +1,7 @@
 "use client";
 
 import axios from "axios";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -183,61 +184,131 @@ export default function DashboardPage() {
           );
         })}
       </div>
-      <Card className="border border-slate-200/80 shadow-sm">
-        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
-          <div className="space-y-1">
-            <CardDescription className="text-xs font-medium text-slate-500">
-              Bugün
-            </CardDescription>
-            <CardTitle className="text-base font-semibold text-slate-800">
-              Bugünkü Toplantılar
-            </CardTitle>
-          </div>
-          <span className="rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800">
-            {data.today_meetings.toLocaleString("tr-TR")} toplantı
-          </span>
-        </CardHeader>
-        <CardContent className="px-0 pb-0">
-          {data.today_meetings_list.length > 0 ? (
-            <ul className="divide-y divide-slate-100">
-              {data.today_meetings_list.map((meeting) => (
-                <li
-                  className="flex items-center gap-4 px-6 py-4"
-                  key={meeting.id}
-                >
-                  <time
-                    className="inline-flex min-w-16 items-center justify-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold tabular-nums text-teal-800"
-                    dateTime={meeting.start_time}
-                  >
-                    <Clock3 aria-hidden="true" className="size-4" />
-                    {new Date(meeting.start_time).toLocaleTimeString("tr-TR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </time>
-                  <p className="min-w-0 flex-1 truncate font-medium text-slate-800">
-                    {meeting.title}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="px-6 py-10 text-center">
-              <CalendarDays
-                aria-hidden="true"
-                className="mx-auto mb-3 size-8 text-slate-300"
-                strokeWidth={1.5}
-              />
-              <p className="font-medium text-slate-700">
-                Bugün için toplantı planlanmamış.
-              </p>
-              <p className="mt-1 text-sm text-slate-500">
-                Yeni toplantılar eklendiğinde burada görünecek.
-              </p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="border border-slate-200/80 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
+            <div className="space-y-1">
+              <CardDescription className="text-xs font-medium text-slate-500">
+                Bugün
+              </CardDescription>
+              <CardTitle className="text-base font-semibold text-slate-800">
+                Bugünkü Toplantılar
+              </CardTitle>
             </div>
-          )}
-        </CardContent>
-      </Card>
+            <Link
+              href="/meetings"
+              className="rounded-full bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+            >
+              {data.today_meetings.toLocaleString("tr-TR")} toplantı
+            </Link>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {data.today_meetings_list.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {data.today_meetings_list.map((meeting) => (
+                  <li
+                    className="flex items-center gap-4 px-6 py-4"
+                    key={meeting.id}
+                  >
+                    <time
+                      className="inline-flex min-w-16 items-center justify-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold tabular-nums text-teal-800"
+                      dateTime={meeting.start_time}
+                    >
+                      <Clock3 aria-hidden="true" className="size-4" />
+                      {new Date(meeting.start_time).toLocaleTimeString("tr-TR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </time>
+                    <p className="min-w-0 flex-1 truncate font-medium text-slate-800">
+                      {meeting.title}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-6 py-10 text-center">
+                <CalendarDays
+                  aria-hidden="true"
+                  className="mx-auto mb-3 size-8 text-slate-300"
+                  strokeWidth={1.5}
+                />
+                <p className="font-medium text-slate-700">
+                  Bugün için toplantı planlanmamış.
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Yeni toplantılar eklendiğinde burada görünecek.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="border border-slate-200/80 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
+            <div className="space-y-1">
+              <CardDescription className="text-xs font-medium text-slate-500">
+                Açık İşler
+              </CardDescription>
+              <CardTitle className="text-base font-semibold text-slate-800">
+                Bekleyen Görevler
+              </CardTitle>
+            </div>
+            <Link
+              href="/tasks"
+              className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+            >
+              {data.pending_tasks.toLocaleString("tr-TR")} görev
+            </Link>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {data.pending_tasks_list.length > 0 ? (
+              <ul className="divide-y divide-slate-100">
+                {data.pending_tasks_list.map((task) => (
+                  <li
+                    className="flex items-center justify-between gap-4 px-6 py-4"
+                    key={task.id}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium text-slate-800">
+                        {task.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {task.assigned_to_name ?? "Atanmamış"}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${
+                        task.status === "in_progress"
+                          ? "bg-sky-50 text-sky-800"
+                          : "bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      {task.status === "in_progress"
+                        ? "Devam Ediyor"
+                        : "Beklemede"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="px-6 py-10 text-center">
+                <ListTodo
+                  aria-hidden="true"
+                  className="mx-auto mb-3 size-8 text-slate-300"
+                  strokeWidth={1.5}
+                />
+                <p className="font-medium text-slate-700">
+                  Bekleyen görev bulunmuyor.
+                </p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Yeni görevler eklendiğinde burada listelenecek.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
