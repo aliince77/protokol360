@@ -247,3 +247,25 @@ class TaskApiTests(APITestCase):
         returned_ids = {item["id"] for item in response.data}
         self.assertIn(self.personnel.pk, returned_ids)
         self.assertNotIn(self.outsider.pk, returned_ids)
+
+    def test_system_admin_can_create_task_without_explicit_institution(self):
+        superuser = User.objects.create_superuser(
+            username="task-superuser",
+            password="Str0ng-password!",
+            institution=self.institution,
+        )
+        self.client.force_authenticate(user=superuser)
+
+        response = self.client.post(
+            "/api/v1/tasks/",
+            {
+                "title": "Sistem yöneticisi görevi",
+                "description": "Kurum otomatik atanmalı",
+                "assigned_to": self.personnel.pk,
+                "priority": "medium",
+                "status": "pending",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["institution"], self.institution.pk)

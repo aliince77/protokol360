@@ -137,10 +137,14 @@ class TaskSerializer(serializers.ModelSerializer):
                     {"institution": "Görev yalnızca kendi kurumunuzda yönetilebilir."}
                 )
             attrs["institution"] = user.institution
-        elif institution is None:
-            raise serializers.ValidationError(
-                {"institution": "Kurum seçimi zorunludur."}
-            )
+        else:
+            if institution is None and attrs.get("assigned_to") is not None:
+                institution = attrs["assigned_to"].institution
+            if institution is None:
+                raise serializers.ValidationError(
+                    {"institution": "Kurum seçimi zorunludur."}
+                )
+            attrs["institution"] = institution
 
         assigned_to = attrs.get(
             "assigned_to",
