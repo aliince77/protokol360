@@ -1,5 +1,9 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## UI display convention
+
+Display Turkish phone numbers in the national format `0 (AAA) BBB CC DD` (for example, `0 (542) 222 14 45`). Use the shared `src/lib/phone.ts` `formatPhoneNumber` helper everywhere a phone number is shown. It formats recognized Turkish numbers for display only; API values and form inputs stay unchanged, and unsupported or international formats are preserved as entered.
+
 ## Getting Started
 
 First, run the development server:

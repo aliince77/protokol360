@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ContactRound, Search } from "lucide-react";
 import { isAuthenticated } from "@/lib/auth";
+import { formatPhoneNumber } from "@/lib/phone";
 import { getContacts, type Contact } from "@/services/contacts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -210,10 +211,10 @@ export default function ContactsPage() {
                       {contact.institution_name || "—"}
                     </td>
                     <td className="px-4 py-4 text-slate-600">
-                      {contact.phone || "—"}
+                      {formatPhoneNumber(contact.phone) || "—"}
                     </td>
                     <td className="px-6 py-4 text-slate-600">
-                      {contact.mobile_phone || "—"}
+                      {formatPhoneNumber(contact.mobile_phone) || "—"}
                     </td>
                   </tr>
                 ))}
