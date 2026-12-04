@@ -27,6 +27,8 @@ export interface ContactOptions {
   categories: ContactOption[];
 }
 
+export type ContactOptionType = "institution" | "category";
+
 export interface ContactPayload {
   first_name: string;
   last_name: string | null;
@@ -49,6 +51,18 @@ export async function getContacts(): Promise<Contact[]> {
 
 export async function getContactOptions(): Promise<ContactOptions> {
   const response = await api.get<ContactOptions>("/contacts/options/");
+
+  return response.data;
+}
+
+export async function createContactOption(
+  type: ContactOptionType,
+  name: string
+): Promise<ContactOption> {
+  const response = await api.post<ContactOption>("/contacts/options/", {
+    type,
+    name,
+  });
 
   return response.data;
 }

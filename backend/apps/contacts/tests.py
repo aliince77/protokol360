@@ -89,3 +89,57 @@ class ContactApiTests(APITestCase):
             response.data["categories"],
             [{"id": self.category.pk, "name": "Test Category"}],
         )
+
+    def test_contact_options_can_create_institutions_and_categories(self):
+        institution_response = self.client.post(
+            "/api/v1/contacts/options/",
+            {"type": "institution", "name": "New Institution"},
+            format="json",
+        )
+        category_response = self.client.post(
+            "/api/v1/contacts/options/",
+            {"type": "category", "name": "New Category"},
+            format="json",
+        )
+
+        self.assertEqual(
+            institution_response.status_code, status.HTTP_201_CREATED
+        )
+        institution = Institution.objects.get(name="New Institution")
+        self.assertEqual(
+            institution_response.data,
+            {
+                "id": institution.pk,
+                "name": "New Institution",
+                "is_active": True,
+            },
+        )
+        self.assertEqual(category_response.status_code, status.HTTP_201_CREATED)
+        category = ContactCategory.objects.get(name="New Category")
+        self.assertEqual(
+            category_response.data,
+            {
+                "id": category.pk,
+                "name": "New Category",
+            },
+        )
+
+        duplicate_response = self.client.post(
+            "/api/v1/contacts/options/",
+            {"type": "category", "name": "new category"},
+            format="json",
+        )
+        self.assertEqual(duplicate_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            duplicate_response.data["id"], category_response.data["id"]
+        )
+
+    def test_contact_options_reject_category_names_over_model_limit(self):
+        response = self.client.post(
+            "/api/v1/contacts/options/",
+            {"type": "category", "name": "x" * 101},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("name", response.data)

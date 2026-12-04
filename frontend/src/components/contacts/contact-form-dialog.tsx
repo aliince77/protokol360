@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type {
   Contact,
+  ContactOption,
+  ContactOptionType,
   ContactOptions,
   ContactPayload,
 } from "@/services/contacts";
@@ -23,7 +25,12 @@ interface ContactFormDialogProps {
   isOpen: boolean;
   isSaving: boolean;
   options: ContactOptions;
+  titleOptions: string[];
   onOpenChange: (open: boolean) => void;
+  onCreateOption: (
+    type: ContactOptionType,
+    name: string
+  ) => Promise<ContactOption>;
   onSave: (payload: ContactPayload) => Promise<void>;
 }
 
@@ -41,11 +48,29 @@ interface ContactFormState {
   institution: string;
 }
 
+function normalizeFirstName(value: string) {
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase("tr-TR")
+    .split(/([\s'-]+)/)
+    .map((part) =>
+      /^[\s'-]+$/.test(part)
+        ? part
+        : part.charAt(0).toLocaleUpperCase("tr-TR") + part.slice(1)
+    )
+    .join("");
+}
+
+function normalizeLastName(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLocaleUpperCase("tr-TR");
+}
+
 function getInitialValues(contact: Contact | null): ContactFormState {
   return {
-    first_name: contact?.first_name ?? "",
-    last_name: contact?.last_name ?? "",
-    title: contact?.title ?? "",
+    first_name: normalizeFirstName(contact?.first_name ?? ""),
+    last_name: normalizeLastName(contact?.last_name ?? ""),
+    title: contact?.title?.trim() ?? "",
     email: contact?.email ?? "",
     phone: contact?.phone ?? "",
     mobile_phone: contact?.mobile_phone ?? "",
@@ -67,13 +92,22 @@ export function ContactFormDialog({
   isOpen,
   isSaving,
   options,
+  titleOptions,
   onOpenChange,
+  onCreateOption,
   onSave,
 }: ContactFormDialogProps) {
   const [values, setValues] = useState<ContactFormState>(() =>
     getInitialValues(contact)
   );
   const [validationMessage, setValidationMessage] = useState("");
+  const [isCustomTitle, setIsCustomTitle] = useState(false);
+  const [newOptionType, setNewOptionType] = useState<ContactOptionType | null>(
+    null
+  );
+  const [newOptionName, setNewOptionName] = useState("");
+  const [optionError, setOptionError] = useState("");
+  const [isCreatingOption, setIsCreatingOption] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,8 +120,8 @@ export function ContactFormDialog({
 
     setValidationMessage("");
     void onSave({
-      first_name: firstName,
-      last_name: getNullableValue(values.last_name),
+      first_name: normalizeFirstName(firstName),
+      last_name: getNullableValue(normalizeLastName(values.last_name)),
       title: getNullableValue(values.title),
       email: getNullableValue(values.email),
       phone: getNullableValue(values.phone),
@@ -109,16 +143,108 @@ export function ContactFormDialog({
   }
 
   function handleOpenChange(open: boolean) {
-    if (!isSaving) {
+    if (!isSaving && !isCreatingOption) {
       onOpenChange(open);
     }
+  }
+
+  async function handleCreateOption() {
+    if (!newOptionType) {
+      return;
+    }
+
+    const name = newOptionName.trim();
+    if (!name) {
+      setOptionError("Yeni kayıt adı zorunludur.");
+      return;
+    }
+
+    setIsCreatingOption(true);
+    setOptionError("");
+    try {
+      const option = await onCreateOption(newOptionType, name);
+      updateTextField(newOptionType, option.id.toString());
+      setNewOptionType(null);
+      setNewOptionName("");
+    } catch (error: unknown) {
+      setOptionError(
+        error instanceof Error
+          ? error.message
+          : "Yeni kayıt eklenemedi. Lütfen tekrar deneyin."
+      );
+    } finally {
+      setIsCreatingOption(false);
+    }
+  }
+
+  function renderOptionCreator(type: ContactOptionType, label: string) {
+    return (
+      <div className="space-y-2">
+        <button
+          className="text-xs font-semibold text-[#16877F] transition hover:text-[#116d66] disabled:opacity-50"
+          disabled={isSaving || isCreatingOption}
+          onClick={() => {
+            setNewOptionType(type);
+            setNewOptionName("");
+            setOptionError("");
+          }}
+          type="button"
+        >
+          + Yeni {label.toLocaleLowerCase("tr-TR")} ekle
+        </button>
+        {newOptionType === type && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex gap-2">
+              <Input
+                autoFocus
+                aria-label={`Yeni ${label.toLocaleLowerCase("tr-TR")} adı`}
+                maxLength={type === "category" ? 100 : 255}
+                onChange={(event) => setNewOptionName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void handleCreateOption();
+                  }
+                }}
+                placeholder={`${label} adını girin`}
+                value={newOptionName}
+              />
+              <Button
+                disabled={isSaving || isCreatingOption}
+                onClick={() => void handleCreateOption()}
+                type="button"
+                variant="secondary"
+              >
+                {isCreatingOption ? "Ekleniyor..." : "Ekle"}
+              </Button>
+            </div>
+            <button
+              className="text-xs text-slate-500 hover:text-slate-700"
+              disabled={isCreatingOption}
+              onClick={() => {
+                setNewOptionType(null);
+                setOptionError("");
+              }}
+              type="button"
+            >
+              Vazgeç
+            </button>
+            {optionError && (
+              <p className="text-sm text-red-700" role="alert">
+                {optionError}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
         className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl"
-        showCloseButton={!isSaving}
+        showCloseButton={!isSaving && !isCreatingOption}
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
@@ -147,6 +273,12 @@ export function ContactFormDialog({
                   onChange={(event) =>
                     updateTextField("first_name", event.target.value)
                   }
+                  onBlur={(event) =>
+                    updateTextField(
+                      "first_name",
+                      normalizeFirstName(event.target.value)
+                    )
+                  }
                   required
                   value={values.first_name}
                 />
@@ -164,24 +296,70 @@ export function ContactFormDialog({
                   onChange={(event) =>
                     updateTextField("last_name", event.target.value)
                   }
+                  onBlur={(event) =>
+                    updateTextField(
+                      "last_name",
+                      normalizeLastName(event.target.value)
+                    )
+                  }
                   value={values.last_name}
                 />
               </label>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-title"
-              >
-                <span>Ünvan</span>
-                <Input
-                  id="contact-title"
-                  maxLength={100}
-                  onChange={(event) =>
-                    updateTextField("title", event.target.value)
-                  }
-                  value={values.title}
-                />
-              </label>
+              <div className="space-y-2">
+                <label
+                  className="block space-y-2 text-sm font-medium text-slate-700"
+                  htmlFor="contact-title"
+                >
+                  <span>Ünvan</span>
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    id="contact-title"
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setIsCustomTitle(value === "__custom__");
+                      if (value !== "__custom__") {
+                        updateTextField("title", value);
+                      }
+                    }}
+                    value={isCustomTitle ? "__custom__" : values.title}
+                  >
+                    <option value="">Ünvan seçin</option>
+                    {titleOptions.map((title) => (
+                      <option key={title} value={title}>
+                        {title}
+                      </option>
+                    ))}
+                    <option value="__custom__">
+                      Listede yok, yeni ünvan gir
+                    </option>
+                  </select>
+                </label>
+                {isCustomTitle && (
+                  <div className="space-y-1">
+                    <Input
+                      aria-label="Yeni ünvan"
+                      autoFocus
+                      maxLength={100}
+                      onChange={(event) =>
+                        updateTextField("title", event.target.value)
+                      }
+                      placeholder="Ünvanı yazın"
+                      value={values.title}
+                    />
+                    <button
+                      className="text-xs font-medium text-[#16877F] hover:text-[#116d66]"
+                      onClick={() => {
+                        setIsCustomTitle(false);
+                        updateTextField("title", "");
+                      }}
+                      type="button"
+                    >
+                      Listeden seç
+                    </button>
+                  </div>
+                )}
+              </div>
 
               <label
                 className="space-y-2 text-sm font-medium text-slate-700"
@@ -234,50 +412,56 @@ export function ContactFormDialog({
                 />
               </label>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-institution"
-              >
-                <span>Kurum</span>
-                <select
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  id="contact-institution"
-                  onChange={(event) =>
-                    updateTextField("institution", event.target.value)
-                  }
-                  value={values.institution}
+              <div className="space-y-2">
+                <label
+                  className="block space-y-2 text-sm font-medium text-slate-700"
+                  htmlFor="contact-institution"
                 >
-                  <option value="">Kurum seçin</option>
-                  {options.institutions.map((institution) => (
-                    <option key={institution.id} value={institution.id}>
-                      {institution.name}
-                      {institution.is_active === false ? " (Pasif)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <span>Kurum</span>
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    id="contact-institution"
+                    onChange={(event) =>
+                      updateTextField("institution", event.target.value)
+                    }
+                    value={values.institution}
+                  >
+                    <option value="">Kurum seçin</option>
+                    {options.institutions.map((institution) => (
+                      <option key={institution.id} value={institution.id}>
+                        {institution.name}
+                        {institution.is_active === false ? " (Pasif)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {renderOptionCreator("institution", "Kurum")}
+              </div>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-category"
-              >
-                <span>Kategori</span>
-                <select
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  id="contact-category"
-                  onChange={(event) =>
-                    updateTextField("category", event.target.value)
-                  }
-                  value={values.category}
+              <div className="space-y-2">
+                <label
+                  className="block space-y-2 text-sm font-medium text-slate-700"
+                  htmlFor="contact-category"
                 >
-                  <option value="">Kategori seçin</option>
-                  {options.categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <span>Kategori</span>
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    id="contact-category"
+                    onChange={(event) =>
+                      updateTextField("category", event.target.value)
+                    }
+                    value={values.category}
+                  >
+                    <option value="">Kategori seçin</option>
+                    {options.categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {renderOptionCreator("category", "Kategori")}
+              </div>
             </div>
 
             <label
@@ -350,14 +534,14 @@ export function ContactFormDialog({
 
           <DialogFooter className="mx-0 mb-0 mt-4 shrink-0 rounded-none border-t border-slate-100 bg-transparent px-0 pt-4 pb-0">
             <Button
-              disabled={isSaving}
+              disabled={isSaving || isCreatingOption}
               onClick={() => onOpenChange(false)}
               type="button"
               variant="outline"
             >
               Vazgeç
             </Button>
-            <Button disabled={isSaving} type="submit">
+            <Button disabled={isSaving || isCreatingOption} type="submit">
               {isSaving ? "Kaydediliyor..." : contact ? "Değişiklikleri kaydet" : "Kişiyi ekle"}
             </Button>
           </DialogFooter>

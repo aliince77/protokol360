@@ -13,11 +13,14 @@ import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import { Input } from "@/components/ui/input";
 import {
   createContact,
+  createContactOption,
   deleteContact,
   getContactOptions,
   getContacts,
   updateContact,
   type Contact,
+  type ContactOption,
+  type ContactOptionType,
   type ContactOptions,
   type ContactPayload,
 } from "@/services/contacts";
@@ -198,6 +201,38 @@ export default function ContactsPage() {
     }
   }
 
+  async function handleCreateContactOption(
+    type: ContactOptionType,
+    name: string
+  ): Promise<ContactOption> {
+    try {
+      const option = await createContactOption(type, name);
+      setOptions((current) => {
+        const key = type === "institution" ? "institutions" : "categories";
+        const existing = current[key];
+        if (existing.some((item) => item.id === option.id)) {
+          return current;
+        }
+
+        return {
+          ...current,
+          [key]: [...existing, option].sort((first, second) =>
+            first.name.localeCompare(second.name, "tr-TR")
+          ),
+        };
+      });
+      return option;
+    } catch (error: unknown) {
+      if (handleUnauthorized(error)) {
+        throw new Error("Oturum süreniz sona erdi. Lütfen yeniden giriş yapın.");
+      }
+
+      throw new Error(
+        getErrorMessage(error, "Yeni kayıt eklenemedi. Lütfen tekrar deneyin.")
+      );
+    }
+  }
+
   async function handleDeleteContact() {
     if (!contactToDelete) {
       return;
@@ -244,6 +279,18 @@ export default function ContactsPage() {
       ].some((value) => value.toLocaleLowerCase("tr-TR").includes(query))
     );
   }, [contacts, options.categories, search]);
+
+  const titleOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          contacts
+            .map((contact) => contact.title?.trim())
+            .filter((title): title is string => Boolean(title))
+        )
+      ).sort((first, second) => first.localeCompare(second, "tr-TR")),
+    [contacts]
+  );
 
   if (isLoading) {
     return (
@@ -456,7 +503,9 @@ export default function ContactsPage() {
         isSaving={isSaving}
         onOpenChange={handleFormOpenChange}
         onSave={handleSaveContact}
+        onCreateOption={handleCreateContactOption}
         options={options}
+        titleOptions={titleOptions}
       />
       <ContactDeleteDialog
         contactName={contactToDelete ? getFullName(contactToDelete) : null}
