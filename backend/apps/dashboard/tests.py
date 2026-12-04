@@ -43,6 +43,14 @@ class DashboardApiTests(APITestCase):
 
         future_time = self.now + timedelta(days=1)
         Meeting.objects.create(
+            title="İptal edilen bugünkü toplantı",
+            institution=self.institution,
+            meeting_date=self.today,
+            start_time=self.now,
+            end_time=self.now + timedelta(minutes=30),
+            status="cancelled",
+        )
+        Meeting.objects.create(
             title="Yarının toplantısı",
             institution=self.institution,
             meeting_date=self.today + timedelta(days=1),

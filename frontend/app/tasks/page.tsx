@@ -1,0 +1,573 @@
+"use client";
+
+import axios from "axios";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  CheckCircle2,
+  ClipboardList,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Search,
+  XCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useCurrentUser } from "@/components/layout/current-user-context";
+import { TaskCancelDialog } from "@/components/tasks/task-cancel-dialog";
+import { TaskCommentsDialog } from "@/components/tasks/task-comments-dialog";
+import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import { isAuthenticated } from "@/lib/auth";
+import {
+  cancelTask,
+  createTask,
+  getTaskAssignees,
+  getTasks,
+  updateTask,
+  updateTaskStatus,
+  type Task,
+  type TaskAssignee,
+  type TaskPayload,
+  type TaskPriority,
+  type TaskStatus,
+} from "@/services/tasks";
+
+function getErrorMessage(error: unknown, fallback: string) {
+  if (!axios.isAxiosError(error)) {
+    return fallback;
+  }
+  const data = error.response?.data;
+  if (typeof data !== "object" || data === null) {
+    return fallback;
+  }
+  const detail = "detail" in data ? data.detail : undefined;
+  if (typeof detail === "string") {
+    return detail;
+  }
+  const fieldMessage = Object.values(data)
+    .flatMap((value) => (Array.isArray(value) ? value : [value]))
+    .find((value): value is string => typeof value === "string");
+  return fieldMessage ?? fallback;
+}
+
+function getStatusLabel(status: TaskStatus) {
+  switch (status) {
+    case "pending":
+      return "Beklemede";
+    case "in_progress":
+      return "Devam Ediyor";
+    case "completed":
+      return "Tamamlandı";
+    case "cancelled":
+      return "İptal Edildi";
+  }
+}
+
+function getStatusClassName(status: TaskStatus) {
+  switch (status) {
+    case "pending":
+      return "bg-amber-50 text-amber-800 border-amber-200";
+    case "in_progress":
+      return "bg-sky-50 text-sky-800 border-sky-200";
+    case "completed":
+      return "bg-emerald-50 text-emerald-800 border-emerald-200";
+    case "cancelled":
+      return "bg-slate-100 text-slate-600 border-slate-200";
+  }
+}
+
+function getPriorityLabel(priority: TaskPriority) {
+  switch (priority) {
+    case "low":
+      return "Düşük";
+    case "medium":
+      return "Orta";
+    case "high":
+      return "Yüksek";
+    case "critical":
+      return "Kritik";
+  }
+}
+
+function getPriorityClassName(priority: TaskPriority) {
+  switch (priority) {
+    case "low":
+      return "bg-slate-100 text-slate-700 border-slate-200";
+    case "medium":
+      return "bg-blue-50 text-blue-700 border-blue-200";
+    case "high":
+      return "bg-orange-50 text-orange-800 border-orange-200";
+    case "critical":
+      return "bg-red-50 text-red-700 border-red-200";
+  }
+}
+
+export default function TasksPage() {
+  const router = useRouter();
+  const { user: currentUser } = useCurrentUser();
+
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [onlyMine, setOnlyMine] = useState(false);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [formErrorMessage, setFormErrorMessage] = useState("");
+  const [cancelErrorMessage, setCancelErrorMessage] = useState("");
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [cancellingTask, setCancellingTask] = useState<Task | null>(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  const [commentsTask, setCommentsTask] = useState<Task | null>(null);
+  const [updatingStatusTaskId, setUpdatingStatusTaskId] = useState<number | null>(
+    null
+  );
+
+  const canManageTasks =
+    currentUser?.role === "Sistem Yöneticisi" ||
+    currentUser?.role === "Kurum Yöneticisi" ||
+    currentUser?.role === "Özel Kalem";
+  const isPersonnel = currentUser?.role === "Personel";
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace("/auth/login");
+      return;
+    }
+
+    let isMounted = true;
+
+    async function loadData() {
+      setIsLoading(true);
+      setErrorMessage("");
+      try {
+        const [tasksData, assigneesData] = await Promise.all([
+          getTasks(),
+          getTaskAssignees(),
+        ]);
+        if (!isMounted) return;
+        setTasks(tasksData);
+        setAssignees(assigneesData);
+      } catch (error) {
+        if (!isMounted) return;
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+          router.replace("/auth/login");
+          return;
+        }
+        setErrorMessage(
+          getErrorMessage(error, "Görev listesi yüklenemedi.")
+        );
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    void loadData();
+    return () => {
+      isMounted = false;
+    };
+  }, [router]);
+
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (statusFilter !== "all" && task.status !== statusFilter) return false;
+      if (priorityFilter !== "all" && task.priority !== priorityFilter)
+        return false;
+      if (onlyMine && task.assigned_to !== currentUser?.id) return false;
+      if (!q) return true;
+      return (
+        task.title.toLowerCase().includes(q) ||
+        (task.description ?? "").toLowerCase().includes(q) ||
+        (task.assigned_to_name ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [tasks, searchQuery, statusFilter, priorityFilter, onlyMine, currentUser]);
+
+  const pendingCount = useMemo(
+    () => tasks.filter((t) => t.status === "pending").length,
+    [tasks]
+  );
+
+  function openCreateDialog() {
+    setEditingTask(null);
+    setFormErrorMessage("");
+    setIsFormOpen(true);
+  }
+
+  function openEditDialog(task: Task) {
+    setEditingTask(task);
+    setFormErrorMessage("");
+    setIsFormOpen(true);
+  }
+
+  async function handleFormSubmit(payload: TaskPayload) {
+    setIsSaving(true);
+    setFormErrorMessage("");
+    try {
+      if (editingTask) {
+        const updated = await updateTask(editingTask.id, payload);
+        setTasks((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item))
+        );
+      } else {
+        const created = await createTask(payload);
+        setTasks((prev) => [created, ...prev]);
+      }
+      setIsFormOpen(false);
+    } catch (error) {
+      setFormErrorMessage(
+        getErrorMessage(error, "Görev kaydedilirken bir hata oluştu.")
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleConfirmCancel() {
+    if (!cancellingTask) return;
+    setIsCancelling(true);
+    setCancelErrorMessage("");
+    try {
+      const updated = await cancelTask(cancellingTask.id);
+      setTasks((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setCancellingTask(null);
+    } catch (error) {
+      setCancelErrorMessage(
+        getErrorMessage(error, "Görev iptal edilirken bir hata oluştu.")
+      );
+    } finally {
+      setIsCancelling(false);
+    }
+  }
+
+  async function handleQuickStatusChange(
+    task: Task,
+    nextStatus: Exclude<TaskStatus, "cancelled">
+  ) {
+    setUpdatingStatusTaskId(task.id);
+    setErrorMessage("");
+    try {
+      const updated = await updateTaskStatus(task.id, nextStatus);
+      setTasks((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+    } catch (error) {
+      setErrorMessage(
+        getErrorMessage(error, "Görev durumu güncellenemedi.")
+      );
+    } finally {
+      setUpdatingStatusTaskId(null);
+    }
+  }
+
+  function handleCommentAdded(taskId: number) {
+    setTasks((prev) =>
+      prev.map((item) =>
+        item.id === taskId
+          ? { ...item, comments_count: item.comments_count + 1 }
+          : item
+      )
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Görevler
+          </h1>
+          <p className="text-sm text-slate-600">
+            Kurum içi görev atamaları, öncelik ve ilerleme takibi.
+          </p>
+        </div>
+
+        {canManageTasks && (
+          <Button onClick={openCreateDialog}>
+            <Plus className="mr-2 size-4" />
+            Yeni Görev
+          </Button>
+        )}
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ClipboardList className="size-4 text-[#27A99A]" />
+                Görev Listesi
+              </CardTitle>
+              <CardDescription>
+                Toplam {tasks.length} görev • {pendingCount} beklemede
+              </CardDescription>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+                <Input
+                  className="pl-8"
+                  placeholder="Görev veya kişi ara..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <select
+                aria-label="Durum filtresi"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
+              >
+                <option value="all">Tüm Durumlar</option>
+                <option value="pending">Beklemede</option>
+                <option value="in_progress">Devam Ediyor</option>
+                <option value="completed">Tamamlandı</option>
+                <option value="cancelled">İptal Edildi</option>
+              </select>
+
+              <select
+                aria-label="Öncelik filtresi"
+                value={priorityFilter}
+                onChange={(e) => setPriorityFilter(e.target.value)}
+                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
+              >
+                <option value="all">Tüm Öncelikler</option>
+                <option value="low">Düşük</option>
+                <option value="medium">Orta</option>
+                <option value="high">Yüksek</option>
+                <option value="critical">Kritik</option>
+              </select>
+
+              <Button
+                type="button"
+                variant={onlyMine ? "default" : "outline"}
+                size="sm"
+                onClick={() => setOnlyMine((prev) => !prev)}
+              >
+                Bana Atananlar
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          {errorMessage && (
+            <div
+              className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              role="alert"
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          {isLoading ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              Görevler yükleniyor...
+            </p>
+          ) : filteredTasks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">
+              Kriterlere uygun görev bulunamadı.
+            </p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Görev</TableHead>
+                  <TableHead>Atanan Kişi</TableHead>
+                  <TableHead>Öncelik</TableHead>
+                  <TableHead>Durum</TableHead>
+                  <TableHead className="text-right">İşlemler</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredTasks.map((task) => {
+                  const isAssignedToCurrentUser =
+                    currentUser?.id != null &&
+                    task.assigned_to === currentUser.id;
+                  const canUpdateStatus =
+                    task.status !== "cancelled" &&
+                    (canManageTasks || (isPersonnel && isAssignedToCurrentUser));
+                  const canCommentOnTask =
+                    canManageTasks || (isPersonnel && isAssignedToCurrentUser);
+
+                  return (
+                    <TableRow key={task.id}>
+                      <TableCell className="max-w-xs">
+                        <div className="font-medium text-slate-900">
+                          {task.title}
+                        </div>
+                        {task.description && (
+                          <p className="line-clamp-1 text-xs text-slate-500">
+                            {task.description}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-sm text-slate-700">
+                        {task.assigned_to_name ?? "Atanmamış"}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${getPriorityClassName(
+                            task.priority
+                          )}`}
+                        >
+                          {getPriorityLabel(task.priority)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {canUpdateStatus ? (
+                          <select
+                            aria-label={`${task.title} durumu`}
+                            disabled={updatingStatusTaskId === task.id}
+                            value={task.status}
+                            onChange={(e) =>
+                              void handleQuickStatusChange(
+                                task,
+                                e.target.value as Exclude<
+                                  TaskStatus,
+                                  "cancelled"
+                                >
+                              )
+                            }
+                            className={`rounded-full border px-2 py-0.5 text-xs font-medium ${getStatusClassName(
+                              task.status
+                            )}`}
+                          >
+                            <option value="pending">Beklemede</option>
+                            <option value="in_progress">Devam Ediyor</option>
+                            <option value="completed">Tamamlandı</option>
+                          </select>
+                        ) : (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${getStatusClassName(
+                              task.status
+                            )}`}
+                          >
+                            {task.status === "completed" && (
+                              <CheckCircle2 className="size-3" />
+                            )}
+                            {getStatusLabel(task.status)}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setCommentsTask(task)}
+                            title={
+                              canCommentOnTask
+                                ? "Yorumları görüntüle / ekle"
+                                : "Yorumları görüntüle"
+                            }
+                          >
+                            <MessageSquare className="mr-1 size-4" />
+                            <span className="text-xs">
+                              {task.comments_count}
+                            </span>
+                          </Button>
+
+                          {canManageTasks && task.status !== "cancelled" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => openEditDialog(task)}
+                                title="Düzenle"
+                              >
+                                <Pencil className="size-4" />
+                              </Button>
+                              {task.status !== "completed" && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="text-red-600 hover:text-red-700"
+                                  onClick={() => {
+                                    setCancelErrorMessage("");
+                                    setCancellingTask(task);
+                                  }}
+                                  title="İptal Et"
+                                >
+                                  <XCircle className="size-4" />
+                                </Button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <TaskFormDialog
+        key={`${editingTask?.id ?? "new"}-${isFormOpen ? "open" : "closed"}`}
+        task={editingTask}
+        assignees={assignees}
+        errorMessage={formErrorMessage}
+        isOpen={isFormOpen}
+        isSaving={isSaving}
+        onOpenChange={setIsFormOpen}
+        onSubmit={handleFormSubmit}
+      />
+
+      <TaskCancelDialog
+        taskTitle={cancellingTask?.title ?? null}
+        errorMessage={cancelErrorMessage}
+        isCancelling={isCancelling}
+        isOpen={cancellingTask !== null}
+        onConfirm={handleConfirmCancel}
+        onOpenChange={(open) => {
+          if (!open) setCancellingTask(null);
+        }}
+      />
+
+      <TaskCommentsDialog
+        task={commentsTask}
+        canComment={
+          commentsTask !== null &&
+          (canManageTasks ||
+            (isPersonnel && commentsTask.assigned_to === currentUser?.id))
+        }
+        isOpen={commentsTask !== null}
+        onOpenChange={(open) => {
+          if (!open) setCommentsTask(null);
+        }}
+        onCommentAdded={handleCommentAdded}
+      />
+    </div>
+  );
+}

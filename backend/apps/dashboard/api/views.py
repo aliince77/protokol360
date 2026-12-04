@@ -17,7 +17,9 @@ class DashboardAPIView(APIView):
 
     def get(self, request):
         today = timezone.localdate()
-        today_meetings = Meeting.objects.filter(meeting_date=today)
+        today_meetings = Meeting.objects.filter(meeting_date=today).exclude(
+            status="cancelled"
+        )
         pending_tasks = Task.objects.filter(status="pending")
         callback_calls = CallLog.objects.filter(status="callback")
         agenda_items = AgendaItem.objects.filter(

@@ -1,3 +1,249 @@
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.test import SimpleTestCase
+from django.urls import resolve
+from rest_framework import status
+from rest_framework.test import APITestCase
 
-# Create your tests here.
+from apps.accounts.rbac import (
+    INSTITUTION_ADMIN,
+    PERSONNEL,
+    PRIVATE_SECRETARY,
+    VIEWER,
+    assign_application_role,
+)
+from apps.institutions.models import Institution
+from apps.tasks.models import Task, TaskComment
+
+
+User = get_user_model()
+
+
+class TaskApiRoutingTests(SimpleTestCase):
+    def test_tasks_collection_resolves_to_list_endpoint(self):
+        match = resolve("/api/v1/tasks/")
+        self.assertEqual(match.url_name, "task-list")
+
+
+class TaskApiTests(APITestCase):
+    def setUp(self):
+        self.institution = Institution.objects.create(name="Kurum A")
+        self.other_institution = Institution.objects.create(name="Kurum B")
+
+        self.manager = User.objects.create_user(
+            username="task-manager",
+            password="Str0ng-password!",
+            first_name="Ayşe",
+            last_name="Demir",
+            institution=self.institution,
+        )
+        assign_application_role(self.manager, INSTITUTION_ADMIN)
+
+        self.secretary = User.objects.create_user(
+            username="task-secretary",
+            password="Str0ng-password!",
+            first_name="Mehmet",
+            last_name="Kaya",
+            institution=self.institution,
+        )
+        assign_application_role(self.secretary, PRIVATE_SECRETARY)
+
+        self.personnel = User.objects.create_user(
+            username="task-personnel",
+            password="Str0ng-password!",
+            first_name="Zeynep",
+            last_name="Yılmaz",
+            institution=self.institution,
+        )
+        assign_application_role(self.personnel, PERSONNEL)
+
+        self.other_personnel = User.objects.create_user(
+            username="task-other-personnel",
+            password="Str0ng-password!",
+            institution=self.institution,
+        )
+        assign_application_role(self.other_personnel, PERSONNEL)
+
+        self.viewer = User.objects.create_user(
+            username="task-viewer",
+            password="Str0ng-password!",
+            institution=self.institution,
+        )
+        assign_application_role(self.viewer, VIEWER)
+
+        self.outsider = User.objects.create_user(
+            username="task-outsider",
+            password="Str0ng-password!",
+            institution=self.other_institution,
+        )
+        assign_application_role(self.outsider, INSTITUTION_ADMIN)
+
+        self.client.force_authenticate(user=self.manager)
+
+    def create_task(self, **overrides):
+        values = {
+            "title": "Haftalık rapor hazırlanması",
+            "description": "Kurum verilerini derle",
+            "assigned_to": self.personnel,
+            "created_by": self.manager,
+            "institution": self.institution,
+            "priority": "medium",
+            "status": "pending",
+        }
+        values.update(overrides)
+        return Task.objects.create(**values)
+
+    def test_list_is_scoped_to_users_institution(self):
+        own_task = self.create_task()
+        self.create_task(
+            title="Diğer kurum görevi",
+            created_by=self.outsider,
+            assigned_to=self.outsider,
+            institution=self.other_institution,
+        )
+
+        response = self.client.get("/api/v1/tasks/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([item["id"] for item in response.data], [own_task.id])
+
+    def test_private_secretary_can_create_and_update_task(self):
+        self.client.force_authenticate(user=self.secretary)
+        create_response = self.client.post(
+            "/api/v1/tasks/",
+            {
+                "title": "Valilik yazısı",
+                "description": "Resmi yazı taslağı",
+                "assigned_to": self.personnel.pk,
+                "priority": "high",
+                "status": "pending",
+            },
+            format="json",
+        )
+
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        task_id = create_response.data["id"]
+        self.assertEqual(create_response.data["institution"], self.institution.pk)
+        self.assertEqual(create_response.data["assigned_to"], self.personnel.pk)
+
+        update_response = self.client.patch(
+            f"/api/v1/tasks/{task_id}/",
+            {"priority": "critical"},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.data["priority"], "critical")
+
+    def test_cannot_assign_user_from_other_institution(self):
+        response = self.client.post(
+            "/api/v1/tasks/",
+            {
+                "title": "Geçersiz atama",
+                "assigned_to": self.outsider.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_manager_can_cancel_task_but_not_delete(self):
+        task = self.create_task()
+
+        delete_response = self.client.delete(f"/api/v1/tasks/{task.id}/")
+        self.assertEqual(
+            delete_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+        cancel_response = self.client.post(f"/api/v1/tasks/{task.id}/cancel/")
+        self.assertEqual(cancel_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancel_response.data["status"], "cancelled")
+
+        edit_cancelled = self.client.patch(
+            f"/api/v1/tasks/{task.id}/",
+            {"title": "Değişmemeli"},
+            format="json",
+        )
+        self.assertEqual(edit_cancelled.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_personnel_can_update_own_task_status_and_add_comment_only(self):
+        own_task = self.create_task(assigned_to=self.personnel)
+        other_task = self.create_task(
+            title="Başka personelin görevi",
+            assigned_to=self.other_personnel,
+        )
+
+        self.client.force_authenticate(user=self.personnel)
+
+        # Own task status update works
+        status_res = self.client.patch(
+            f"/api/v1/tasks/{own_task.id}/",
+            {"status": "in_progress"},
+            format="json",
+        )
+        self.assertEqual(status_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(status_res.data["status"], "in_progress")
+
+        # Cannot cancel own task
+        cancel_res = self.client.patch(
+            f"/api/v1/tasks/{own_task.id}/",
+            {"status": "cancelled"},
+            format="json",
+        )
+        self.assertEqual(cancel_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Cannot edit title
+        title_res = self.client.patch(
+            f"/api/v1/tasks/{own_task.id}/",
+            {"title": "Yetkisiz başlık"},
+            format="json",
+        )
+        self.assertEqual(title_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Cannot update another user's task
+        other_res = self.client.patch(
+            f"/api/v1/tasks/{other_task.id}/",
+            {"status": "completed"},
+            format="json",
+        )
+        self.assertEqual(other_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Can comment on own task
+        comment_res = self.client.post(
+            f"/api/v1/tasks/{own_task.id}/comments/",
+            {"comment": "Çalışmaya başlandı."},
+            format="json",
+        )
+        self.assertEqual(comment_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(TaskComment.objects.filter(task=own_task).count(), 1)
+
+        # Cannot comment on another user's task
+        other_comment_res = self.client.post(
+            f"/api/v1/tasks/{other_task.id}/comments/",
+            {"comment": "Yetkisiz yorum"},
+            format="json",
+        )
+        self.assertEqual(other_comment_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_viewer_has_read_only_access(self):
+        task = self.create_task()
+        self.client.force_authenticate(user=self.viewer)
+
+        list_res = self.client.get("/api/v1/tasks/")
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+
+        create_res = self.client.post(
+            "/api/v1/tasks/", {"title": "İzinsiz"}, format="json"
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_403_FORBIDDEN)
+
+        comment_res = self.client.post(
+            f"/api/v1/tasks/{task.id}/comments/",
+            {"comment": "İzinsiz yorum"},
+            format="json",
+        )
+        self.assertEqual(comment_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_assignees_endpoint_returns_active_institution_users(self):
+        response = self.client.get("/api/v1/tasks/assignees/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        returned_ids = {item["id"] for item in response.data}
+        self.assertIn(self.personnel.pk, returned_ids)
+        self.assertNotIn(self.outsider.pk, returned_ids)

@@ -1,0 +1,68 @@
+from rest_framework import filters, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import SAFE_METHODS
+from rest_framework.response import Response
+
+from apps.accounts.rbac import (
+    CanManageMeetings,
+    IsApplicationUser,
+    is_system_admin,
+    scope_to_institution,
+)
+from apps.meetings.models import Meeting
+from apps.meetings.api.serializers import MeetingSerializer
+
+
+class MeetingViewSet(viewsets.ModelViewSet):
+    serializer_class = MeetingSerializer
+    queryset = (
+        Meeting.objects.select_related("institution", "created_by")
+        .prefetch_related("participants__contact")
+        .all()
+    )
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = [
+        "title",
+        "location",
+        "agenda",
+        "notes",
+        "institution__name",
+    ]
+    ordering_fields = ["meeting_date", "start_time", "status", "title"]
+    ordering = ["meeting_date", "start_time"]
+
+    def get_permissions(self):
+        permissions = [IsApplicationUser()]
+        if self.request.method not in SAFE_METHODS:
+            permissions.append(CanManageMeetings())
+        return permissions
+
+    def get_queryset(self):
+        return scope_to_institution(
+            super().get_queryset(),
+            self.request.user,
+            "institution_id",
+        )
+
+    def perform_create(self, serializer):
+        if is_system_admin(self.request.user):
+            serializer.save(created_by=self.request.user)
+        else:
+            serializer.save(
+                created_by=self.request.user,
+                institution=self.request.user.institution,
+            )
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        meeting = self.get_object()
+        if meeting.status in {"completed", "cancelled"}:
+            raise ValidationError(
+                {"status": "Tamamlanmış veya iptal edilmiş toplantı iptal edilemez."}
+            )
+
+        meeting.status = "cancelled"
+        meeting.save(update_fields=["status", "updated_at"])
+        return Response(self.get_serializer(meeting).data, status=status.HTTP_200_OK)

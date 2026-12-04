@@ -46,6 +46,26 @@ def can_manage_contacts(user):
     }
 
 
+def can_manage_meetings(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
+def can_manage_tasks(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
+def is_personnel(user):
+    return get_application_role(user) == PERSONNEL
+
+
 def can_manage_users(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
@@ -87,6 +107,20 @@ class CanManageContacts(BasePermission):
 
     def has_permission(self, request, view):
         return can_manage_contacts(request.user)
+
+
+class CanManageMeetings(BasePermission):
+    message = "Toplantı kayıtlarını değiştirme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_meetings(request.user)
+
+
+class CanManageTasks(BasePermission):
+    message = "Görev kayıtlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_tasks(request.user)
 
 
 class CanManageUsers(BasePermission):

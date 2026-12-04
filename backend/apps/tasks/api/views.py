@@ -1,0 +1,141 @@
+from django.db.models import Count
+from rest_framework import filters, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.permissions import SAFE_METHODS
+from rest_framework.response import Response
+
+from apps.accounts.models import User
+from apps.accounts.rbac import (
+    CanManageTasks,
+    IsApplicationUser,
+    can_manage_tasks,
+    is_personnel,
+    is_system_admin,
+    scope_to_institution,
+)
+from apps.tasks.api.serializers import (
+    TaskAssigneeSerializer,
+    TaskCommentSerializer,
+    TaskSerializer,
+)
+from apps.tasks.models import Task
+
+
+class TaskViewSet(viewsets.ModelViewSet):
+    serializer_class = TaskSerializer
+    queryset = Task.objects.select_related(
+        "institution", "assigned_to", "created_by"
+    ).annotate(comments_count=Count("comments"))
+    http_method_names = ["get", "post", "put", "patch", "head", "options"]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = [
+        "title",
+        "description",
+        "assigned_to__first_name",
+        "assigned_to__last_name",
+        "assigned_to__username",
+        "institution__name",
+    ]
+    ordering_fields = ["status", "priority", "created_at", "updated_at", "title"]
+    ordering = ["status", "-created_at"]
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve", "assignees", "comments"}:
+            return [IsApplicationUser()]
+        if self.action == "partial_update":
+            return [IsApplicationUser()]
+        if self.request.method in SAFE_METHODS:
+            return [IsApplicationUser()]
+        return [IsApplicationUser(), CanManageTasks()]
+
+    def get_queryset(self):
+        queryset = scope_to_institution(
+            super().get_queryset(),
+            self.request.user,
+            "institution_id",
+        )
+        status_param = self.request.query_params.get("status")
+        if status_param:
+            queryset = queryset.filter(status=status_param)
+
+        priority_param = self.request.query_params.get("priority")
+        if priority_param:
+            queryset = queryset.filter(priority=priority_param)
+
+        assigned_to_param = self.request.query_params.get("assigned_to")
+        if assigned_to_param == "me":
+            queryset = queryset.filter(assigned_to=self.request.user)
+        elif assigned_to_param and assigned_to_param.isdigit():
+            queryset = queryset.filter(assigned_to_id=int(assigned_to_param))
+
+        return queryset
+
+    def perform_create(self, serializer):
+        if is_system_admin(self.request.user):
+            serializer.save(created_by=self.request.user)
+        else:
+            serializer.save(
+                created_by=self.request.user,
+                institution=self.request.user.institution,
+            )
+
+    def partial_update(self, request, *args, **kwargs):
+        task = self.get_object()
+        if not can_manage_tasks(request.user):
+            if not is_personnel(request.user) or task.assigned_to_id != request.user.pk:
+                raise PermissionDenied(
+                    "Yalnızca size atanan görevlerin durumunu güncelleyebilirsiniz."
+                )
+            disallowed_fields = set(request.data.keys()) - {"status"}
+            if disallowed_fields:
+                raise PermissionDenied(
+                    "Personel yalnızca görev durumunu güncelleyebilir."
+                )
+            if request.data.get("status") == "cancelled":
+                raise PermissionDenied("Görevi iptal etme yetkiniz yok.")
+
+        return super().partial_update(request, *args, **kwargs)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        task = self.get_object()
+        if task.status in {"completed", "cancelled"}:
+            raise ValidationError(
+                {"status": "Tamamlanmış veya iptal edilmiş görev iptal edilemez."}
+            )
+
+        task.status = "cancelled"
+        task.save(update_fields=["status", "updated_at"])
+        return Response(self.get_serializer(task).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["get", "post"], url_path="comments")
+    def comments(self, request, pk=None):
+        task = self.get_object()
+        if request.method == "GET":
+            comments = task.comments.select_related("author").all()
+            serializer = TaskCommentSerializer(comments, many=True)
+            return Response(serializer.data)
+
+        if not can_manage_tasks(request.user) and not (
+            is_personnel(request.user) and task.assigned_to_id == request.user.pk
+        ):
+            raise PermissionDenied(
+                "Yalnızca yöneticiler veya görevin atandığı personel yorum ekleyebilir."
+            )
+
+        serializer = TaskCommentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save(task=task, author=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["get"])
+    def assignees(self, request):
+        users = (
+            User.objects.select_related("institution")
+            .filter(is_active=True)
+            .order_by("first_name", "last_name", "username")
+        )
+        users = scope_to_institution(users, request.user, "institution_id")
+        serializer = TaskAssigneeSerializer(users, many=True)
+        return Response(serializer.data)

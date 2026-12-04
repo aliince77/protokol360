@@ -152,6 +152,9 @@ API'si uygulamaya eklendiğinde devreye alınmalıdır.
 - Toplantı notları
 - Toplantı sonuçları
 - Karar kayıtları
+- Kurum kapsamlı yönetim ekranı ve `GET/POST /api/v1/meetings/` API'si
+- İptal edilen toplantılar geçmiş için korunur
+- İptal işlemi: `POST /api/v1/meetings/{id}/cancel/`
 
 ---
 
