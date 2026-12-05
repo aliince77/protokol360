@@ -2,12 +2,18 @@ from django.db import models
 
 
 class Meeting(models.Model):
+    ENTRY_TYPES = [
+        ('meeting', 'Toplantı'),
+        ('event', 'Etkinlik'),
+    ]
     STATUS_CHOICES = [
         ('planned', 'Planlandı'),
-        ('in_progress', 'Toplantı Devam Ediyor'),
+        ('in_progress', 'Devam Ediyor'),
         ('completed', 'Tamamlanan'),
         ('cancelled', 'İptal Edildi'),
     ]
+    entry_type = models.CharField(
+        max_length=20, choices=ENTRY_TYPES, default='meeting')
     title = models.CharField(max_length=255)
     institution = models.ForeignKey(
         'institutions.Institution', on_delete=models.SET_NULL, null=True, blank=True, related_name='meetings')

@@ -40,11 +40,18 @@ class MeetingViewSet(viewsets.ModelViewSet):
         return permissions
 
     def get_queryset(self):
-        return scope_to_institution(
+        queryset = scope_to_institution(
             super().get_queryset(),
             self.request.user,
             "institution_id",
         )
+        entry_type = self.request.query_params.get("entry_type")
+        if entry_type in {"meeting", "event"}:
+            queryset = queryset.filter(entry_type=entry_type)
+        status_param = self.request.query_params.get("status")
+        if status_param in {"planned", "in_progress", "completed", "cancelled"}:
+            queryset = queryset.filter(status=status_param)
+        return queryset
 
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):

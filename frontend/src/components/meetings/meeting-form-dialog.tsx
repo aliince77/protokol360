@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Search } from "lucide-react";
+import { CalendarDays, Plus, Search, Sparkles } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,7 @@ import {
 import {
   MEETING_STATUSES,
   type Meeting,
+  type MeetingEntryType,
   type MeetingPayload,
   type MeetingStatus,
 } from "@/services/meetings";
@@ -42,6 +43,7 @@ interface MeetingFormDialogProps {
 }
 
 interface MeetingFormState {
+  entry_type: MeetingEntryType;
   title: string;
   institution: string;
   location: string;
@@ -76,6 +78,7 @@ function getDefaultValues(
 ): MeetingFormState {
   if (meeting) {
     return {
+      entry_type: meeting.entry_type ?? "meeting",
       title: meeting.title,
       institution: meeting.institution?.toString() ?? "",
       location: meeting.location ?? "",
@@ -99,6 +102,7 @@ function getDefaultValues(
   const end = new Date(start.getTime() + 60 * 60 * 1000);
 
   return {
+    entry_type: "meeting",
     title: "",
     institution: "",
     location: "",
@@ -270,8 +274,9 @@ export function MeetingFormDialog({
     }
 
     const payload: MeetingPayload = {
-      title: values.title.trim(),
-      location: values.location.trim(),
+      entry_type: values.entry_type,
+      title: normalizeTurkishTitle(values.title),
+      location: normalizeTurkishTitle(values.location),
       agenda: values.agenda.trim(),
       notes: values.notes.trim(),
       meeting_date: values.meeting_date,
@@ -296,21 +301,97 @@ export function MeetingFormDialog({
       >
         <DialogHeader className="shrink-0">
           <DialogTitle>
-            {meeting ? "Toplantıyı düzenle" : "Yeni toplantı"}
+            {meeting
+              ? values.entry_type === "event"
+                ? "Etkinliği düzenle"
+                : "Toplantıyı düzenle"
+              : values.entry_type === "event"
+                ? "Yeni etkinlik"
+                : "Yeni toplantı"}
           </DialogTitle>
           <DialogDescription>
-            Toplantı bilgilerini ve katılımcılarını belirleyin.
+            {values.entry_type === "event"
+              ? "Etkinlik programını, saatini ve yerini belirleyin."
+              : "Toplantı bilgilerini ve katılımcılarını belirleyin."}
           </DialogDescription>
         </DialogHeader>
 
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-slate-700">
+                Kayıt Türü
+              </legend>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      id: "meeting",
+                      label: "Toplantı",
+                      description: "Kurum içi veya dışı resmi toplantı",
+                      icon: CalendarDays,
+                    },
+                    {
+                      id: "event",
+                      label: "Etkinlik / Program",
+                      description: "Tören, davet, açılış veya ziyaret",
+                      icon: Sparkles,
+                    },
+                  ] as const
+                ).map((option) => {
+                  const Icon = option.icon;
+                  const isSelected = values.entry_type === option.id;
+                  return (
+                    <label
+                      key={option.id}
+                      className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all ${
+                        isSelected
+                          ? "border-[#16877F] bg-teal-50/70 ring-1 ring-[#16877F]/30"
+                          : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="meeting-entry-type"
+                        value={option.id}
+                        checked={isSelected}
+                        onChange={() => updateField("entry_type", option.id)}
+                        className="mt-1 size-4 accent-[#16877F]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <Icon
+                            className={`size-4 shrink-0 ${
+                              isSelected ? "text-[#16877F]" : "text-slate-400"
+                            }`}
+                          />
+                          <span
+                            className={`text-sm font-semibold ${
+                              isSelected ? "text-slate-900" : "text-slate-700"
+                            }`}
+                          >
+                            {option.label}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {option.description}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             <label className="block space-y-2 text-sm font-medium text-slate-700">
               Başlık <span className="text-red-600">*</span>
               <Input
                 autoFocus
                 maxLength={255}
                 onChange={(event) => updateField("title", event.target.value)}
+                onBlur={(event) =>
+                  updateField("title", normalizeTurkishTitle(event.target.value))
+                }
                 required
                 value={values.title}
               />
@@ -439,7 +520,7 @@ export function MeetingFormDialog({
                 htmlFor="meeting-location-select"
                 className="block text-sm font-medium text-slate-700"
               >
-                Toplantı Yeri
+                {values.entry_type === "event" ? "Etkinlik Yeri" : "Toplantı Yeri"}
               </label>
               <select
                 id="meeting-location-select"
@@ -456,22 +537,28 @@ export function MeetingFormDialog({
                   }
                 }}
               >
-                <option value="">Toplantı yeri seçin</option>
+                <option value="">Yer seçin</option>
                 {locationOptions.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
                 ))}
-                <option value="__new__">+ Yeni toplantı yeri ekle...</option>
+                <option value="__new__">+ Yeni yer ekle...</option>
               </select>
 
               {isCustomLocation && (
                 <Input
                   autoFocus
                   maxLength={255}
-                  placeholder="Yeni toplantı yeri adını yazın..."
+                  placeholder="Yeni yer adını yazın..."
                   onChange={(event) =>
                     updateField("location", event.target.value)
+                  }
+                  onBlur={(event) =>
+                    updateField(
+                      "location",
+                      normalizeTurkishTitle(event.target.value)
+                    )
                   }
                   value={values.location}
                 />
@@ -629,7 +716,7 @@ export function MeetingFormDialog({
             </fieldset>
 
             <label className="block space-y-2 text-sm font-medium text-slate-700">
-              Gündem
+              {values.entry_type === "event" ? "Program Detayı" : "Gündem"}
               <textarea
                 className="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 onChange={(event) => updateField("agenda", event.target.value)}
@@ -667,7 +754,9 @@ export function MeetingFormDialog({
                 ? "Kaydediliyor..."
                 : meeting
                   ? "Değişiklikleri kaydet"
-                  : "Toplantıyı oluştur"}
+                  : values.entry_type === "event"
+                    ? "Etkinliği oluştur"
+                    : "Toplantıyı oluştur"}
             </Button>
           </DialogFooter>
         </form>

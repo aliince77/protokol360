@@ -12,6 +12,7 @@ export const MEETING_STATUSES = [
 ] as const;
 
 export type MeetingStatus = (typeof MEETING_STATUSES)[number];
+export type MeetingEntryType = "meeting" | "event";
 
 export interface MeetingParticipant {
   id: number;
@@ -22,6 +23,7 @@ export interface MeetingParticipant {
 
 export interface Meeting {
   id: number;
+  entry_type: MeetingEntryType;
   title: string;
   institution: number | null;
   institution_name: string | null;
@@ -39,6 +41,7 @@ export interface Meeting {
 }
 
 export interface MeetingPayload {
+  entry_type?: MeetingEntryType;
   title: string;
   institution?: number | null;
   location: string;
@@ -63,6 +66,8 @@ export async function getMeetingsPage(params?: {
   page?: number;
   page_size?: number;
   search?: string;
+  entry_type?: MeetingEntryType;
+  status?: MeetingStatus;
 }): Promise<PaginatedResponse<Meeting>> {
   const response = await api.get<PaginatedResponse<Meeting>>("/meetings/", {
     params,

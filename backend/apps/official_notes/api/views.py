@@ -4,12 +4,17 @@ from rest_framework.decorators import action
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
+from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageOfficialNotes,
+    INSTITUTION_ADMIN,
     IsApplicationUser,
+    PRIVATE_SECRETARY,
+    SYSTEM_ADMIN,
     is_system_admin,
     scope_to_institution,
 )
+from apps.notifications.models import Notification
 from apps.official_notes.api.serializers import OfficialNoteSerializer
 from apps.official_notes.models import OfficialNote
 
@@ -60,11 +65,37 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):
-            serializer.save(created_by=self.request.user)
+            note = serializer.save(created_by=self.request.user)
         else:
-            serializer.save(
+            note = serializer.save(
                 created_by=self.request.user,
                 institution=self.request.user.institution,
+            )
+        if note.priority == "urgent" and note.institution_id:
+            recipients = (
+                User.objects.filter(
+                    institution_id=note.institution_id,
+                    is_active=True,
+                    groups__name__in=[
+                        SYSTEM_ADMIN,
+                        INSTITUTION_ADMIN,
+                        PRIVATE_SECRETARY,
+                    ],
+                )
+                .exclude(pk=self.request.user.pk)
+                .distinct()
+            )
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient=recipient,
+                        institution=note.institution,
+                        title="Acil Makam Notu",
+                        message=note.title,
+                        link="/official-notes",
+                    )
+                    for recipient in recipients
+                ]
             )
 
     @action(detail=True, methods=["post"], url_path="toggle-pin")

@@ -42,6 +42,7 @@ import {
   getMeetingsPage,
   updateMeeting,
   type Meeting,
+  type MeetingEntryType,
   type MeetingPayload,
   type MeetingStatus,
 } from "@/services/meetings";
@@ -123,6 +124,8 @@ export default function MeetingsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
+  const [entryTypeFilter, setEntryTypeFilter] = useState<"all" | MeetingEntryType>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus>("all");
   const [search, setSearch] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [formError, setFormError] = useState("");
@@ -156,6 +159,9 @@ export default function MeetingsPage() {
             getMeetingsPage({
               page,
               search: search.trim() || undefined,
+              entry_type:
+                entryTypeFilter === "all" ? undefined : entryTypeFilter,
+              status: statusFilter === "all" ? undefined : statusFilter,
             }),
             getContacts(),
             getContactOptions(),
@@ -196,7 +202,7 @@ export default function MeetingsPage() {
     return () => {
       isMounted = false;
     };
-  }, [router, page, search]);
+  }, [router, page, search, entryTypeFilter, statusFilter]);
 
   function openCreateForm() {
     setSelectedMeeting(null);
@@ -337,21 +343,21 @@ export default function MeetingsPage() {
         <div>
           <p className="text-sm font-semibold text-[#16877F]">Planlama</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
-            Toplantılar
+            Toplantı &amp; Etkinlik
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Toplantı planlarını, gündemleri ve katılımcıları yönetin.
+            Toplantıları, etkinlik programlarını ve katılımcıları yönetin.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
             <CalendarDays aria-hidden="true" className="size-4 text-[#16877F]" />
-            {totalCount.toLocaleString("tr-TR")} toplantı
+            {totalCount.toLocaleString("tr-TR")} kayıt
           </span>
           {canManageMeetings && (
             <Button className="gap-2" onClick={openCreateForm} type="button">
               <Plus aria-hidden="true" />
-              Yeni toplantı
+              Yeni Toplantı / Etkinlik
             </Button>
           )}
         </div>
@@ -368,7 +374,48 @@ export default function MeetingsPage() {
                 Başlık, kurum, konum veya katılımcıya göre arayın.
               </CardDescription>
             </div>
-            <div className="relative w-full md:max-w-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                {(
+                  [
+                    { id: "all", label: "Tümü" },
+                    { id: "meeting", label: "Toplantılar" },
+                    { id: "event", label: "Etkinlikler" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setEntryTypeFilter(tab.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                      entryTypeFilter === tab.id
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <select
+                aria-label="Durum filtresi"
+                value={statusFilter}
+                onChange={(event) => {
+                  setStatusFilter(event.target.value as "all" | MeetingStatus);
+                  setPage(1);
+                }}
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700"
+              >
+                <option value="all">Tüm Durumlar</option>
+                <option value="planned">Planlandı</option>
+                <option value="in_progress">Devam Ediyor</option>
+                <option value="completed">Tamamlandı</option>
+                <option value="cancelled">İptal Edildi</option>
+              </select>
+              <div className="relative w-full sm:w-64">
               <Search
                 aria-hidden="true"
                 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400"
@@ -384,6 +431,7 @@ export default function MeetingsPage() {
                 type="search"
                 value={search}
               />
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -393,7 +441,7 @@ export default function MeetingsPage() {
             <TableHeader className="border-y border-slate-100 bg-slate-50/80">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="px-6 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Toplantı
+                  Toplantı / Etkinlik
                 </TableHead>
                 <TableHead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Tarih ve saat
@@ -418,7 +466,22 @@ export default function MeetingsPage() {
               {filteredMeetings.map((meeting) => (
                 <TableRow key={meeting.id}>
                   <TableCell className="px-6 py-4">
-                    <p className="font-semibold text-slate-800">{meeting.title}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          meeting.entry_type === "event"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-teal-50 text-[#16877F]"
+                        }`}
+                      >
+                        {meeting.entry_type === "event"
+                          ? "Etkinlik"
+                          : "Toplantı"}
+                      </span>
+                      <p className="font-semibold text-slate-800">
+                        {meeting.title}
+                      </p>
+                    </div>
                     {meeting.location && (
                       <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                         <MapPin aria-hidden="true" className="size-3" />

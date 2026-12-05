@@ -8,9 +8,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
   ListTodo,
   Plus,
+  StickyNote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,10 +38,10 @@ import { useCurrentUser } from "@/components/layout/current-user-context";
 import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import {
-  createAgendaItem,
-  toggleAgendaItem,
-  type AgendaPriority,
-} from "@/services/agendas";
+  createOfficialNote,
+  toggleOfficialNoteResolve,
+  type OfficialNotePriority,
+} from "@/services/official-notes";
 import {
   getContactOptions,
   getContacts,
@@ -116,7 +116,8 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newTime, setNewTime] = useState("09:00");
-  const [newPriority, setNewPriority] = useState<AgendaPriority>("medium");
+  const [newPriority, setNewPriority] =
+    useState<OfficialNotePriority>("normal");
   const [newDescription, setNewDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -276,10 +277,10 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     setSelectedDate(toIsoDate(now));
   }
 
-  async function handleToggleAgenda(sourceId: number) {
+  async function handleToggleOfficialNote(sourceId: number) {
     setTogglingId(sourceId);
     try {
-      await toggleAgendaItem(sourceId);
+      await toggleOfficialNoteResolve(sourceId);
       await loadCalendar();
       onDataChanged?.();
     } finally {
@@ -287,26 +288,29 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     }
   }
 
-  async function handleCreateAgenda(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateOfficialNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!newTitle.trim()) return;
+    if (!newTitle.trim() || !newDescription.trim()) {
+      setFormError("Başlık ve not içeriği zorunludur.");
+      return;
+    }
     setIsSaving(true);
     setFormError("");
     try {
-      await createAgendaItem({
+      await createOfficialNote({
         title: newTitle.trim(),
-        description: newDescription.trim(),
-        start_datetime: `${selectedDate}T${newTime || "09:00"}:00`,
+        content: newDescription.trim(),
+        remind_at: new Date(`${selectedDate}T${newTime || "09:00"}:00`).toISOString(),
         priority: newPriority,
       });
       setNewTitle("");
       setNewDescription("");
-      setNewPriority("medium");
+      setNewPriority("normal");
       setIsAddOpen(false);
       await loadCalendar();
       onDataChanged?.();
     } catch {
-      setFormError("Ajanda kaydı eklenemedi.");
+      setFormError("Makam notu eklenemedi.");
     } finally {
       setIsSaving(false);
     }
@@ -499,7 +503,9 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                   const iso = toIsoDate(cell);
                   const dayItems = itemsByDate.get(iso) ?? [];
                   const hasMeeting = dayItems.some((i) => i.type === "meeting");
-                  const hasAgenda = dayItems.some((i) => i.type === "agenda");
+                  const hasNote = dayItems.some(
+                    (i) => i.type === "official_note"
+                  );
                   const hasTask = dayItems.some((i) => i.type === "task");
                   const isSelected = iso === selectedDate;
                   const isToday = iso === todayIso;
@@ -526,7 +532,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                             }`}
                           />
                         )}
-                        {hasAgenda && (
+                        {hasNote && (
                           <span
                             className={`size-1.5 rounded-full ${
                               isSelected ? "bg-amber-200" : "bg-[#C5A66A]"
@@ -588,7 +594,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-[#C5A66A]" />
-              Ajanda
+              Makam Notu
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-slate-500" />
@@ -623,22 +629,22 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onSelect={() => void openMeetingModal()}>
+                      <CalendarDays className="size-4 text-[#16877F]" />
+                      Toplantı / Etkinlik Ekle
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void openTaskModal()}>
+                      <ListTodo className="size-4 text-slate-600" />
+                      Görev Ekle
+                    </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
                         setFormError("");
                         setIsAddOpen(true);
                       }}
                     >
-                      <ClipboardCheck className="size-4 text-[#C5A66A]" />
-                      Ajanda Notu Ekle
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void openMeetingModal()}>
-                      <CalendarDays className="size-4 text-[#16877F]" />
-                      Toplantı Planla
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void openTaskModal()}>
-                      <ListTodo className="size-4 text-slate-600" />
-                      Görev Ekle
+                      <StickyNote className="size-4 text-[#C5A66A]" />
+                      Makam Notu Ekle
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -661,7 +667,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                       ? "/meetings"
                       : item.type === "task"
                         ? "/tasks"
-                        : null;
+                        : "/official-notes";
 
                   return (
                     <li
@@ -672,63 +678,55 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                         className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md ${
                           item.type === "meeting"
                             ? "bg-teal-50 text-[#16877F]"
-                            : item.type === "agenda"
+                            : item.type === "official_note"
                               ? "bg-amber-50 text-amber-700"
                               : "bg-slate-200/70 text-slate-700"
                         }`}
                       >
                         {item.type === "meeting" ? (
                           <CalendarDays className="size-3.5" />
-                        ) : item.type === "agenda" ? (
-                          <ClipboardCheck className="size-3.5" />
+                        ) : item.type === "official_note" ? (
+                          <StickyNote className="size-3.5" />
                         ) : (
                           <ListTodo className="size-3.5" />
                         )}
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        {href ? (
-                          <Link
-                            href={href}
-                            className={`block truncate font-medium hover:underline ${
-                              item.completed
-                                ? "text-slate-400 line-through"
-                                : "text-slate-800"
-                            }`}
-                          >
-                            {item.title}
-                          </Link>
-                        ) : (
-                          <p
-                            className={`truncate font-medium ${
-                              item.completed
-                                ? "text-slate-400 line-through"
-                                : "text-slate-800"
-                            }`}
-                          >
-                            {item.title}
-                          </p>
-                        )}
+                        <Link
+                          href={href}
+                          className={`block truncate font-medium hover:underline ${
+                            item.completed
+                              ? "text-slate-400 line-through"
+                              : "text-slate-800"
+                          }`}
+                        >
+                          {item.title}
+                        </Link>
                         <p className="mt-0.5 truncate text-[11px] text-slate-500">
                           {item.time ? `${item.time} • ` : ""}
                           {item.type === "meeting"
-                            ? "Toplantı"
-                            : item.type === "agenda"
-                              ? "Ajanda"
+                            ? item.entry_type === "event"
+                              ? "Etkinlik"
+                              : "Toplantı"
+                            : item.type === "official_note"
+                              ? "Makam Notu"
                               : "Görev"}
                           {item.subtitle ? ` • ${item.subtitle}` : ""}
                         </p>
                       </div>
 
-                      {item.type === "agenda" && canManageAgenda && (
+                      {item.type === "official_note" && canManageAgenda && (
                         <button
                           type="button"
                           disabled={togglingId === item.source_id}
-                          onClick={() => void handleToggleAgenda(item.source_id)}
+                          onClick={() =>
+                            void handleToggleOfficialNote(item.source_id)
+                          }
                           title={
                             item.completed
-                              ? "Tamamlanmadı olarak işaretle"
-                              : "Tamamlandı olarak işaretle"
+                              ? "Beklemeye al"
+                              : "İletildi olarak işaretle"
                           }
                           className={`flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
                             item.completed
@@ -754,20 +752,20 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       >
         <DialogContent className="sm:max-w-md" showCloseButton={!isSaving}>
           <DialogHeader>
-            <DialogTitle>Ajanda Notu Ekle</DialogTitle>
+            <DialogTitle>Makam Notu Ekle</DialogTitle>
             <DialogDescription>
               {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("tr-TR", {
                 day: "numeric",
                 month: "long",
                 year: "numeric",
               })}{" "}
-              tarihi için yeni ajanda maddesi oluşturun.
+              tarihi için hatırlatmalı makam notu oluşturun.
             </DialogDescription>
           </DialogHeader>
 
           <form
             className="space-y-3"
-            onSubmit={(e) => void handleCreateAgenda(e)}
+            onSubmit={(e) => void handleCreateOfficialNote(e)}
           >
             <div className="space-y-1">
               <label
@@ -781,7 +779,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="Örn: Makam brifingi hazırlığı"
+                placeholder="Örn: Kaymakam Bey'e Hatırlat"
               />
             </div>
 
@@ -791,7 +789,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                   htmlFor="agenda-time"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Saat
+                  Hatırlatma Saati
                 </label>
                 <Input
                   id="agenda-time"
@@ -812,13 +810,12 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                   id="agenda-priority"
                   value={newPriority}
                   onChange={(e) =>
-                    setNewPriority(e.target.value as AgendaPriority)
+                    setNewPriority(e.target.value as OfficialNotePriority)
                   }
                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
                 >
-                  <option value="low">Düşük</option>
-                  <option value="medium">Orta</option>
-                  <option value="high">Yüksek</option>
+                  <option value="normal">Normal</option>
+                  <option value="urgent">Acil</option>
                 </select>
               </div>
             </div>
@@ -828,14 +825,15 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                 htmlFor="agenda-desc"
                 className="text-sm font-medium text-slate-800"
               >
-                Açıklama
+                Not İçeriği
               </label>
               <textarea
                 id="agenda-desc"
-                rows={2}
+                rows={3}
+                required
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
-                placeholder="Kısa not..."
+                placeholder="Not detayını yazın..."
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
               />
             </div>

@@ -62,9 +62,10 @@ class DashboardAPIView(APIView):
             scoped_tasks = base_tasks
 
         callback_calls = CallLog.objects.filter(status="callback")
-        agenda_items = AgendaItem.objects.filter(
-            start_datetime__date=today,
-            completed=False,
+        today_due_tasks = base_tasks.filter(due_date=today)
+        today_remind_notes = OfficialNote.objects.filter(
+            remind_at__date=today,
+            is_resolved=False,
         )
         official_notes = OfficialNote.objects.filter(is_resolved=False)
 
@@ -74,21 +75,18 @@ class DashboardAPIView(APIView):
             scoped_meetings = scoped_meetings.filter(institution_id=institution_id)
             base_tasks = base_tasks.filter(institution_id=institution_id)
             scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
+            today_due_tasks = today_due_tasks.filter(institution_id=institution_id)
+            today_remind_notes = today_remind_notes.filter(
+                institution_id=institution_id
+            )
             official_notes = official_notes.filter(institution_id=institution_id)
             callback_calls = callback_calls.filter(
                 contact__owner_institution_id=institution_id
             )
-            agenda_items = agenda_items.filter(
-                Q(owner_institution_id=institution_id)
-                | Q(
-                    owner_institution__isnull=True,
-                    meeting__institution_id=institution_id,
-                )
-            )
 
         scoped_meetings = scoped_meetings.order_by("meeting_date", "start_time")
         today_meetings_list = scoped_meetings.values(
-            "id", "title", "meeting_date", "start_time"
+            "id", "entry_type", "title", "meeting_date", "start_time"
         )[:5]
 
         scoped_tasks = scoped_tasks.order_by("status", "-created_at")
@@ -124,6 +122,36 @@ class DashboardAPIView(APIView):
             for note in official_notes[:5]
         ]
 
+        today_meetings = today_meetings.order_by("start_time")
+        now = timezone.now()
+        next_meeting = (
+            today_meetings.filter(start_time__gte=now)
+            .exclude(status="completed")
+            .first()
+        )
+        next_upcoming = (
+            {
+                "id": next_meeting.id,
+                "entry_type": next_meeting.entry_type,
+                "title": next_meeting.title,
+                "start_time": next_meeting.start_time.isoformat(),
+                "location": next_meeting.location or None,
+            }
+            if next_meeting
+            else None
+        )
+
+        today_reminders = [
+            {
+                "id": note.id,
+                "title": note.title,
+                "content": note.content,
+                "priority": note.priority,
+                "remind_at": note.remind_at.isoformat(),
+            }
+            for note in today_remind_notes.order_by("-priority", "remind_at")
+        ]
+
         return Response(
             {
                 "today_meetings": today_meetings.count(),
@@ -133,9 +161,15 @@ class DashboardAPIView(APIView):
                 "tasks_range_count": scoped_tasks.count(),
                 "pending_tasks_list": pending_tasks_list,
                 "callback_calls": callback_calls.count(),
-                "today_agenda_items": agenda_items.count(),
+                "today_agenda_items": (
+                    today_meetings.count()
+                    + today_due_tasks.count()
+                    + today_remind_notes.count()
+                ),
                 "unresolved_official_notes": official_notes.count(),
                 "official_notes_list": official_notes_list,
+                "next_upcoming": next_upcoming,
+                "today_reminders": today_reminders,
             }
         )
 
@@ -161,39 +195,37 @@ class DashboardCalendarAPIView(APIView):
                 status=400,
             )
 
+        now = timezone.now()
         meetings = (
             Meeting.objects.filter(
                 meeting_date__gte=start_date,
                 meeting_date__lte=end_date,
+                end_time__gt=now,
             )
-            .exclude(status="cancelled")
+            .exclude(status__in=["cancelled", "completed"])
             .order_by("meeting_date", "start_time")
         )
-        agendas = AgendaItem.objects.filter(
-            start_datetime__date__gte=start_date,
-            start_datetime__date__lte=end_date,
-        ).order_by("start_datetime")
+        official_notes = OfficialNote.objects.filter(
+            is_resolved=False,
+            remind_at__isnull=False,
+            remind_at__date__gte=start_date,
+            remind_at__date__lte=end_date,
+        ).order_by("remind_at")
         tasks = (
             Task.objects.select_related("assigned_to")
             .filter(
+                status__in=["pending", "in_progress"],
                 due_date__isnull=False,
                 due_date__gte=start_date,
                 due_date__lte=end_date,
             )
-            .exclude(status="cancelled")
             .order_by("due_date", "-created_at")
         )
 
         if not is_system_admin(request.user):
             institution_id = request.user.institution_id
             meetings = meetings.filter(institution_id=institution_id)
-            agendas = agendas.filter(
-                Q(owner_institution_id=institution_id)
-                | Q(
-                    owner_institution__isnull=True,
-                    meeting__institution_id=institution_id,
-                )
-            )
+            official_notes = official_notes.filter(institution_id=institution_id)
             tasks = tasks.filter(institution_id=institution_id)
 
         items = []
@@ -204,6 +236,7 @@ class DashboardCalendarAPIView(APIView):
                     "id": f"meeting-{meeting.id}",
                     "source_id": meeting.id,
                     "type": "meeting",
+                    "entry_type": meeting.entry_type,
                     "title": meeting.title,
                     "date": meeting.meeting_date.isoformat(),
                     "time": local_start.strftime("%H:%M"),
@@ -214,20 +247,20 @@ class DashboardCalendarAPIView(APIView):
                 }
             )
 
-        for agenda in agendas:
-            local_start = timezone.localtime(agenda.start_datetime)
+        for note in official_notes:
+            local_remind = timezone.localtime(note.remind_at)
             items.append(
                 {
-                    "id": f"agenda-{agenda.id}",
-                    "source_id": agenda.id,
-                    "type": "agenda",
-                    "title": agenda.title,
-                    "date": local_start.date().isoformat(),
-                    "time": local_start.strftime("%H:%M"),
-                    "status": "completed" if agenda.completed else "pending",
-                    "priority": agenda.priority,
-                    "completed": agenda.completed,
-                    "subtitle": agenda.description or None,
+                    "id": f"official_note-{note.id}",
+                    "source_id": note.id,
+                    "type": "official_note",
+                    "title": note.title,
+                    "date": local_remind.date().isoformat(),
+                    "time": local_remind.strftime("%H:%M"),
+                    "status": "resolved" if note.is_resolved else "pending",
+                    "priority": note.priority,
+                    "completed": note.is_resolved,
+                    "subtitle": note.content or None,
                 }
             )
 

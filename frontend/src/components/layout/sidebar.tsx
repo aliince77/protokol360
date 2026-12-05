@@ -63,7 +63,7 @@ export const navigation: NavigationItem[] = [
     icon: Phone,
   },
   {
-    title: "Toplantılar",
+    title: "Toplantı & Etkinlik",
     href: "/meetings",
     section: "Planlama",
     icon: CalendarDays,

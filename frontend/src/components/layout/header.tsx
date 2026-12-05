@@ -32,17 +32,24 @@ export default function Header() {
   useEffect(() => {
     if (!user) return;
     let isMounted = true;
-    Promise.all([getNotifications(), getUnreadNotificationCount()])
-      .then(([list, count]) => {
-        if (!isMounted) return;
-        setNotifications(list);
-        setUnreadCount(count);
-      })
-      .catch(() => {
-        // Ignore silent notification polling errors
-      });
+
+    function fetchNotifications() {
+      Promise.all([getNotifications(), getUnreadNotificationCount()])
+        .then(([list, count]) => {
+          if (!isMounted) return;
+          setNotifications(list);
+          setUnreadCount(count);
+        })
+        .catch(() => {
+          // Ignore silent notification polling errors
+        });
+    }
+
+    fetchNotifications();
+    const interval = window.setInterval(fetchNotifications, 60_000);
     return () => {
       isMounted = false;
+      window.clearInterval(interval);
     };
   }, [user]);
 

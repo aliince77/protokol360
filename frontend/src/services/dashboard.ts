@@ -4,6 +4,7 @@ export type DashboardPeriod = "today" | "week" | "month";
 
 export interface DashboardMeeting {
   id: number;
+  entry_type?: "meeting" | "event";
   title: string;
   meeting_date: string;
   start_time: string;
@@ -27,6 +28,22 @@ export interface DashboardOfficialNote {
   remind_at: string | null;
 }
 
+export interface DashboardUpcomingItem {
+  id: number;
+  entry_type: "meeting" | "event";
+  title: string;
+  start_time: string;
+  location: string | null;
+}
+
+export interface DashboardReminder {
+  id: number;
+  title: string;
+  content: string;
+  priority: "normal" | "urgent";
+  remind_at: string;
+}
+
 export interface DashboardData {
   today_meetings: number;
   meetings_range_count?: number;
@@ -38,14 +55,17 @@ export interface DashboardData {
   today_agenda_items: number;
   unresolved_official_notes?: number;
   official_notes_list?: DashboardOfficialNote[];
+  next_upcoming?: DashboardUpcomingItem | null;
+  today_reminders?: DashboardReminder[];
 }
 
-export type CalendarItemType = "meeting" | "agenda" | "task";
+export type CalendarItemType = "meeting" | "official_note" | "task";
 
 export interface CalendarItem {
   id: string;
   source_id: number;
   type: CalendarItemType;
+  entry_type?: "meeting" | "event";
   title: string;
   date: string;
   time: string | null;

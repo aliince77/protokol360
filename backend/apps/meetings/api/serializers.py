@@ -1,6 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.accounts.formatting import normalize_tr_title
 from apps.accounts.rbac import is_system_admin
 from apps.contacts.models import Contact
 from apps.institutions.models import Institution
@@ -31,6 +32,7 @@ class MeetingSerializer(serializers.ModelSerializer):
         model = Meeting
         fields = (
             "id",
+            "entry_type",
             "title",
             "institution",
             "institution_name",
@@ -154,6 +156,11 @@ class MeetingSerializer(serializers.ModelSerializer):
                         )
                     }
                 )
+
+        if "title" in attrs and attrs["title"]:
+            attrs["title"] = normalize_tr_title(attrs["title"])
+        if "location" in attrs and attrs["location"]:
+            attrs["location"] = normalize_tr_title(attrs["location"])
 
         return attrs
 

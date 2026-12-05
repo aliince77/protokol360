@@ -129,7 +129,7 @@ class MeetingApiTests(APITestCase):
         )
 
         self.assertEqual(update_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(update_response.data["title"], "Güncellenen toplantı")
+        self.assertEqual(update_response.data["title"], "Güncellenen Toplantı")
         self.assertEqual(update_response.data["participant_contacts"], [])
         self.assertFalse(
             MeetingParticipant.objects.filter(meeting=meeting).exists()
@@ -284,4 +284,26 @@ class MeetingApiTests(APITestCase):
         self.assertEqual(
             response.data["participant_contacts"][0]["id"],
             self.other_contact.pk,
+        )
+
+    def test_can_create_and_filter_event_entry_type(self):
+        event_res = self.client.post(
+            "/api/v1/meetings/",
+            self.meeting_payload(
+                title="Gaziler Günü Yemeği",
+                entry_type="event",
+                participants=[],
+            ),
+            format="json",
+        )
+        self.assertEqual(event_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(event_res.data["entry_type"], "event")
+
+        self.create_meeting(title="İl Genel Toplantısı", entry_type="meeting")
+
+        filtered = self.client.get("/api/v1/meetings/?entry_type=event")
+        self.assertEqual(filtered.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [item["title"] for item in filtered.data["results"]],
+            ["Gaziler Günü Yemeği"],
         )
