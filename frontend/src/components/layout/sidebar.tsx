@@ -106,10 +106,10 @@ export const navigation: NavigationItem[] = [
   },
   {
     title: "Ayarlar",
-    href: null,
+    href: "/settings",
     section: "Sistem",
     icon: Settings,
-    disabled: true,
+    disabled: false,
   },
 ];
 

@@ -1,5 +1,7 @@
 from rest_framework import serializers
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
+from django.core.mail import send_mail
 from django.db import transaction
 
 from apps.accounts.formatting import (
@@ -9,6 +11,7 @@ from apps.accounts.formatting import (
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     APPLICATION_ROLES,
+    INSTITUTION_ADMIN,
     SYSTEM_ADMIN,
     assign_application_role,
     get_application_role,
@@ -56,6 +59,9 @@ class UserSerializer(serializers.ModelSerializer):
             "extension_number",
             "groups",
             "role",
+            "must_change_password",
+            "email_otp_enabled",
+            "totp_enabled",
         )
 
     def get_role(self, user):
@@ -104,8 +110,13 @@ class UserManagementSerializer(serializers.ModelSerializer):
             "role_assignment",
             "groups",
             "is_active",
+            "must_change_password",
             "password",
         )
+        read_only_fields = ("must_change_password",)
+        extra_kwargs = {
+            "username": {"required": False},
+        }
 
     def get_role(self, user):
         return get_application_role(user)
@@ -160,6 +171,38 @@ class UserManagementSerializer(serializers.ModelSerializer):
                 {"role_assignment": "Sistem Yöneticisi rolü atanamaz."}
             )
 
+        if (
+            actor_is_system_admin
+            and self.instance is None
+            and requested_role != INSTITUTION_ADMIN
+        ):
+            raise serializers.ValidationError(
+                {
+                    "role_assignment": (
+                        "Sistem yöneticisi yalnızca Kurum Yöneticisi ekleyebilir."
+                    )
+                }
+            )
+
+        email = attrs.get("email")
+        if email is not None:
+            email = email.strip().lower()
+            attrs["email"] = email
+
+        if self.instance is None:
+            effective_username = (attrs.get("username") or email or "").strip().lower()
+            if not effective_username:
+                raise serializers.ValidationError(
+                    {"email": "E-posta (kullanıcı adı) alanı zorunludur."}
+                )
+            if User.objects.filter(username=effective_username).exists():
+                raise serializers.ValidationError(
+                    {"email": "Bu e-posta / kullanıcı adı zaten kayıtlı."}
+                )
+            attrs["username"] = effective_username
+        elif email and "username" not in attrs and "@" in self.instance.username:
+            attrs["username"] = email
+
         institution = attrs.get(
             "institution",
             self.instance.institution
@@ -188,10 +231,30 @@ class UserManagementSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         password = validated_data.pop("password")
         role = validated_data.pop("role_assignment")
-        user = User(**validated_data)
+        user = User(**validated_data, must_change_password=True)
         user.set_password(password)
         user.save()
         assign_application_role(user, role)
+
+        if user.email:
+            institution_label = (
+                user.institution.name if user.institution else "Protokol360"
+            )
+            send_mail(
+                subject="Protokol360 Hesap Bilgileriniz",
+                message=(
+                    f"Merhaba {user.get_full_name() or user.email},\n\n"
+                    f"{institution_label} için {role} hesabınız oluşturuldu.\n"
+                    f"Kullanıcı adı (E-posta): {user.username}\n"
+                    f"Geçici şifre: {password}\n\n"
+                    "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                ),
+                from_email=getattr(
+                    settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+                ),
+                recipient_list=[user.email],
+                fail_silently=True,
+            )
         return user
 
     @transaction.atomic

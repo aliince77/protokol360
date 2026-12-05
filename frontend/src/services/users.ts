@@ -29,6 +29,7 @@ export interface CurrentUser {
   extension_number: string;
   groups: string[];
   role: ApplicationRole | null;
+  must_change_password?: boolean;
 }
 
 export interface ManagedUser {
@@ -42,6 +43,7 @@ export interface ManagedUser {
   role: ApplicationRole | null;
   groups: string[];
   is_active: boolean;
+  must_change_password?: boolean;
 }
 
 export interface ManagedUserPayload {
@@ -93,5 +95,66 @@ export async function updateManagedUser(
     `/accounts/users/${id}/`,
     payload
   );
+  return response.data;
+}
+
+export async function changePassword(
+  current_password: string,
+  new_password: string
+): Promise<void> {
+  await api.post("/accounts/change-password/", {
+    current_password,
+    new_password,
+  });
+}
+
+export interface TwoFactorStatus {
+  email_otp_enabled: boolean;
+  totp_enabled: boolean;
+  has_email: boolean;
+  email: string;
+}
+
+export interface TotpSetupResponse {
+  secret: string;
+  otpauth_url: string;
+}
+
+export async function getTwoFactorStatus(): Promise<TwoFactorStatus> {
+  const response = await api.get<TwoFactorStatus>("/accounts/2fa/status/");
+  return response.data;
+}
+
+export async function updateEmailOtpPreference(
+  email_otp_enabled: boolean
+): Promise<TwoFactorStatus> {
+  const response = await api.patch<TwoFactorStatus>("/accounts/2fa/status/", {
+    email_otp_enabled,
+  });
+  return response.data;
+}
+
+export async function setupTotp(): Promise<TotpSetupResponse> {
+  const response = await api.post<TotpSetupResponse>("/accounts/2fa/totp/setup/");
+  return response.data;
+}
+
+export async function enableTotp(
+  code: string
+): Promise<{ totp_enabled: boolean }> {
+  const response = await api.post<{ totp_enabled: boolean }>(
+    "/accounts/2fa/totp/enable/",
+    { code }
+  );
+  return response.data;
+}
+
+export async function disableTotp(
+  password: string
+): Promise<{ totp_enabled: boolean; email_otp_enabled: boolean }> {
+  const response = await api.post<{
+    totp_enabled: boolean;
+    email_otp_enabled: boolean;
+  }>("/accounts/2fa/totp/disable/", { password });
   return response.data;
 }

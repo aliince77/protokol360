@@ -1,0 +1,411 @@
+"use client";
+
+import axios from "axios";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, Copy, KeyRound, Mail, ShieldCheck, Smartphone } from "lucide-react";
+import { useCurrentUser } from "@/components/layout/current-user-context";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  disableTotp,
+  enableTotp,
+  getTwoFactorStatus,
+  setupTotp,
+  updateEmailOtpPreference,
+  type TotpSetupResponse,
+  type TwoFactorStatus,
+} from "@/services/users";
+
+function extractError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error) || typeof error.response?.data !== "object" || !error.response.data) {
+    return fallback;
+  }
+  const values = Object.values(error.response.data).flatMap((v) =>
+    Array.isArray(v) ? v : [v]
+  );
+  const first = values.find((v): v is string => typeof v === "string");
+  return first ?? fallback;
+}
+
+export default function SettingsPage() {
+  const { user } = useCurrentUser();
+  const [status, setStatus] = useState<TwoFactorStatus | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const [setupData, setSetupData] = useState<TotpSetupResponse | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setIsLoading(true);
+      try {
+        const res = await getTwoFactorStatus();
+        if (active) {
+          setStatus(res);
+        }
+      } catch (error) {
+        if (active) {
+          setErrorMessage(extractError(error, "Güvenlik ayarları yüklenemedi."));
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleStartTotpSetup() {
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsBusy(true);
+    try {
+      const res = await setupTotp();
+      setSetupData(res);
+      setTotpCode("");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Authenticator kurulumu başlatılamadı."));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleEnableTotp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsBusy(true);
+    try {
+      await enableTotp(totpCode.trim());
+      setStatus((prev) => (prev ? { ...prev, totp_enabled: true } : prev));
+      setSetupData(null);
+      setTotpCode("");
+      setSuccessMessage("Authenticator (2FA) başarıyla etkinleştirildi.");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Authenticator kodu doğrulanamadı."));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleDisableTotp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsBusy(true);
+    try {
+      const res = await disableTotp(disablePassword);
+      setStatus((prev) =>
+        prev
+          ? {
+              ...prev,
+              totp_enabled: res.totp_enabled,
+              email_otp_enabled: res.email_otp_enabled,
+            }
+          : prev
+      );
+      setDisablePassword("");
+      setSuccessMessage(
+        "Authenticator devre dışı bırakıldı. Girişler E-posta OTP ile devam edecektir."
+      );
+    } catch (error) {
+      setErrorMessage(extractError(error, "Authenticator devre dışı bırakılamadı."));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleToggleEmailOtp() {
+    if (!status) return;
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsBusy(true);
+    try {
+      const updated = await updateEmailOtpPreference(!status.email_otp_enabled);
+      setStatus(updated);
+      setSuccessMessage(
+        updated.email_otp_enabled
+          ? "E-posta OTP yedek doğrulaması etkinleştirildi."
+          : "E-posta OTP kapatıldı; girişlerde yalnızca Authenticator kullanılacaktır."
+      );
+    } catch (error) {
+      setErrorMessage(extractError(error, "E-posta OTP ayarı güncellenemedi."));
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  async function handleCopySecret() {
+    if (!setupData?.secret) return;
+    await navigator.clipboard.writeText(setupData.secret);
+    setCopiedSecret(true);
+    setTimeout(() => setCopiedSecret(false), 2000);
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <p className="text-sm font-semibold text-[#16877F]">Sistem</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
+          Ayarlar
+        </h1>
+        <p className="mt-2 text-sm text-slate-500">
+          Hesap güvenliğinizi, şifrenizi ve iki aşamalı doğrulama (2FA) seçeneklerinizi yönetin.
+        </p>
+      </header>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          {successMessage}
+        </div>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-[#16877F]">
+                <Mail className="size-5" aria-hidden="true" />
+              </span>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-base">E-posta OTP Doğrulaması</CardTitle>
+                  <span
+                    className={
+                      status?.email_otp_enabled
+                        ? "rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-[#16877F]"
+                        : "rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600"
+                    }
+                  >
+                    {status?.email_otp_enabled ? "Aktif" : "Pasif"}
+                  </span>
+                </div>
+                <CardDescription className="mt-1">
+                  İlk kurulum ve standart girişlerde e-posta adresinize tek kullanımlık kod gönderilir.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {isLoading ? (
+              <p className="text-sm text-slate-500">Yükleniyor...</p>
+            ) : (
+              <>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+                  Kayıtlı E-posta:{" "}
+                  <span className="font-semibold text-slate-900">
+                    {status?.email || user?.email || "Tanımlı değil"}
+                  </span>
+                </div>
+                {status?.totp_enabled ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500">
+                      Authenticator etkin olduğu için e-posta OTP&apos;yi yedek yöntem olarak açık tutabilir veya kapatabilirsiniz.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isBusy}
+                      onClick={() => void handleToggleEmailOtp()}
+                    >
+                      {status.email_otp_enabled ? "Kapat" : "Etkinleştir"}
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Authenticator etkinleştirilmeden E-posta OTP kapatılamaz.
+                  </p>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100 text-[#10243A]">
+                <Smartphone className="size-5" aria-hidden="true" />
+              </span>
+              <div className="flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-base">
+                    Authenticator Uygulaması (İsteğe Bağlı)
+                  </CardTitle>
+                  <span
+                    className={
+                      status?.totp_enabled
+                        ? "rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"
+                        : "rounded-full border border-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-600"
+                    }
+                  >
+                    {status?.totp_enabled ? "Etkin" : "Kurulu Değil"}
+                  </span>
+                </div>
+                <CardDescription className="mt-1">
+                  Google Authenticator veya Microsoft Authenticator ile çevrimdışı 6 haneli kod üretin.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {isLoading ? (
+              <p className="text-sm text-slate-500">Yükleniyor...</p>
+            ) : status?.totp_enabled ? (
+              <form onSubmit={handleDisableTotp} className="space-y-3">
+                <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+                  <span>Hesabınız Authenticator (TOTP) ile korunuyor.</span>
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="disable-totp-password"
+                    className="text-xs font-medium text-slate-700"
+                  >
+                    Devre dışı bırakmak için mevcut şifrenizi girin
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="disable-totp-password"
+                      type="password"
+                      required
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="Mevcut şifre"
+                    />
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      disabled={isBusy || !disablePassword}
+                    >
+                      Devre Dışı Bırak
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            ) : setupData ? (
+              <form onSubmit={handleEnableTotp} className="space-y-4">
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                  <p className="font-medium text-slate-800">
+                    1. Authenticator uygulamanızda &quot;Kurulum anahtarı gir&quot; seçeneğini kullanın:
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <code className="flex-1 break-all rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900">
+                      {setupData.secret}
+                    </code>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleCopySecret()}
+                    >
+                      {copiedSecret ? (
+                        <Check className="size-4 text-emerald-600" />
+                      ) : (
+                        <Copy className="size-4" />
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Mobil cihazda doğrudan açmak için:{" "}
+                    <a
+                      href={setupData.otpauth_url}
+                      className="font-medium text-[#16877F] underline"
+                    >
+                      Authenticator Uygulamasında Aç
+                    </a>
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="verify-totp-code"
+                    className="text-sm font-medium text-slate-700"
+                  >
+                    2. Uygulamadaki 6 haneli doğrulama kodunu girin
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="verify-totp-code"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      placeholder="000000"
+                      value={totpCode}
+                      onChange={(e) =>
+                        setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                    />
+                    <Button
+                      type="submit"
+                      disabled={isBusy || totpCode.length !== 6}
+                    >
+                      Etkinleştir
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <Button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleStartTotpSetup()}
+              >
+                Authenticator Kur
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-slate-100 text-[#10243A]">
+                <KeyRound className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle className="text-base">Şifre Yönetimi</CardTitle>
+                <CardDescription>
+                  Hesap şifrenizi dilediğiniz zaman güncelleyebilirsiniz.
+                </CardDescription>
+              </div>
+            </div>
+            <Button asChild variant="outline">
+              <Link href="/change-password">Şifreyi Değiştir</Link>
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+    </div>
+  );
+}

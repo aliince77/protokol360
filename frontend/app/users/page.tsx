@@ -4,6 +4,7 @@ import axios from "axios";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Pencil, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
+import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -17,10 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { InstitutionPicker } from "@/components/users/institution-picker";
-import {
-  PasswordChecklist,
-  UsernameChecklist,
-} from "@/components/users/credentials-checklist";
+import { PasswordChecklist } from "@/components/users/credentials-checklist";
 import {
   Table,
   TableBody,
@@ -68,6 +66,7 @@ function isApplicationRole(value: string): value is ApplicationRole {
 
 export default function UsersPage() {
   const { user, isLoading: isUserLoading } = useCurrentUser();
+  const { setPageSummary, setStatusMessage } = useStatusBar();
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -78,7 +77,6 @@ export default function UsersPage() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [formError, setFormError] = useState("");
-  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -87,7 +85,6 @@ export default function UsersPage() {
   const [institutionId, setInstitutionId] = useState("");
 
   const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
-  const [editUsername, setEditUsername] = useState("");
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editEmail, setEditEmail] = useState("");
@@ -100,6 +97,16 @@ export default function UsersPage() {
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi";
   const isSystemAdmin = user?.role === "Sistem Yöneticisi";
+  const createAvailableRoles = useMemo<ApplicationRole[]>(
+    () =>
+      isSystemAdmin
+        ? ["Kurum Yöneticisi"]
+        : APPLICATION_ROLES.filter((item) => item !== "Sistem Yöneticisi"),
+    [isSystemAdmin]
+  );
+  const effectiveCreateRole: ApplicationRole = isSystemAdmin
+    ? "Kurum Yöneticisi"
+    : role;
   const availableRoles = useMemo(
     () =>
       isSystemAdmin
@@ -154,31 +161,41 @@ export default function UsersPage() {
     };
   }, [canManageUsers, isSystemAdmin, isUserLoading, page]);
 
+  useEffect(() => {
+    if (!isLoading && canManageUsers) {
+      setPageSummary(
+        `Toplam ${totalCount.toLocaleString("tr-TR")} kullanıcı kayıtlı`
+      );
+    }
+    return () => setPageSummary(null);
+  }, [canManageUsers, isLoading, setPageSummary, totalCount]);
+
   async function handleCreateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
     setIsSaving(true);
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
       await createManagedUser({
-        username: username.trim(),
+        username: normalizedEmail,
         password,
         first_name: normalizeTurkishTitle(firstName),
         last_name: normalizeTurkishUpper(lastName),
-        email: email.trim(),
-        role_assignment: role,
+        email: normalizedEmail,
+        role_assignment: effectiveCreateRole,
         ...(isSystemAdmin && institutionId
           ? { institution: Number(institutionId) }
           : {}),
       });
-      setUsername("");
       setPassword("");
       setFirstName("");
       setLastName("");
       setEmail("");
-      setRole("Görüntüleyici");
+      setRole(isSystemAdmin ? "Kurum Yöneticisi" : "Görüntüleyici");
       setInstitutionId("");
       await loadUsers();
+      setStatusMessage("Kullanıcı oluşturuldu ve bilgilendirme e-postası gönderildi.", "success");
     } catch (error: unknown) {
       setFormError(getErrorMessage(error, "Kullanıcı oluşturulamadı."));
     } finally {
@@ -234,10 +251,9 @@ export default function UsersPage() {
 
   function openEditDialog(managedUser: ManagedUser) {
     setEditingUser(managedUser);
-    setEditUsername(managedUser.username);
     setEditFirstName(normalizeTurkishTitle(managedUser.first_name ?? ""));
     setEditLastName(normalizeTurkishUpper(managedUser.last_name ?? ""));
-    setEditEmail(managedUser.email ?? "");
+    setEditEmail((managedUser.email || managedUser.username || "").toLowerCase());
     setEditRole(managedUser.role ?? "Görüntüleyici");
     setEditInstitutionId(
       managedUser.institution ? String(managedUser.institution) : ""
@@ -253,11 +269,12 @@ export default function UsersPage() {
     setEditError("");
 
     try {
+      const normalizedEmail = editEmail.trim().toLowerCase();
       const updated = await updateManagedUser(editingUser.id, {
-        username: editUsername.trim(),
+        username: normalizedEmail,
         first_name: normalizeTurkishTitle(editFirstName),
         last_name: normalizeTurkishUpper(editLastName),
-        email: editEmail.trim(),
+        email: normalizedEmail,
         role_assignment: editRole,
         ...(isSystemAdmin
           ? {
@@ -272,6 +289,7 @@ export default function UsersPage() {
         current.map((item) => (item.id === updated.id ? updated : item))
       );
       setEditingUser(null);
+      setStatusMessage("Kullanıcı bilgileri güncellendi.", "success");
     } catch (error: unknown) {
       setEditError(getErrorMessage(error, "Kullanıcı güncellenemedi."));
     } finally {
@@ -343,15 +361,16 @@ export default function UsersPage() {
             onSubmit={handleCreateUser}
           >
             <div className="space-y-1.5 text-sm font-medium text-slate-700">
-              <label htmlFor="create-username">Kullanıcı adı</label>
+              <label htmlFor="create-email">E-posta (Kullanıcı Adı)</label>
               <Input
-                id="create-username"
-                autoComplete="off"
+                id="create-email"
+                autoComplete="email"
                 required
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                type="email"
+                placeholder="ornek@kurum.gov.tr"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
               />
-              <UsernameChecklist username={username} />
             </div>
             <div className="space-y-1.5 text-sm font-medium text-slate-700">
               <label htmlFor="create-password">Geçici şifre</label>
@@ -364,26 +383,36 @@ export default function UsersPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-              <PasswordChecklist password={password} username={username} />
+              <PasswordChecklist password={password} username={email} />
+              <p className="text-xs font-normal text-slate-500">
+                Kullanıcı adı (e-posta) ve geçici şifre bu adrese gönderilir; ilk girişte şifre değiştirme zorunludur.
+              </p>
             </div>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Rol
+            <div className="space-y-1.5 text-sm font-medium text-slate-700">
+              <label htmlFor="create-role">Rol</label>
               <select
-                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus-visible:border-teal-600 focus-visible:ring-2 focus-visible:ring-teal-600/20"
-                value={role}
-                  onChange={(event) => {
-                    if (isApplicationRole(event.target.value)) {
-                      setRole(event.target.value);
-                    }
-                  }}
+                id="create-role"
+                disabled={isSystemAdmin}
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus-visible:border-teal-600 focus-visible:ring-2 focus-visible:ring-teal-600/20 disabled:bg-slate-50 disabled:text-slate-600"
+                value={effectiveCreateRole}
+                onChange={(event) => {
+                  if (isApplicationRole(event.target.value)) {
+                    setRole(event.target.value);
+                  }
+                }}
               >
-                {availableRoles.map((item) => (
+                {createAvailableRoles.map((item) => (
                   <option key={item} value={item}>
                     {item}
                   </option>
                 ))}
               </select>
-            </label>
+              {isSystemAdmin && (
+                <p className="text-xs font-normal text-slate-500">
+                  Sistem yöneticisi yalnızca Kurum Yöneticisi ekleyebilir.
+                </p>
+              )}
+            </div>
             <label className="space-y-1.5 text-sm font-medium text-slate-700">
               Ad
               <Input
@@ -404,20 +433,11 @@ export default function UsersPage() {
                 }
               />
             </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              E-posta
-              <Input
-                autoComplete="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </label>
             {isSystemAdmin && (
               <InstitutionPicker
                 institutions={institutions}
                 value={institutionId}
-                required={role !== "Sistem Yöneticisi"}
+                required={effectiveCreateRole !== "Sistem Yöneticisi"}
                 onChange={setInstitutionId}
                 onInstitutionCreated={(created) =>
                   setInstitutions((prev) =>
@@ -608,16 +628,17 @@ export default function UsersPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="edit-username"
+                  htmlFor="edit-email"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Kullanıcı adı
+                  E-posta (Kullanıcı Adı)
                 </label>
                 <Input
-                  id="edit-username"
+                  id="edit-email"
                   required
-                  value={editUsername}
-                  onChange={(e) => setEditUsername(e.target.value)}
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
                 />
               </div>
 
@@ -681,21 +702,6 @@ export default function UsersPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="edit-email"
-                className="text-sm font-medium text-slate-800"
-              >
-                E-posta
-              </label>
-              <Input
-                id="edit-email"
-                type="email"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-              />
-            </div>
-
             {isSystemAdmin && (
               <InstitutionPicker
                 institutions={institutions}
@@ -730,7 +736,7 @@ export default function UsersPage() {
               {editPassword && (
                 <PasswordChecklist
                   password={editPassword}
-                  username={editUsername}
+                  username={editEmail}
                 />
               )}
             </div>

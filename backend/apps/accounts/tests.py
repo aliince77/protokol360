@@ -1,3 +1,5 @@
+import re
+from django.core import mail
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -5,11 +7,13 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
+    PERSONNEL,
     PRIVATE_SECRETARY,
     SYSTEM_ADMIN,
     VIEWER,
     assign_application_role,
 )
+from apps.accounts.two_factor import get_totp_code
 from apps.institutions.models import Institution
 
 
@@ -156,3 +160,155 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         target.refresh_from_db()
         self.assertFalse(target.is_active)
+
+    def test_system_admin_only_creates_institution_admin_with_email_and_temp_password(
+        self,
+    ):
+        system_admin = User.objects.create_superuser(
+            username="sysadmin-creator",
+            password="Str0ng-password!",
+        )
+        self.client.force_authenticate(user=system_admin)
+
+        forbidden_res = self.client.post(
+            "/api/v1/accounts/users/",
+            {
+                "email": "personel@kurum.gov.tr",
+                "password": "TempPass123!",
+                "role_assignment": PERSONNEL,
+                "institution": self.institution.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(forbidden_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        create_res = self.client.post(
+            "/api/v1/accounts/users/",
+            {
+                "email": "Yonetici@Kurum.gov.tr",
+                "first_name": "ahmet",
+                "last_name": "yılmaz",
+                "password": "TempPass123!",
+                "role_assignment": INSTITUTION_ADMIN,
+                "institution": self.institution.pk,
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.data["username"], "yonetici@kurum.gov.tr")
+        self.assertEqual(create_res.data["first_name"], "Ahmet")
+        self.assertEqual(create_res.data["last_name"], "YILMAZ")
+        self.assertTrue(create_res.data["must_change_password"])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("yonetici@kurum.gov.tr", mail.outbox[0].to)
+
+        created_user = User.objects.get(pk=create_res.data["id"])
+        self.client.force_authenticate(user=created_user)
+        change_res = self.client.post(
+            "/api/v1/accounts/change-password/",
+            {
+                "current_password": "TempPass123!",
+                "new_password": "NewStrongPass99!",
+            },
+            format="json",
+        )
+        self.assertEqual(change_res.status_code, status.HTTP_200_OK)
+        created_user.refresh_from_db()
+        self.assertFalse(created_user.must_change_password)
+        self.assertTrue(created_user.check_password("NewStrongPass99!"))
+
+    def test_email_otp_login_and_optional_totp_setup(self):
+        user = User.objects.create_user(
+            username="otp.user@kurum.gov.tr",
+            email="otp.user@kurum.gov.tr",
+            password="Str0ng-password!",
+            institution=self.institution,
+        )
+        assign_application_role(user, VIEWER)
+        self.client.force_authenticate(user=None)
+        mail.outbox.clear()
+
+        login_res = self.client.post(
+            "/api/token/",
+            {"username": "otp.user@kurum.gov.tr", "password": "Str0ng-password!"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(login_res.data["requires_2fa"])
+        self.assertEqual(login_res.data["method"], "email")
+        self.assertEqual(len(mail.outbox), 1)
+        otp_match = re.search(r"\b(\d{6})\b", mail.outbox[0].body)
+        self.assertIsNotNone(otp_match)
+        otp_code = otp_match.group(1)
+
+        bad_verify = self.client.post(
+            "/api/v1/accounts/2fa/verify/",
+            {
+                "challenge_token": login_res.data["challenge_token"],
+                "code": "000000",
+                "method": "email",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_verify.status_code, status.HTTP_400_BAD_REQUEST)
+
+        verify_res = self.client.post(
+            "/api/v1/accounts/2fa/verify/",
+            {
+                "challenge_token": login_res.data["challenge_token"],
+                "code": otp_code,
+                "method": "email",
+            },
+            format="json",
+        )
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", verify_res.data)
+        self.assertIn("refresh", verify_res.data)
+
+        # Enable optional TOTP in settings
+        self.client.force_authenticate(user=user)
+        setup_res = self.client.post("/api/v1/accounts/2fa/totp/setup/", format="json")
+        self.assertEqual(setup_res.status_code, status.HTTP_200_OK)
+        secret = setup_res.data["secret"]
+        self.assertIn("otpauth://totp/", setup_res.data["otpauth_url"])
+
+        enable_res = self.client.post(
+            "/api/v1/accounts/2fa/totp/enable/",
+            {"code": get_totp_code(secret)},
+            format="json",
+        )
+        self.assertEqual(enable_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(enable_res.data["totp_enabled"])
+
+        # Login now defaults to TOTP with email fallback available
+        self.client.force_authenticate(user=None)
+        totp_login = self.client.post(
+            "/api/token/",
+            {"username": "otp.user@kurum.gov.tr", "password": "Str0ng-password!"},
+            format="json",
+        )
+        self.assertEqual(totp_login.status_code, status.HTTP_200_OK)
+        self.assertEqual(totp_login.data["method"], "totp")
+        self.assertIn("email", totp_login.data["available_methods"])
+
+        totp_verify = self.client.post(
+            "/api/v1/accounts/2fa/verify/",
+            {
+                "challenge_token": totp_login.data["challenge_token"],
+                "code": get_totp_code(secret),
+                "method": "totp",
+            },
+            format="json",
+        )
+        self.assertEqual(totp_verify.status_code, status.HTTP_200_OK)
+        self.assertIn("access", totp_verify.data)
+
+        # Disable TOTP
+        self.client.force_authenticate(user=user)
+        disable_res = self.client.post(
+            "/api/v1/accounts/2fa/totp/disable/",
+            {"password": "Str0ng-password!"},
+            format="json",
+        )
+        self.assertEqual(disable_res.status_code, status.HTTP_200_OK)
+        self.assertFalse(disable_res.data["totp_enabled"])

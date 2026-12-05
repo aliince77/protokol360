@@ -40,6 +40,12 @@ class User(AbstractUser):
         blank=True,
         null=True
     )
+    must_change_password = models.BooleanField(default=False)
+    email_otp_enabled = models.BooleanField(default=True)
+    email_otp_code = models.CharField(max_length=128, blank=True)
+    email_otp_expires_at = models.DateTimeField(null=True, blank=True)
+    totp_secret = models.CharField(max_length=64, blank=True)
+    totp_enabled = models.BooleanField(default=False)
 
     created_at = models.DateTimeField(
         auto_now_add=True

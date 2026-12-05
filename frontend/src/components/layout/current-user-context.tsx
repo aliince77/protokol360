@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { clearAuthTokens } from "@/lib/auth";
 import { getCurrentUser, type CurrentUser } from "@/services/users";
 
@@ -22,6 +22,7 @@ const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,12 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
         const currentUser = await getCurrentUser();
         if (isMounted) {
           setUser(currentUser);
+          if (
+            currentUser.must_change_password &&
+            pathname !== "/change-password"
+          ) {
+            router.replace("/change-password");
+          }
         }
       } catch (requestError: unknown) {
         if (!isMounted) {
@@ -70,7 +77,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, pathname]);
 
   return (
     <CurrentUserContext.Provider value={{ user, isLoading, error }}>
