@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
+import { setAuthTokens } from "@/lib/auth";
 import { login } from "@/services/auth";
 
 export default function LoginPage() {
@@ -20,8 +21,7 @@ export default function LoginPage() {
 
     try {
       const data = await login(username, password);
-      window.localStorage.setItem("access", data.access);
-      window.localStorage.setItem("refresh", data.refresh);
+      setAuthTokens(data.access, data.refresh);
       router.replace("/dashboard");
     } catch (error: unknown) {
       if (axios.isAxiosError<{ detail?: string; non_field_errors?: string[] }>(error)) {

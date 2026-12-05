@@ -21,7 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AgendaCalendarPanel } from "@/components/dashboard/agenda-calendar-panel";
-import { isAuthenticated } from "@/lib/auth";
+import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import {
   getDashboard,
   type DashboardData,
@@ -93,8 +93,7 @@ export default function DashboardPage() {
         }
 
         if (axios.isAxiosError(error) && error.response?.status === 401) {
-          window.localStorage.removeItem("access");
-          window.localStorage.removeItem("refresh");
+          clearAuthTokens();
           router.replace("/login");
           return;
         }

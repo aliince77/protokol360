@@ -34,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { isAuthenticated } from "@/lib/auth";
+import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import {
   cancelMeeting,
   createMeeting,
@@ -174,8 +174,7 @@ export default function MeetingsPage() {
         }
 
         if (axios.isAxiosError(error) && error.response?.status === 401) {
-          window.localStorage.removeItem("access");
-          window.localStorage.removeItem("refresh");
+          clearAuthTokens();
           router.replace("/auth/login");
           return;
         }
@@ -347,7 +346,7 @@ export default function MeetingsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
             <CalendarDays aria-hidden="true" className="size-4 text-[#16877F]" />
-            {meetings.length.toLocaleString("tr-TR")} toplantı
+            {totalCount.toLocaleString("tr-TR")} toplantı
           </span>
           {canManageMeetings && (
             <Button className="gap-2" onClick={openCreateForm} type="button">
@@ -377,7 +376,10 @@ export default function MeetingsPage() {
               <Input
                 aria-label="Toplantılarda ara"
                 className="h-10 rounded-xl border-slate-200 bg-white pl-9"
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Toplantılarda ara..."
                 type="search"
                 value={search}

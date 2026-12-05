@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
+import { clearAuthTokens } from "@/lib/auth";
 
 export default function Header() {
   const router = useRouter();
@@ -117,8 +118,7 @@ export default function Header() {
             <DropdownMenuItem
               className="text-red-700 focus:text-red-700"
               onSelect={() => {
-                window.localStorage.removeItem("access");
-                window.localStorage.removeItem("refresh");
+                clearAuthTokens();
                 router.replace("/auth/login");
               }}
             >

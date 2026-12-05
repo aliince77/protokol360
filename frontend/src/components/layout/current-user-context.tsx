@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { clearAuthTokens } from "@/lib/auth";
 import { getCurrentUser, type CurrentUser } from "@/services/users";
 
 interface CurrentUserContextValue {
@@ -43,8 +44,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
           axios.isAxiosError(requestError) &&
           requestError.response?.status === 401
         ) {
-          window.localStorage.removeItem("access");
-          window.localStorage.removeItem("refresh");
+          clearAuthTokens();
           router.replace("/auth/login");
           return;
         }

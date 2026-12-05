@@ -335,7 +335,8 @@ export default function TasksPage() {
                 Görev Listesi
               </CardTitle>
               <CardDescription>
-                Toplam {tasks.length} görev • {pendingCount} beklemede
+                Toplam {totalCount.toLocaleString("tr-TR")} görev •{" "}
+                {pendingCount} beklemede
               </CardDescription>
             </div>
 
@@ -346,14 +347,20 @@ export default function TasksPage() {
                   className="pl-8"
                   placeholder="Görev veya kişi ara..."
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
                 />
               </div>
 
               <select
                 aria-label="Durum filtresi"
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
               >
                 <option value="all">Tüm Durumlar</option>
@@ -366,7 +373,10 @@ export default function TasksPage() {
               <select
                 aria-label="Öncelik filtresi"
                 value={priorityFilter}
-                onChange={(e) => setPriorityFilter(e.target.value)}
+                onChange={(e) => {
+                  setPriorityFilter(e.target.value);
+                  setPage(1);
+                }}
                 className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
               >
                 <option value="all">Tüm Öncelikler</option>
@@ -380,7 +390,10 @@ export default function TasksPage() {
                 type="button"
                 variant={onlyMine ? "default" : "outline"}
                 size="sm"
-                onClick={() => setOnlyMine((prev) => !prev)}
+                onClick={() => {
+                  setOnlyMine((prev) => !prev);
+                  setPage(1);
+                }}
               >
                 Bana Atananlar
               </Button>

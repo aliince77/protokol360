@@ -4,7 +4,7 @@ import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ContactRound, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { isAuthenticated } from "@/lib/auth";
+import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import { formatPhoneNumber } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -128,8 +128,7 @@ export default function ContactsPage() {
         }
 
         if (axios.isAxiosError(error) && error.response?.status === 401) {
-          window.localStorage.removeItem("access");
-          window.localStorage.removeItem("refresh");
+          clearAuthTokens();
           router.replace("/auth/login");
           return;
         }
@@ -156,8 +155,7 @@ export default function ContactsPage() {
 
   function handleUnauthorized(error: unknown) {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      window.localStorage.removeItem("access");
-      window.localStorage.removeItem("refresh");
+      clearAuthTokens();
       router.replace("/auth/login");
       return true;
     }
@@ -362,7 +360,7 @@ export default function ContactsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
             <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
-            {contacts.length.toLocaleString("tr-TR")} kişi
+            {totalCount.toLocaleString("tr-TR")} kişi
           </div>
           {canManageContacts && (
             <Button
@@ -396,7 +394,10 @@ export default function ContactsPage() {
               <Input
                 aria-label="Rehberde ara"
                 className="h-10 rounded-xl border-slate-200 bg-white pl-9"
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Rehberde ara..."
                 type="search"
                 value={search}
