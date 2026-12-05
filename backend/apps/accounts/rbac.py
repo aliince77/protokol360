@@ -70,6 +70,18 @@ def can_manage_agendas(user):
     }
 
 
+def can_manage_calls(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
+def can_manage_institutions(user):
+    return is_system_admin(user)
+
+
 def is_personnel(user):
     return get_application_role(user) == PERSONNEL
 
@@ -136,6 +148,20 @@ class CanManageAgendas(BasePermission):
 
     def has_permission(self, request, view):
         return can_manage_agendas(request.user)
+
+
+class CanManageCalls(BasePermission):
+    message = "Arama kayıtlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_calls(request.user)
+
+
+class CanManageInstitutions(BasePermission):
+    message = "Kurum kayıtlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_institutions(request.user)
 
 
 class CanManageUsers(BasePermission):
