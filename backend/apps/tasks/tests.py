@@ -104,7 +104,9 @@ class TaskApiTests(APITestCase):
         response = self.client.get("/api/v1/tasks/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in response.data], [own_task.id])
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]], [own_task.id]
+        )
 
     def test_private_secretary_can_create_and_update_task(self):
         self.client.force_authenticate(user=self.secretary)

@@ -1,4 +1,8 @@
 import { api } from "./api";
+import {
+  unwrapPaginatedResults,
+  type PaginatedResponse,
+} from "@/lib/pagination";
 
 export const APPLICATION_ROLES = [
   "Sistem Yöneticisi",
@@ -57,7 +61,20 @@ export async function getCurrentUser(): Promise<CurrentUser> {
 }
 
 export async function getManagedUsers(): Promise<ManagedUser[]> {
-  const response = await api.get<ManagedUser[]>("/accounts/users/");
+  const response = await api.get<
+    PaginatedResponse<ManagedUser> | ManagedUser[]
+  >("/accounts/users/", { params: { page_size: 200 } });
+  return unwrapPaginatedResults(response.data);
+}
+
+export async function getManagedUsersPage(params?: {
+  page?: number;
+  page_size?: number;
+}): Promise<PaginatedResponse<ManagedUser>> {
+  const response = await api.get<PaginatedResponse<ManagedUser>>(
+    "/accounts/users/",
+    { params }
+  );
   return response.data;
 }
 

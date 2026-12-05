@@ -21,6 +21,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
   Table,
   TableBody,
@@ -38,7 +39,7 @@ import {
   cancelTask,
   createTask,
   getTaskAssignees,
-  getTasks,
+  getTasksPage,
   updateTask,
   updateTaskStatus,
   type Task,
@@ -123,6 +124,8 @@ export default function TasksPage() {
   const { user: currentUser } = useCurrentUser();
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [assignees, setAssignees] = useState<TaskAssignee[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -164,12 +167,19 @@ export default function TasksPage() {
       setIsLoading(true);
       setErrorMessage("");
       try {
-        const [tasksData, assigneesData] = await Promise.all([
-          getTasks(),
+        const [tasksPage, assigneesData] = await Promise.all([
+          getTasksPage({
+            page,
+            search: searchQuery.trim() || undefined,
+            status: statusFilter !== "all" ? statusFilter : undefined,
+            priority: priorityFilter !== "all" ? priorityFilter : undefined,
+            assigned_to: onlyMine ? "me" : undefined,
+          }),
           getTaskAssignees(),
         ]);
         if (!isMounted) return;
-        setTasks(tasksData);
+        setTasks(tasksPage.results);
+        setTotalCount(tasksPage.count);
         setAssignees(assigneesData);
       } catch (error) {
         if (!isMounted) return;
@@ -189,7 +199,7 @@ export default function TasksPage() {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, page, searchQuery, statusFilter, priorityFilter, onlyMine]);
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -538,6 +548,12 @@ export default function TasksPage() {
               </TableBody>
             </Table>
           )}
+          <PaginationControls
+            page={page}
+            pageSize={20}
+            totalCount={totalCount}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
 

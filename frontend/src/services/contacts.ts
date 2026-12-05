@@ -1,4 +1,8 @@
 import { api } from "./api";
+import {
+  unwrapPaginatedResults,
+  type PaginatedResponse,
+} from "@/lib/pagination";
 
 export interface Contact {
   id: number;
@@ -46,7 +50,22 @@ export interface ContactPayload {
 }
 
 export async function getContacts(): Promise<Contact[]> {
-  const response = await api.get<Contact[]>("/contacts/");
+  const response = await api.get<PaginatedResponse<Contact> | Contact[]>(
+    "/contacts/",
+    { params: { page_size: 200 } }
+  );
+
+  return unwrapPaginatedResults(response.data);
+}
+
+export async function getContactsPage(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+}): Promise<PaginatedResponse<Contact>> {
+  const response = await api.get<PaginatedResponse<Contact>>("/contacts/", {
+    params,
+  });
 
   return response.data;
 }

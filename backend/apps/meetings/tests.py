@@ -84,7 +84,9 @@ class MeetingApiTests(APITestCase):
         response = self.client.get("/api/v1/meetings/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in response.data], [own_meeting.pk])
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]], [own_meeting.pk]
+        )
 
     def test_search_filters_meetings_within_the_institution(self):
         matching = self.create_meeting(title="Quarterly review")
@@ -100,7 +102,9 @@ class MeetingApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in response.data], [matching.pk])
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]], [matching.pk]
+        )
 
     def test_manager_can_create_and_update_meeting_participants(self):
         create_response = self.client.post(

@@ -45,7 +45,8 @@ class InstitutionApiTests(APITestCase):
 
         list_res = self.client.get("/api/v1/institutions/")
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_res.data), 2)
+        self.assertEqual(list_res.data["count"], 2)
+        self.assertEqual(len(list_res.data["results"]), 2)
 
         create_res = self.client.post(
             "/api/v1/institutions/",
@@ -70,7 +71,7 @@ class InstitutionApiTests(APITestCase):
         list_res = self.client.get("/api/v1/institutions/")
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [item["id"] for item in list_res.data], [self.institution_a.id]
+            [item["id"] for item in list_res.data["results"]], [self.institution_a.id]
         )
 
         create_res = self.client.post(

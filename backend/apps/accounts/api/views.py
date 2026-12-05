@@ -26,7 +26,7 @@ class MeAPIView(APIView):
 
 class UserManagementViewSet(viewsets.ModelViewSet):
     serializer_class = UserManagementSerializer
-    queryset = User.objects.select_related("institution").prefetch_related("groups")
+    queryset = User.objects.select_related("institution").prefetch_related("groups").order_by("id")
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_permissions(self):

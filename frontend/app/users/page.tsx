@@ -7,6 +7,7 @@ import { useCurrentUser } from "@/components/layout/current-user-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
   Table,
   TableBody,
@@ -20,7 +21,7 @@ import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
 import {
   APPLICATION_ROLES,
   createManagedUser,
-  getManagedUsers,
+  getManagedUsersPage,
   updateManagedUser,
   type ApplicationRole,
   type ManagedUser,
@@ -55,6 +56,8 @@ function isApplicationRole(value: string): value is ApplicationRole {
 export default function UsersPage() {
   const { user, isLoading: isUserLoading } = useCurrentUser();
   const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
   const [roleChanges, setRoleChanges] = useState<Record<number, ApplicationRole>>({});
   const [isLoading, setIsLoading] = useState(true);
@@ -82,10 +85,11 @@ export default function UsersPage() {
   );
 
   const loadUsers = useCallback(async () => {
-    const records = await getManagedUsers();
-    setUsers(records);
+    const records = await getManagedUsersPage({ page });
+    setUsers(records.results);
+    setTotalCount(records.count);
     setRoleChanges({});
-  }, []);
+  }, [page]);
 
   useEffect(() => {
     if (isUserLoading || !canManageUsers) {
@@ -99,11 +103,12 @@ export default function UsersPage() {
       setErrorMessage("");
       try {
         const [records, options] = await Promise.all([
-          getManagedUsers(),
+          getManagedUsersPage({ page }),
           isSystemAdmin ? getContactOptions() : Promise.resolve(null),
         ]);
         if (isMounted) {
-          setUsers(records);
+          setUsers(records.results);
+          setTotalCount(records.count);
           setInstitutions(options?.institutions ?? []);
         }
       } catch (error: unknown) {
@@ -123,7 +128,7 @@ export default function UsersPage() {
     return () => {
       isMounted = false;
     };
-  }, [canManageUsers, isSystemAdmin, isUserLoading]);
+  }, [canManageUsers, isSystemAdmin, isUserLoading, page]);
 
   async function handleCreateUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -374,7 +379,7 @@ export default function UsersPage() {
                 Kullanıcı listesi
               </CardTitle>
               <CardDescription className="mt-1">
-                {users.length.toLocaleString("tr-TR")} kullanıcı
+                {totalCount.toLocaleString("tr-TR")} kullanıcı
               </CardDescription>
             </div>
             <ShieldCheck aria-hidden="true" className="size-5 text-slate-400" />
@@ -496,6 +501,12 @@ export default function UsersPage() {
               )}
             </TableBody>
           </Table>
+          <PaginationControls
+            page={page}
+            pageSize={20}
+            totalCount={totalCount}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
     </div>

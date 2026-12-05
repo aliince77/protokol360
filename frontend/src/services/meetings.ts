@@ -1,4 +1,8 @@
 import { api } from "./api";
+import {
+  unwrapPaginatedResults,
+  type PaginatedResponse,
+} from "@/lib/pagination";
 
 export const MEETING_STATUSES = [
   "planned",
@@ -48,7 +52,21 @@ export interface MeetingPayload {
 }
 
 export async function getMeetings(): Promise<Meeting[]> {
-  const response = await api.get<Meeting[]>("/meetings/");
+  const response = await api.get<PaginatedResponse<Meeting> | Meeting[]>(
+    "/meetings/",
+    { params: { page_size: 200 } }
+  );
+  return unwrapPaginatedResults(response.data);
+}
+
+export async function getMeetingsPage(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+}): Promise<PaginatedResponse<Meeting>> {
+  const response = await api.get<PaginatedResponse<Meeting>>("/meetings/", {
+    params,
+  });
   return response.data;
 }
 

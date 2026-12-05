@@ -22,6 +22,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { MeetingCancelDialog } from "@/components/meetings/meeting-cancel-dialog";
 import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
 import { useCurrentUser } from "@/components/layout/current-user-context";
@@ -38,7 +39,7 @@ import {
   cancelMeeting,
   createMeeting,
   getMeetingLocations,
-  getMeetings,
+  getMeetingsPage,
   updateMeeting,
   type Meeting,
   type MeetingPayload,
@@ -117,6 +118,8 @@ export default function MeetingsPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
@@ -148,15 +151,19 @@ export default function MeetingsPage() {
 
     async function loadMeetings() {
       try {
-        const [meetingList, contactList, contactOptions, locationList] =
+        const [meetingPage, contactList, contactOptions, locationList] =
           await Promise.all([
-            getMeetings(),
+            getMeetingsPage({
+              page,
+              search: search.trim() || undefined,
+            }),
             getContacts(),
             getContactOptions(),
             getMeetingLocations(),
           ]);
         if (isMounted) {
-          setMeetings(meetingList);
+          setMeetings(meetingPage.results);
+          setTotalCount(meetingPage.count);
           setContacts(contactList);
           setInstitutions(contactOptions.institutions);
           setLocations(locationList);
@@ -190,7 +197,7 @@ export default function MeetingsPage() {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, page, search]);
 
   function openCreateForm() {
     setSelectedMeeting(null);
@@ -525,11 +532,15 @@ export default function MeetingsPage() {
           </Table>
           <div className="border-t border-slate-100 px-6 py-3">
             <p className="text-xs text-slate-500">
-              {filteredMeetings.length === meetings.length
-                ? `${meetings.length.toLocaleString("tr-TR")} kayıt`
-                : `${filteredMeetings.length.toLocaleString("tr-TR")} / ${meetings.length.toLocaleString("tr-TR")} kayıt`}
+              {totalCount.toLocaleString("tr-TR")} kayıt
             </p>
           </div>
+          <PaginationControls
+            page={page}
+            pageSize={20}
+            totalCount={totalCount}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
 

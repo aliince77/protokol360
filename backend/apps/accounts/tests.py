@@ -53,7 +53,7 @@ class AccountApiTests(APITestCase):
         response = self.client.get("/api/v1/accounts/users/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        usernames = {item["username"] for item in response.data}
+        usernames = {item["username"] for item in response.data["results"]}
         self.assertEqual(usernames, {"institution-admin", "same-institution"})
 
     def test_manager_creates_user_in_own_institution(self):

@@ -78,7 +78,7 @@ class CallApiTests(APITestCase):
 
         res = self.client.get("/api/v1/calls/")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in res.data], [own_call.id])
+        self.assertEqual([item["id"] for item in res.data["results"]], [own_call.id])
 
     def test_secretary_can_create_and_complete_call_log(self):
         create_res = self.client.post(

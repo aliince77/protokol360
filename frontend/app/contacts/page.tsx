@@ -20,12 +20,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
   createContact,
   createContactOption,
   deleteContact,
   getContactOptions,
-  getContacts,
+  getContactsPage,
   updateContact,
   type Contact,
   type ContactOption,
@@ -81,6 +82,8 @@ export default function ContactsPage() {
     "Özel Kalem",
   ].includes(user?.role ?? "");
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [options, setOptions] = useState<ContactOptions>({
     institutions: [],
     categories: [],
@@ -107,12 +110,16 @@ export default function ContactsPage() {
 
     async function loadDirectory() {
       try {
-        const [contactList, contactOptions] = await Promise.all([
-          getContacts(),
+        const [contactPage, contactOptions] = await Promise.all([
+          getContactsPage({
+            page,
+            search: search.trim() || undefined,
+          }),
           getContactOptions(),
         ]);
         if (isMounted) {
-          setContacts(contactList);
+          setContacts(contactPage.results);
+          setTotalCount(contactPage.count);
           setOptions(contactOptions);
         }
       } catch (error: unknown) {
@@ -145,7 +152,7 @@ export default function ContactsPage() {
     return () => {
       isMounted = false;
     };
-  }, [router]);
+  }, [router, page, search]);
 
   function handleUnauthorized(error: unknown) {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
@@ -519,13 +526,17 @@ export default function ContactsPage() {
               )}
             </TableBody>
           </Table>
-          <div className="border-t border-slate-100 px-6 py-3">
-            <p className="text-xs text-slate-500">
-              {filteredContacts.length === contacts.length
-                ? `${contacts.length.toLocaleString("tr-TR")} kayıt`
-                : `${filteredContacts.length.toLocaleString("tr-TR")} / ${contacts.length.toLocaleString("tr-TR")} kayıt`}
-            </p>
-          </div>
+            <div className="border-t border-slate-100 px-6 py-3">
+              <p className="text-xs text-slate-500">
+                {totalCount.toLocaleString("tr-TR")} kayıt
+              </p>
+            </div>
+            <PaginationControls
+              page={page}
+              pageSize={20}
+              totalCount={totalCount}
+              onPageChange={setPage}
+            />
         </CardContent>
       </Card>
 

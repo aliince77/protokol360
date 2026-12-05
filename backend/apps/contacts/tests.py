@@ -95,9 +95,29 @@ class ContactApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [contact["first_name"] for contact in response.data],
+            [contact["first_name"] for contact in response.data["results"]],
             ["Visible"],
         )
+
+    def test_contact_list_supports_pagination(self):
+        for index in range(3):
+            Contact.objects.create(
+                first_name=f"Kişi{index}",
+                owner_institution=self.institution,
+            )
+
+        page1 = self.client.get("/api/v1/contacts/?page_size=2&page=1")
+        self.assertEqual(page1.status_code, status.HTTP_200_OK)
+        self.assertEqual(page1.data["count"], 3)
+        self.assertEqual(len(page1.data["results"]), 2)
+        self.assertIsNotNone(page1.data["next"])
+        self.assertIsNone(page1.data["previous"])
+
+        page2 = self.client.get("/api/v1/contacts/?page_size=2&page=2")
+        self.assertEqual(page2.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(page2.data["results"]), 1)
+        self.assertIsNone(page2.data["next"])
+        self.assertIsNotNone(page2.data["previous"])
 
     def test_viewer_can_read_contacts_but_cannot_change_them(self):
         viewer = get_user_model().objects.create_user(

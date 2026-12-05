@@ -69,7 +69,9 @@ class AgendaApiTests(APITestCase):
 
         response = self.client.get("/api/v1/agendas/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in response.data], [own_item.id])
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]], [own_item.id]
+        )
 
     def test_secretary_can_create_toggle_and_delete_agenda_item(self):
         create_res = self.client.post(

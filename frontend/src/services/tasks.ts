@@ -1,4 +1,8 @@
 import { api } from "./api";
+import {
+  unwrapPaginatedResults,
+  type PaginatedResponse,
+} from "@/lib/pagination";
 
 export const TASK_PRIORITIES = ["low", "medium", "high", "critical"] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
@@ -58,7 +62,23 @@ export interface TaskPayload {
 }
 
 export async function getTasks(): Promise<Task[]> {
-  const response = await api.get<Task[]>("/tasks/");
+  const response = await api.get<PaginatedResponse<Task> | Task[]>("/tasks/", {
+    params: { page_size: 200 },
+  });
+  return unwrapPaginatedResults(response.data);
+}
+
+export async function getTasksPage(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  status?: string;
+  priority?: string;
+  assigned_to?: string;
+}): Promise<PaginatedResponse<Task>> {
+  const response = await api.get<PaginatedResponse<Task>>("/tasks/", {
+    params,
+  });
   return response.data;
 }
 
