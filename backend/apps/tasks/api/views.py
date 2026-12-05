@@ -14,6 +14,7 @@ from apps.accounts.rbac import (
     is_system_admin,
     scope_to_institution,
 )
+from apps.notifications.models import Notification
 from apps.tasks.api.serializers import (
     TaskAssigneeSerializer,
     TaskCommentSerializer,
@@ -73,11 +74,19 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):
-            serializer.save(created_by=self.request.user)
+            task = serializer.save(created_by=self.request.user)
         else:
-            serializer.save(
+            task = serializer.save(
                 created_by=self.request.user,
                 institution=self.request.user.institution,
+            )
+        if task.assigned_to and task.assigned_to_id != self.request.user.pk:
+            Notification.objects.create(
+                recipient=task.assigned_to,
+                institution=task.institution,
+                title="Yeni görev atandı",
+                message=task.title,
+                link="/tasks",
             )
 
     def partial_update(self, request, *args, **kwargs):

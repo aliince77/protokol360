@@ -1,4 +1,5 @@
 import { api } from "./api";
+import type { PaginatedResponse } from "@/lib/pagination";
 
 export type AgendaPriority = "low" | "medium" | "high";
 
@@ -26,10 +27,30 @@ export interface AgendaItemPayload {
   priority?: AgendaPriority;
 }
 
+export async function getAgendasPage(params?: {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  completed?: boolean;
+}): Promise<PaginatedResponse<AgendaItem>> {
+  const response = await api.get<PaginatedResponse<AgendaItem>>("/agendas/", {
+    params,
+  });
+  return response.data;
+}
+
 export async function createAgendaItem(
   payload: AgendaItemPayload
 ): Promise<AgendaItem> {
   const response = await api.post<AgendaItem>("/agendas/", payload);
+  return response.data;
+}
+
+export async function updateAgendaItem(
+  id: number,
+  payload: Partial<AgendaItemPayload>
+): Promise<AgendaItem> {
+  const response = await api.patch<AgendaItem>(`/agendas/${id}/`, payload);
   return response.data;
 }
 

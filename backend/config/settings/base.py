@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'apps.agendas',
     'apps.tasks',
     'apps.official_notes',
+    'apps.notifications',
     'apps.dashboard',
 ]
 

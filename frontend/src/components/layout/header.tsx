@@ -1,6 +1,7 @@
 "use client";
 
-import { Bell, Building2, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, Building2, CheckCheck, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,10 +15,55 @@ import {
 import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
 import { clearAuthTokens } from "@/lib/auth";
+import {
+  getNotifications,
+  getUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationRead,
+  type AppNotification,
+} from "@/services/notifications";
 
 export default function Header() {
   const router = useRouter();
   const { user, isLoading, error } = useCurrentUser();
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) return;
+    let isMounted = true;
+    Promise.all([getNotifications(), getUnreadNotificationCount()])
+      .then(([list, count]) => {
+        if (!isMounted) return;
+        setNotifications(list);
+        setUnreadCount(count);
+      })
+      .catch(() => {
+        // Ignore silent notification polling errors
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [user]);
+
+  async function handleNotificationClick(item: AppNotification) {
+    if (!item.is_read) {
+      await markNotificationRead(item.id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
+      );
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
+    if (item.link) {
+      router.push(item.link);
+    }
+  }
+
+  async function handleMarkAllRead() {
+    await markAllNotificationsRead();
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+  }
   const name =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
     user?.username ||
@@ -53,16 +99,56 @@ export default function Header() {
               variant="ghost"
             >
               <Bell aria-hidden="true" className="size-[18px]" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-sm font-semibold text-slate-900">
-              Bildirimler
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <div className="px-2 py-3 text-sm text-slate-500">
-              Bildirim servisi henüz etkin değil.
+          <DropdownMenuContent align="end" className="w-80">
+            <div className="flex items-center justify-between px-2 py-1.5">
+              <DropdownMenuLabel className="p-0 text-sm font-semibold text-slate-900">
+                Bildirimler
+              </DropdownMenuLabel>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleMarkAllRead()}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
+                >
+                  <CheckCheck className="size-3.5" />
+                  Tümünü okundu yap
+                </button>
+              )}
             </div>
+            <DropdownMenuSeparator />
+            {notifications.length === 0 ? (
+              <div className="px-3 py-5 text-center text-xs text-slate-500">
+                Henüz bildirim bulunmuyor.
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto">
+                {notifications.map((item) => (
+                  <DropdownMenuItem
+                    key={item.id}
+                    onSelect={() => void handleNotificationClick(item)}
+                    className={`flex flex-col items-start gap-0.5 py-2.5 ${
+                      !item.is_read ? "bg-teal-50/40" : ""
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-slate-900">
+                      {item.title}
+                    </span>
+                    {item.message && (
+                      <span className="line-clamp-2 text-xs text-slate-600">
+                        {item.message}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 

@@ -100,10 +100,9 @@ export const navigation: NavigationItem[] = [
   },
   {
     title: "Kurumlar",
-    href: null,
+    href: "/institutions",
     section: "Sistem",
     icon: Building2,
-    disabled: true,
   },
   {
     title: "Ayarlar",

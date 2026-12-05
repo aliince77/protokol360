@@ -31,5 +31,6 @@ urlpatterns = [
     path('api/v1/tasks/', include('apps.tasks.api.urls')),
     path('api/v1/agendas/', include('apps.agendas.api.urls')),
     path('api/v1/official-notes/', include('apps.official_notes.api.urls')),
+    path('api/v1/notifications/', include('apps.notifications.api.urls')),
     path('api/v1/dashboard/', include('apps.dashboard.api.urls')),
 ]
