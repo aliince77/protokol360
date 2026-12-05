@@ -2,12 +2,25 @@
 
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { Pencil, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import { InstitutionPicker } from "@/components/users/institution-picker";
+import {
+  PasswordChecklist,
+  UsernameChecklist,
+} from "@/components/users/credentials-checklist";
 import {
   Table,
   TableBody,
@@ -72,6 +85,17 @@ export default function UsersPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ApplicationRole>("Görüntüleyici");
   const [institutionId, setInstitutionId] = useState("");
+
+  const [editingUser, setEditingUser] = useState<ManagedUser | null>(null);
+  const [editUsername, setEditUsername] = useState("");
+  const [editFirstName, setEditFirstName] = useState("");
+  const [editLastName, setEditLastName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editRole, setEditRole] = useState<ApplicationRole>("Görüntüleyici");
+  const [editInstitutionId, setEditInstitutionId] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [isEditSaving, setIsEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
   const canManageUsers =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi";
@@ -208,6 +232,53 @@ export default function UsersPage() {
     }
   }
 
+  function openEditDialog(managedUser: ManagedUser) {
+    setEditingUser(managedUser);
+    setEditUsername(managedUser.username);
+    setEditFirstName(normalizeTurkishTitle(managedUser.first_name ?? ""));
+    setEditLastName(normalizeTurkishUpper(managedUser.last_name ?? ""));
+    setEditEmail(managedUser.email ?? "");
+    setEditRole(managedUser.role ?? "Görüntüleyici");
+    setEditInstitutionId(
+      managedUser.institution ? String(managedUser.institution) : ""
+    );
+    setEditPassword("");
+    setEditError("");
+  }
+
+  async function handleEditSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingUser) return;
+    setIsEditSaving(true);
+    setEditError("");
+
+    try {
+      const updated = await updateManagedUser(editingUser.id, {
+        username: editUsername.trim(),
+        first_name: normalizeTurkishTitle(editFirstName),
+        last_name: normalizeTurkishUpper(editLastName),
+        email: editEmail.trim(),
+        role_assignment: editRole,
+        ...(isSystemAdmin
+          ? {
+              institution: editInstitutionId
+                ? Number(editInstitutionId)
+                : null,
+            }
+          : {}),
+        ...(editPassword ? { password: editPassword } : {}),
+      });
+      setUsers((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setEditingUser(null);
+    } catch (error: unknown) {
+      setEditError(getErrorMessage(error, "Kullanıcı güncellenemedi."));
+    } finally {
+      setIsEditSaving(false);
+    }
+  }
+
   if (isUserLoading) {
     return <p className="text-sm text-slate-500">Kullanıcılar yükleniyor...</p>;
   }
@@ -271,18 +342,21 @@ export default function UsersPage() {
             className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
             onSubmit={handleCreateUser}
           >
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Kullanıcı adı
+            <div className="space-y-1.5 text-sm font-medium text-slate-700">
+              <label htmlFor="create-username">Kullanıcı adı</label>
               <Input
+                id="create-username"
                 autoComplete="off"
                 required
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
               />
-            </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Geçici şifre
+              <UsernameChecklist username={username} />
+            </div>
+            <div className="space-y-1.5 text-sm font-medium text-slate-700">
+              <label htmlFor="create-password">Geçici şifre</label>
               <Input
+                id="create-password"
                 autoComplete="new-password"
                 minLength={8}
                 required
@@ -290,7 +364,8 @@ export default function UsersPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
-            </label>
+              <PasswordChecklist password={password} username={username} />
+            </div>
             <label className="space-y-1.5 text-sm font-medium text-slate-700">
               Rol
               <select
@@ -339,22 +414,19 @@ export default function UsersPage() {
               />
             </label>
             {isSystemAdmin && (
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Kurum
-                <select
-                  className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus-visible:border-teal-600 focus-visible:ring-2 focus-visible:ring-teal-600/20"
-                  required={role !== "Sistem Yöneticisi"}
-                  value={institutionId}
-                  onChange={(event) => setInstitutionId(event.target.value)}
-                >
-                  <option value="">Kurum seçin</option>
-                  {institutions.map((institution) => (
-                    <option key={institution.id} value={institution.id}>
-                      {institution.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <InstitutionPicker
+                institutions={institutions}
+                value={institutionId}
+                required={role !== "Sistem Yöneticisi"}
+                onChange={setInstitutionId}
+                onInstitutionCreated={(created) =>
+                  setInstitutions((prev) =>
+                    [...prev, created].sort((a, b) =>
+                      a.name.localeCompare(b.name, "tr")
+                    )
+                  )
+                }
+              />
             )}
             {formError && (
               <p className="text-sm text-red-700 sm:col-span-2 xl:col-span-3" role="alert">
@@ -476,6 +548,16 @@ export default function UsersPage() {
                             </Button>
                           )}
                         <Button
+                          disabled={updatingId === managedUser.id}
+                          onClick={() => openEditDialog(managedUser)}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                          title="Kullanıcıyı düzenle"
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                        <Button
                           disabled={isSelf || updatingId === managedUser.id}
                           onClick={() => void handleActiveToggle(managedUser)}
                           size="sm"
@@ -509,6 +591,172 @@ export default function UsersPage() {
           />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={editingUser !== null}
+        onOpenChange={(open) => !isEditSaving && !open && setEditingUser(null)}
+      >
+        <DialogContent className="sm:max-w-lg" showCloseButton={!isEditSaving}>
+          <DialogHeader>
+            <DialogTitle>Kullanıcıyı Düzenle</DialogTitle>
+            <DialogDescription>
+              Kullanıcı bilgilerini, rolünü ve kurum atamasını güncelleyin.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form className="space-y-4" onSubmit={(e) => void handleEditSubmit(e)}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="edit-username"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Kullanıcı adı
+                </label>
+                <Input
+                  id="edit-username"
+                  required
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="edit-role"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Rol
+                </label>
+                <select
+                  id="edit-role"
+                  className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm"
+                  value={editRole}
+                  onChange={(e) => {
+                    if (isApplicationRole(e.target.value)) {
+                      setEditRole(e.target.value);
+                    }
+                  }}
+                >
+                  {availableRoles.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="edit-first-name"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Ad
+                </label>
+                <Input
+                  id="edit-first-name"
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                  onBlur={(e) =>
+                    setEditFirstName(normalizeTurkishTitle(e.target.value))
+                  }
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="edit-last-name"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Soyad
+                </label>
+                <Input
+                  id="edit-last-name"
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
+                  onBlur={(e) =>
+                    setEditLastName(normalizeTurkishUpper(e.target.value))
+                  }
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="edit-email"
+                className="text-sm font-medium text-slate-800"
+              >
+                E-posta
+              </label>
+              <Input
+                id="edit-email"
+                type="email"
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+              />
+            </div>
+
+            {isSystemAdmin && (
+              <InstitutionPicker
+                institutions={institutions}
+                value={editInstitutionId}
+                required={editRole !== "Sistem Yöneticisi"}
+                onChange={setEditInstitutionId}
+                onInstitutionCreated={(created) =>
+                  setInstitutions((prev) =>
+                    [...prev, created].sort((a, b) =>
+                      a.name.localeCompare(b.name, "tr")
+                    )
+                  )
+                }
+              />
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="edit-password"
+                className="text-sm font-medium text-slate-800"
+              >
+                Yeni Şifre (isteğe bağlı)
+              </label>
+              <Input
+                id="edit-password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="Değiştirmek istemiyorsanız boş bırakın"
+                value={editPassword}
+                onChange={(e) => setEditPassword(e.target.value)}
+              />
+              {editPassword && (
+                <PasswordChecklist
+                  password={editPassword}
+                  username={editUsername}
+                />
+              )}
+            </div>
+
+            {editError && (
+              <p className="text-sm text-red-700" role="alert">
+                {editError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isEditSaving}
+                onClick={() => setEditingUser(null)}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit" disabled={isEditSaving}>
+                {isEditSaving ? "Kaydediliyor..." : "Güncelle"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

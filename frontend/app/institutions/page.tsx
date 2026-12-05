@@ -33,6 +33,7 @@ import {
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import { formatPhoneNumber } from "@/lib/phone";
+import { normalizeTurkishUpper } from "@/lib/text";
 import {
   createInstitution,
   deactivateInstitution,
@@ -150,7 +151,7 @@ export default function InstitutionsPage() {
     setFormError("");
 
     const payload: InstitutionPayload = {
-      name: name.trim(),
+      name: normalizeTurkishUpper(name),
       short_name: shortName.trim(),
       phone: formatPhoneNumber(phone),
       email: email.trim(),
@@ -385,6 +386,7 @@ export default function InstitutionsPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                onBlur={(e) => setName(normalizeTurkishUpper(e.target.value))}
                 placeholder="Örn: MENTEŞE KAYMAKAMLIĞI"
               />
             </div>

@@ -110,6 +110,11 @@ class UserManagementSerializer(serializers.ModelSerializer):
     def get_role(self, user):
         return get_application_role(user)
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance is not None:
+            self.fields["password"].required = False
+
     def validate(self, attrs):
         request = self.context["request"]
         actor = request.user
