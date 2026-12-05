@@ -10,6 +10,8 @@ import {
   Clock3,
   ListTodo,
   PhoneCall,
+  Pin,
+  StickyNote,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -375,6 +377,69 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border border-slate-200/80 shadow-sm">
+        <CardHeader className="flex flex-row items-center justify-between gap-4 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <StickyNote className="size-4 text-[#C5A66A]" />
+            <CardTitle className="text-base font-semibold text-slate-800">
+              Makam Notları
+            </CardTitle>
+          </div>
+          <Link
+            href="/official-notes"
+            className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+          >
+            {(data.unresolved_official_notes ?? 0).toLocaleString("tr-TR")}{" "}
+            bekleyen not
+          </Link>
+        </CardHeader>
+        <CardContent className="px-0 pb-0">
+          {data.official_notes_list && data.official_notes_list.length > 0 ? (
+            <ul className="divide-y divide-slate-100">
+              {data.official_notes_list.map((note) => (
+                <li
+                  key={note.id}
+                  className="flex items-start justify-between gap-4 px-6 py-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      {note.is_pinned && (
+                        <Pin className="size-3.5 shrink-0 text-amber-600" />
+                      )}
+                      <Link
+                        href="/official-notes"
+                        className="truncate font-medium text-slate-800 hover:underline"
+                      >
+                        {note.title}
+                      </Link>
+                    </div>
+                    <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                      {note.content}
+                    </p>
+                  </div>
+                  {note.priority === "urgent" && (
+                    <span className="shrink-0 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                      Acil
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="px-6 py-8 text-center">
+              <StickyNote
+                aria-hidden="true"
+                className="mx-auto mb-2 size-7 text-slate-300"
+                strokeWidth={1.5}
+              />
+              <p className="text-sm font-medium text-slate-700">
+                Bekleyen makam notu bulunmuyor.
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
       </div>
 
       <AgendaCalendarPanel onDataChanged={() => void refreshDashboard()} />

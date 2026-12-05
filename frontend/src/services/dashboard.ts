@@ -18,6 +18,15 @@ export interface DashboardTask {
   assigned_to_name: string | null;
 }
 
+export interface DashboardOfficialNote {
+  id: number;
+  title: string;
+  content: string;
+  priority: "normal" | "urgent";
+  is_pinned: boolean;
+  remind_at: string | null;
+}
+
 export interface DashboardData {
   today_meetings: number;
   meetings_range_count?: number;
@@ -27,6 +36,8 @@ export interface DashboardData {
   pending_tasks_list: DashboardTask[];
   callback_calls: number;
   today_agenda_items: number;
+  unresolved_official_notes?: number;
+  official_notes_list?: DashboardOfficialNote[];
 }
 
 export type CalendarItemType = "meeting" | "agenda" | "task";

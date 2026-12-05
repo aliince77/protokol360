@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 
 from apps.calls.models import CallLog
 from apps.meetings.models import Meeting
+from apps.official_notes.models import OfficialNote
 from apps.tasks.models import Task
 from apps.agendas.models import AgendaItem
 
@@ -65,6 +66,7 @@ class DashboardAPIView(APIView):
             start_datetime__date=today,
             completed=False,
         )
+        official_notes = OfficialNote.objects.filter(is_resolved=False)
 
         if not is_system_admin(request.user):
             institution_id = request.user.institution_id
@@ -72,6 +74,7 @@ class DashboardAPIView(APIView):
             scoped_meetings = scoped_meetings.filter(institution_id=institution_id)
             base_tasks = base_tasks.filter(institution_id=institution_id)
             scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
+            official_notes = official_notes.filter(institution_id=institution_id)
             callback_calls = callback_calls.filter(
                 contact__owner_institution_id=institution_id
             )
@@ -106,6 +109,21 @@ class DashboardAPIView(APIView):
             for task in scoped_tasks[:5]
         ]
 
+        official_notes = official_notes.order_by(
+            "-is_pinned", "-priority", "-created_at"
+        )
+        official_notes_list = [
+            {
+                "id": note.id,
+                "title": note.title,
+                "content": note.content,
+                "priority": note.priority,
+                "is_pinned": note.is_pinned,
+                "remind_at": note.remind_at.isoformat() if note.remind_at else None,
+            }
+            for note in official_notes[:5]
+        ]
+
         return Response(
             {
                 "today_meetings": today_meetings.count(),
@@ -116,6 +134,8 @@ class DashboardAPIView(APIView):
                 "pending_tasks_list": pending_tasks_list,
                 "callback_calls": callback_calls.count(),
                 "today_agenda_items": agenda_items.count(),
+                "unresolved_official_notes": official_notes.count(),
+                "official_notes_list": official_notes_list,
             }
         )
 

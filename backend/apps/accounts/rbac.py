@@ -82,6 +82,14 @@ def can_manage_institutions(user):
     return is_system_admin(user)
 
 
+def can_manage_official_notes(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
 def is_personnel(user):
     return get_application_role(user) == PERSONNEL
 
@@ -162,6 +170,13 @@ class CanManageInstitutions(BasePermission):
 
     def has_permission(self, request, view):
         return can_manage_institutions(request.user)
+
+
+class CanManageOfficialNotes(BasePermission):
+    message = "Makam notlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_official_notes(request.user)
 
 
 class CanManageUsers(BasePermission):

@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Phone,
   Settings,
+  StickyNote,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -80,6 +81,12 @@ export const navigation: NavigationItem[] = [
     icon: ClipboardList,
   },
   {
+    title: "Makam Notları",
+    href: "/official-notes",
+    section: "Planlama",
+    icon: StickyNote,
+  },
+  {
     title: "Raporlar",
     href: "/reports",
     section: "Analiz",
@@ -118,9 +125,9 @@ const sections: NavigationSection[] = [
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user } = useCurrentUser();
+  const isSystemAdmin = user?.role === "Sistem Yöneticisi";
   const canManageUsers =
-    user?.role === "Sistem Yöneticisi" ||
-    user?.role === "Kurum Yöneticisi";
+    isSystemAdmin || user?.role === "Kurum Yöneticisi";
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -169,7 +176,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           const items = navigation.filter(
             (item) =>
               item.section === section &&
-              (item.title !== "Kullanıcılar" || canManageUsers)
+              (item.title !== "Kullanıcılar" || canManageUsers) &&
+              (item.title !== "Kurumlar" || isSystemAdmin)
           );
 
           return (
