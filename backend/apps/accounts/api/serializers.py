@@ -54,18 +54,76 @@ class UserSerializer(serializers.ModelSerializer):
             "institution_id",
             "institution_name",
             "title",
+            "department",
+            "office_location",
             "phone",
             "mobile_phone",
             "extension_number",
+            "address",
+            "bio",
+            "emergency_contact_name",
+            "emergency_contact_phone",
+            "photo",
             "groups",
             "role",
             "must_change_password",
             "email_otp_enabled",
             "totp_enabled",
+            "last_seen_at",
         )
 
     def get_role(self, user):
         return get_application_role(user)
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    remove_photo = serializers.BooleanField(
+        write_only=True,
+        required=False,
+        default=False,
+    )
+
+    class Meta:
+        model = User
+        fields = (
+            "first_name",
+            "last_name",
+            "title",
+            "department",
+            "office_location",
+            "phone",
+            "extension_number",
+            "mobile_phone",
+            "address",
+            "bio",
+            "emergency_contact_name",
+            "emergency_contact_phone",
+            "photo",
+            "remove_photo",
+        )
+
+    def validate_first_name(self, value):
+        return normalize_tr_title(value)
+
+    def validate_last_name(self, value):
+        return normalize_tr_upper(value)
+
+    def validate_title(self, value):
+        return normalize_tr_title(value)
+
+    def validate_department(self, value):
+        return normalize_tr_title(value)
+
+    def validate_emergency_contact_name(self, value):
+        return normalize_tr_title(value)
+
+    def update(self, instance, validated_data):
+        remove_photo = validated_data.pop("remove_photo", False)
+        if remove_photo and "photo" not in validated_data:
+            if instance.photo:
+                instance.photo.delete(save=False)
+            instance.photo = None
+        return super().update(instance, validated_data)
 
 
 class UserManagementSerializer(serializers.ModelSerializer):

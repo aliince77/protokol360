@@ -166,12 +166,21 @@ export default function Header() {
               className="h-11 gap-2 rounded-xl px-2 hover:bg-slate-50 sm:gap-3 sm:px-3"
               variant="ghost"
             >
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white ring-2 ring-slate-100"
-              >
-                {initials}
-              </span>
+              {user?.photo ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={user.photo}
+                  alt={name || "Profil fotoğrafı"}
+                  className="size-9 shrink-0 rounded-full object-cover ring-2 ring-slate-100"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white ring-2 ring-slate-100"
+                >
+                  {initials}
+                </span>
+              )}
               <span className="hidden min-w-0 text-left sm:block">
                 <span className="block max-w-36 truncate text-xs font-semibold text-slate-800">
                   {isLoading ? "Yükleniyor..." : name || "Kullanıcı"}
@@ -203,9 +212,13 @@ export default function Header() {
               )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>
+            <DropdownMenuItem onSelect={() => router.push("/profile")}>
+              <UserRound aria-hidden="true" />
+              Profilim
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => router.push("/settings")}>
               <Settings aria-hidden="true" />
-              Ayarlar yakında
+              Ayarlar ve Güvenlik
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem

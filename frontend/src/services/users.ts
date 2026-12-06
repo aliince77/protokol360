@@ -24,12 +24,20 @@ export interface CurrentUser {
   institution_id: number | null;
   institution_name: string | null;
   title: string;
+  department: string;
+  office_location: string;
   phone: string | null;
   mobile_phone: string;
   extension_number: string;
+  address: string;
+  bio: string;
+  emergency_contact_name: string;
+  emergency_contact_phone: string;
+  photo: string | null;
   groups: string[];
   role: ApplicationRole | null;
   must_change_password?: boolean;
+  last_seen_at?: string | null;
 }
 
 export interface ManagedUser {
@@ -59,6 +67,15 @@ export interface ManagedUserPayload {
 
 export async function getCurrentUser(): Promise<CurrentUser> {
   const response = await api.get<CurrentUser>("/accounts/me/");
+  return response.data;
+}
+
+export async function updateCurrentUserProfile(
+  payload: FormData
+): Promise<CurrentUser> {
+  const response = await api.patch<CurrentUser>("/accounts/me/", payload, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return response.data;
 }
 

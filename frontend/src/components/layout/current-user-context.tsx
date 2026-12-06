@@ -16,6 +16,7 @@ interface CurrentUserContextValue {
   user: CurrentUser | null;
   isLoading: boolean;
   error: string | null;
+  setUser: (user: CurrentUser | null) => void;
 }
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
@@ -80,7 +81,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
   }, [router, pathname]);
 
   return (
-    <CurrentUserContext.Provider value={{ user, isLoading, error }}>
+    <CurrentUserContext.Provider value={{ user, isLoading, error, setUser }}>
       {children}
     </CurrentUserContext.Provider>
   );

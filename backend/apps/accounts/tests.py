@@ -313,3 +313,32 @@ class AccountApiTests(APITestCase):
         )
         self.assertEqual(disable_res.status_code, status.HTTP_200_OK)
         self.assertFalse(disable_res.data["totp_enabled"])
+
+    def test_user_can_update_own_profile_fields(self):
+        self.client.force_authenticate(user=self.admin)
+        res = self.client.patch(
+            "/api/v1/accounts/me/",
+            {
+                "first_name": "ayşe",
+                "last_name": "kaya",
+                "title": "şube müdürü",
+                "department": "yazı işleri müdürlüğü",
+                "office_location": "Kat 2, Oda 204",
+                "phone": "0252 214 00 00",
+                "extension_number": "1204",
+                "mobile_phone": "0555 111 22 33",
+                "address": "Menteşe / Muğla",
+                "bio": "Protokol ve koordinasyon sorumlusu",
+                "emergency_contact_name": "mehmet kaya",
+                "emergency_contact_phone": "0555 444 55 66",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["first_name"], "Ayşe")
+        self.assertEqual(res.data["last_name"], "KAYA")
+        self.assertEqual(res.data["title"], "Şube Müdürü")
+        self.assertEqual(res.data["department"], "Yazı İşleri Müdürlüğü")
+        self.assertEqual(res.data["office_location"], "Kat 2, Oda 204")
+        self.assertEqual(res.data["address"], "Menteşe / Muğla")
+        self.assertEqual(res.data["emergency_contact_name"], "Mehmet Kaya")

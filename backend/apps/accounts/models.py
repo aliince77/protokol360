@@ -40,6 +40,12 @@ class User(AbstractUser):
         blank=True,
         null=True
     )
+    department = models.CharField(max_length=150, blank=True)
+    office_location = models.CharField(max_length=150, blank=True)
+    address = models.TextField(blank=True)
+    bio = models.TextField(blank=True)
+    emergency_contact_name = models.CharField(max_length=150, blank=True)
+    emergency_contact_phone = models.CharField(max_length=20, blank=True)
     must_change_password = models.BooleanField(default=False)
     email_otp_enabled = models.BooleanField(default=True)
     email_otp_code = models.CharField(max_length=128, blank=True)
