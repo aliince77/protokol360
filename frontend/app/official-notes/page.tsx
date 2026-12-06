@@ -237,7 +237,7 @@ export default function OfficialNotesPage() {
           </p>
         </div>
 
-        {canManage && (
+        {Boolean(user) && (
           <Button onClick={openCreate}>
             <Plus className="mr-2 size-4" />
             Yeni Makam Notu
@@ -397,7 +397,7 @@ export default function OfficialNotesPage() {
                       </div>
                     </div>
 
-                    {canManage && (
+                    {(canManage || note.created_by === user?.id) && (
                       <div className="flex shrink-0 items-center gap-1">
                         <Button
                           size="sm"

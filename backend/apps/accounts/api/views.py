@@ -1,5 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -27,6 +28,7 @@ from apps.accounts.two_factor import (
     verify_email_otp,
     verify_totp_code,
 )
+from apps.auditlogs.context import get_client_ip, get_user_agent, record_audit_log
 from .serializers import UserManagementSerializer, UserSerializer
 
 
@@ -60,7 +62,24 @@ class ChangePasswordAPIView(APIView):
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
 
+def _record_login_event(request, user, method_label: str) -> None:
+    now = timezone.now()
+    User.objects.filter(pk=user.pk).update(last_seen_at=now, last_login=now)
+    record_audit_log(
+        action="login",
+        model_name="Oturum",
+        object_id=str(user.pk),
+        object_repr=user.username,
+        description=f"Sisteme giriş yapıldı ({method_label}).",
+        user=user,
+        institution=user.institution,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+    )
+
+
 class LoginTokenView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -80,6 +99,7 @@ class LoginTokenView(APIView):
             available_methods.append("email")
 
         if not available_methods:
+            _record_login_event(request, user, "şifre")
             return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
         primary_method = "totp" if "totp" in available_methods else "email"
@@ -99,6 +119,7 @@ class LoginTokenView(APIView):
 
 
 class TwoFactorVerifyAPIView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -132,6 +153,11 @@ class TwoFactorVerifyAPIView(APIView):
                 {"code": "Doğrulama kodu geçersiz veya süresi dolmuş."}
             )
 
+        _record_login_event(
+            request,
+            user,
+            "Authenticator" if requested_method == "totp" else "E-posta OTP",
+        )
         refresh = RefreshToken.for_user(user)
         return Response(
             {
@@ -143,6 +169,7 @@ class TwoFactorVerifyAPIView(APIView):
 
 
 class TwoFactorResendAPIView(APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):

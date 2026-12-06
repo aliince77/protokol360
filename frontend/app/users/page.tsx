@@ -18,7 +18,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { InstitutionPicker } from "@/components/users/institution-picker";
-import { PasswordChecklist } from "@/components/users/credentials-checklist";
+import {
+  PasswordChecklist,
+  PasswordInputWithGenerator,
+} from "@/components/users/credentials-checklist";
 import {
   Table,
   TableBody,
@@ -374,14 +377,11 @@ export default function UsersPage() {
             </div>
             <div className="space-y-1.5 text-sm font-medium text-slate-700">
               <label htmlFor="create-password">Geçici şifre</label>
-              <Input
+              <PasswordInputWithGenerator
                 id="create-password"
-                autoComplete="new-password"
-                minLength={8}
                 required
-                type="password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                onChange={setPassword}
               />
               <PasswordChecklist password={password} username={email} />
               <p className="text-xs font-normal text-slate-500">
@@ -725,13 +725,11 @@ export default function UsersPage() {
               >
                 Yeni Şifre (isteğe bağlı)
               </label>
-              <Input
+              <PasswordInputWithGenerator
                 id="edit-password"
-                type="password"
-                autoComplete="new-password"
                 placeholder="Değiştirmek istemiyorsanız boş bırakın"
                 value={editPassword}
-                onChange={(e) => setEditPassword(e.target.value)}
+                onChange={setEditPassword}
               />
               {editPassword && (
                 <PasswordChecklist

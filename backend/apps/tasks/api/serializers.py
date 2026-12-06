@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.accounts.rbac import is_system_admin
+from apps.accounts.rbac import can_manage_tasks, is_system_admin
 from apps.institutions.models import Institution
 from apps.tasks.models import Task, TaskComment
 
@@ -151,6 +151,14 @@ class TaskSerializer(serializers.ModelSerializer):
             "assigned_to",
             self.instance.assigned_to if self.instance is not None else None,
         )
+        if not can_manage_tasks(user):
+            if assigned_to is None and self.instance is None:
+                assigned_to = user
+                attrs["assigned_to"] = user
+            elif assigned_to is None or assigned_to.pk != user.pk:
+                raise serializers.ValidationError(
+                    {"assigned_to": "Yalnızca kendinize görev atayabilirsiniz."}
+                )
         if (
             assigned_to is not None
             and institution is not None

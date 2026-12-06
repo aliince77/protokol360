@@ -3,7 +3,7 @@ from datetime import date, timedelta
 from django.db.models import Q
 from django.utils import timezone
 
-from apps.accounts.rbac import IsApplicationUser, is_system_admin
+from apps.accounts.rbac import IsApplicationUser, can_manage_tasks, is_system_admin
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,6 +12,13 @@ from apps.meetings.models import Meeting
 from apps.official_notes.models import OfficialNote
 from apps.tasks.models import Task
 from apps.agendas.models import AgendaItem
+
+
+def _format_user_name(user):
+    if user is None:
+        return None
+    full_name = f"{user.first_name} {user.last_name}".strip()
+    return full_name or user.username
 
 
 def _get_period_bounds(today: date, period: str) -> tuple[date, date] | None:
@@ -63,7 +70,7 @@ class DashboardAPIView(APIView):
 
         callback_calls = CallLog.objects.filter(status="callback")
         today_due_tasks = base_tasks.filter(due_date=today)
-        today_remind_notes = OfficialNote.objects.filter(
+        today_remind_notes = OfficialNote.objects.select_related("created_by").filter(
             remind_at__date=today,
             is_resolved=False,
         )
@@ -76,6 +83,11 @@ class DashboardAPIView(APIView):
             base_tasks = base_tasks.filter(institution_id=institution_id)
             scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
             today_due_tasks = today_due_tasks.filter(institution_id=institution_id)
+            if not can_manage_tasks(request.user):
+                own_task_q = Q(assigned_to=request.user) | Q(created_by=request.user)
+                base_tasks = base_tasks.filter(own_task_q)
+                scoped_tasks = scoped_tasks.filter(own_task_q)
+                today_due_tasks = today_due_tasks.filter(own_task_q)
             today_remind_notes = today_remind_notes.filter(
                 institution_id=institution_id
             )
@@ -148,6 +160,8 @@ class DashboardAPIView(APIView):
                 "content": note.content,
                 "priority": note.priority,
                 "remind_at": note.remind_at.isoformat(),
+                "created_by": note.created_by_id,
+                "created_by_name": _format_user_name(note.created_by),
             }
             for note in today_remind_notes.order_by("-priority", "remind_at")
         ]
@@ -205,12 +219,16 @@ class DashboardCalendarAPIView(APIView):
             .exclude(status__in=["cancelled", "completed"])
             .order_by("meeting_date", "start_time")
         )
-        official_notes = OfficialNote.objects.filter(
-            is_resolved=False,
-            remind_at__isnull=False,
-            remind_at__date__gte=start_date,
-            remind_at__date__lte=end_date,
-        ).order_by("remind_at")
+        official_notes = (
+            OfficialNote.objects.select_related("created_by")
+            .filter(
+                is_resolved=False,
+                remind_at__isnull=False,
+                remind_at__date__gte=start_date,
+                remind_at__date__lte=end_date,
+            )
+            .order_by("remind_at")
+        )
         tasks = (
             Task.objects.select_related("assigned_to")
             .filter(
@@ -227,6 +245,10 @@ class DashboardCalendarAPIView(APIView):
             meetings = meetings.filter(institution_id=institution_id)
             official_notes = official_notes.filter(institution_id=institution_id)
             tasks = tasks.filter(institution_id=institution_id)
+            if not can_manage_tasks(request.user):
+                tasks = tasks.filter(
+                    Q(assigned_to=request.user) | Q(created_by=request.user)
+                )
 
         items = []
         for meeting in meetings:
@@ -261,6 +283,8 @@ class DashboardCalendarAPIView(APIView):
                     "priority": note.priority,
                     "completed": note.is_resolved,
                     "subtitle": note.content or None,
+                    "created_by": note.created_by_id,
+                    "created_by_name": _format_user_name(note.created_by),
                 }
             )
 

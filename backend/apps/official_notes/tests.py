@@ -98,11 +98,37 @@ class OfficialNoteApiTests(APITestCase):
         delete_res = self.client.delete(f"/api/v1/official-notes/{note_id}/")
         self.assertEqual(delete_res.status_code, status.HTTP_204_NO_CONTENT)
 
-    def test_viewer_cannot_create_or_modify_official_notes(self):
+    def test_institution_user_can_create_own_note_but_not_modify_others(self):
+        manager_note = OfficialNote.objects.create(
+            title="Yönetici Notu",
+            content="Gizli",
+            institution=self.institution,
+            created_by=self.secretary,
+        )
         self.client.force_authenticate(user=self.viewer)
-        res = self.client.post(
+
+        create_res = self.client.post(
             "/api/v1/official-notes/",
-            {"title": "İzinsiz", "content": "Test"},
+            {"title": "Kullanıcı Hatırlatması", "content": "Kendi notum"},
             format="json",
         )
-        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.data["created_by"], self.viewer.pk)
+
+        own_id = create_res.data["id"]
+        own_resolve = self.client.post(
+            f"/api/v1/official-notes/{own_id}/toggle-resolve/"
+        )
+        self.assertEqual(own_resolve.status_code, status.HTTP_200_OK)
+
+        other_edit = self.client.patch(
+            f"/api/v1/official-notes/{manager_note.id}/",
+            {"title": "Yetkisiz değişiklik"},
+            format="json",
+        )
+        self.assertEqual(other_edit.status_code, status.HTTP_403_FORBIDDEN)
+
+        other_resolve = self.client.post(
+            f"/api/v1/official-notes/{manager_note.id}/toggle-resolve/"
+        )
+        self.assertEqual(other_resolve.status_code, status.HTTP_403_FORBIDDEN)

@@ -153,7 +153,6 @@ export default function TasksPage() {
     currentUser?.role === "Sistem Yöneticisi" ||
     currentUser?.role === "Kurum Yöneticisi" ||
     currentUser?.role === "Özel Kalem";
-  const isPersonnel = currentUser?.role === "Personel";
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -318,12 +317,10 @@ export default function TasksPage() {
           </p>
         </div>
 
-        {canManageTasks && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="mr-2 size-4" />
-            Yeni Görev
-          </Button>
-        )}
+        <Button onClick={openCreateDialog}>
+          <Plus className="mr-2 size-4" />
+          Yeni Görev
+        </Button>
       </div>
 
       <Card>
@@ -436,11 +433,21 @@ export default function TasksPage() {
                   const isAssignedToCurrentUser =
                     currentUser?.id != null &&
                     task.assigned_to === currentUser.id;
+                  const isOwnCreatedTask =
+                    currentUser?.id != null &&
+                    task.created_by === currentUser.id;
                   const canUpdateStatus =
                     task.status !== "cancelled" &&
-                    (canManageTasks || (isPersonnel && isAssignedToCurrentUser));
+                    (canManageTasks ||
+                      isAssignedToCurrentUser ||
+                      isOwnCreatedTask);
                   const canCommentOnTask =
-                    canManageTasks || (isPersonnel && isAssignedToCurrentUser);
+                    canManageTasks ||
+                    isAssignedToCurrentUser ||
+                    isOwnCreatedTask;
+                  const canEditOrCancel =
+                    task.status !== "cancelled" &&
+                    (canManageTasks || isOwnCreatedTask);
 
                   return (
                     <TableRow key={task.id}>
@@ -527,7 +534,7 @@ export default function TasksPage() {
                             </span>
                           </Button>
 
-                          {canManageTasks && task.status !== "cancelled" && (
+                          {canEditOrCancel && (
                             <>
                               <Button
                                 size="sm"
@@ -574,6 +581,7 @@ export default function TasksPage() {
         key={`${editingTask?.id ?? "new"}-${isFormOpen ? "open" : "closed"}`}
         task={editingTask}
         assignees={assignees}
+        lockAssigneeToUserId={!canManageTasks ? (currentUser?.id ?? null) : null}
         errorMessage={formErrorMessage}
         isOpen={isFormOpen}
         isSaving={isSaving}
@@ -597,7 +605,8 @@ export default function TasksPage() {
         canComment={
           commentsTask !== null &&
           (canManageTasks ||
-            (isPersonnel && commentsTask.assigned_to === currentUser?.id))
+            commentsTask.assigned_to === currentUser?.id ||
+            commentsTask.created_by === currentUser?.id)
         }
         isOpen={commentsTask !== null}
         onOpenChange={(open) => {

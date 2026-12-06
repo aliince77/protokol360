@@ -426,56 +426,6 @@ export function MeetingFormDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Tarih
-                <Input
-                  onChange={(event) => {
-                    const nextDate = event.target.value;
-                    setValues((current) => {
-                      const startTimePart = current.start_time.split("T")[1] ?? "09:00";
-                      const endTimePart = current.end_time.split("T")[1] ?? "10:00";
-                      return {
-                        ...current,
-                        meeting_date: nextDate,
-                        start_time: nextDate
-                          ? `${nextDate}T${startTimePart}`
-                          : current.start_time,
-                        end_time: nextDate
-                          ? `${nextDate}T${endTimePart}`
-                          : current.end_time,
-                      };
-                    });
-                    setValidationMessage("");
-                  }}
-                  required
-                  type="date"
-                  value={values.meeting_date}
-                />
-              </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Durum
-                <select
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onChange={(event) => {
-                    if (isMeetingStatus(event.target.value)) {
-                      updateField("status", event.target.value);
-                    }
-                  }}
-                  value={values.status}
-                >
-                  {MEETING_STATUSES.filter((status) => status !== "cancelled").map((status) => (
-                    <option key={status} value={status}>
-                      {status === "planned"
-                        ? "Planlandı"
-                        : status === "in_progress"
-                          ? "Devam ediyor"
-                          : status === "completed"
-                            ? "Tamamlandı"
-                            : "İptal edildi"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
                 Başlangıç
                 <Input
                   onChange={(event) => {
@@ -512,6 +462,30 @@ export function MeetingFormDialog({
                   type="datetime-local"
                   value={values.end_time}
                 />
+              </label>
+              <label className="block space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
+                Durum
+                <select
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  onChange={(event) => {
+                    if (isMeetingStatus(event.target.value)) {
+                      updateField("status", event.target.value);
+                    }
+                  }}
+                  value={values.status}
+                >
+                  {MEETING_STATUSES.filter((status) => status !== "cancelled").map((status) => (
+                    <option key={status} value={status}>
+                      {status === "planned"
+                        ? "Planlandı"
+                        : status === "in_progress"
+                          ? "Devam ediyor"
+                          : status === "completed"
+                            ? "Tamamlandı"
+                            : "İptal edildi"}
+                    </option>
+                  ))}
+                </select>
               </label>
             </div>
 

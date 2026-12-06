@@ -614,7 +614,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                   }
                 )}
               </h3>
-              {canManageAgenda && (
+              {Boolean(user) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
@@ -629,10 +629,12 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-48">
-                    <DropdownMenuItem onSelect={() => void openMeetingModal()}>
-                      <CalendarDays className="size-4 text-[#16877F]" />
-                      Toplantı / Etkinlik Ekle
-                    </DropdownMenuItem>
+                    {canManageAgenda && (
+                      <DropdownMenuItem onSelect={() => void openMeetingModal()}>
+                        <CalendarDays className="size-4 text-[#16877F]" />
+                        Toplantı / Etkinlik Ekle
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onSelect={() => void openTaskModal()}>
                       <ListTodo className="size-4 text-slate-600" />
                       Görev Ekle
@@ -714,9 +716,15 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                               : "Görev"}
                           {item.subtitle ? ` • ${item.subtitle}` : ""}
                         </p>
+                        {item.type === "official_note" && item.created_by_name && (
+                          <p className="mt-0.5 truncate text-[11px] font-medium text-amber-800/80">
+                            Ekleyen: {item.created_by_name}
+                          </p>
+                        )}
                       </div>
 
-                      {item.type === "official_note" && canManageAgenda && (
+                      {item.type === "official_note" &&
+                        (canManageAgenda || item.created_by === user?.id) && (
                         <button
                           type="button"
                           disabled={togglingId === item.source_id}
@@ -883,6 +891,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
         key={`cal-task-${selectedDate}-${isTaskOpen ? "open" : "closed"}`}
         task={null}
         assignees={taskAssignees}
+        lockAssigneeToUserId={!canManageAgenda ? (user?.id ?? null) : null}
         defaultDueDate={selectedDate}
         errorMessage={taskError}
         isOpen={isTaskOpen}

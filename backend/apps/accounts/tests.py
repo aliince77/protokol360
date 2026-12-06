@@ -232,6 +232,7 @@ class AccountApiTests(APITestCase):
             "/api/token/",
             {"username": "otp.user@kurum.gov.tr", "password": "Str0ng-password!"},
             format="json",
+            HTTP_AUTHORIZATION="Bearer stale-invalid-token",
         )
         self.assertEqual(login_res.status_code, status.HTTP_200_OK)
         self.assertTrue(login_res.data["requires_2fa"])

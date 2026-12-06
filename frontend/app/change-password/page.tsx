@@ -13,7 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { PasswordChecklist } from "@/components/users/credentials-checklist";
+import {
+  PasswordChecklist,
+  PasswordInputWithGenerator,
+} from "@/components/users/credentials-checklist";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import { changePassword, getCurrentUser } from "@/services/users";
 
@@ -106,13 +109,12 @@ export default function ChangePasswordPage() {
               >
                 Yeni Şifre
               </label>
-              <Input
+              <PasswordInputWithGenerator
                 id="cp-new"
-                type="password"
                 required
-                minLength={8}
                 value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
+                onChange={setNewPassword}
+                onGenerated={(generated) => setConfirmPassword(generated)}
               />
               <PasswordChecklist password={newPassword} username={username} />
             </div>

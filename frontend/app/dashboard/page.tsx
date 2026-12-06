@@ -104,10 +104,11 @@ export default function DashboardPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  const canManageReminders =
+  const isManager =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi" ||
     user?.role === "Özel Kalem";
+  const canManageReminders = Boolean(user);
 
   useEffect(() => {
     const initialTimer = window.setTimeout(() => {
@@ -396,16 +397,23 @@ export default function DashboardPage() {
                           <p className="mt-0.5 line-clamp-1 text-slate-600">
                             {reminder.content}
                           </p>
+                          {reminder.created_by_name && (
+                            <p className="mt-1 text-[11px] font-medium text-amber-800/80">
+                              Ekleyen: {reminder.created_by_name}
+                            </p>
+                          )}
                         </div>
-                        <button
-                          type="button"
-                          disabled={dismissingId === reminder.id}
-                          onClick={() => void handleDismissReminder(reminder.id)}
-                          title="Hatırlatmayı kapat (iletildi olarak işaretle)"
-                          className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-amber-100 hover:text-amber-900"
-                        >
-                          <X className="size-3.5" />
-                        </button>
+                        {(isManager || reminder.created_by === user?.id) && (
+                          <button
+                            type="button"
+                            disabled={dismissingId === reminder.id}
+                            onClick={() => void handleDismissReminder(reminder.id)}
+                            title="Hatırlatmayı kapat (iletildi olarak işaretle)"
+                            className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-amber-100 hover:text-amber-900"
+                          >
+                            <X className="size-3.5" />
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>

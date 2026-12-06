@@ -176,6 +176,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             (item) =>
               item.section === section &&
               (item.title !== "Kullanıcılar" || canManageUsers) &&
+              (item.title !== "Raporlar" || canManageUsers) &&
               (item.title !== "Kurumlar" || isSystemAdmin)
           );
 

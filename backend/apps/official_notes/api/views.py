@@ -1,16 +1,17 @@
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.accounts.rbac import (
-    CanManageOfficialNotes,
     INSTITUTION_ADMIN,
     IsApplicationUser,
     PRIVATE_SECRETARY,
     SYSTEM_ADMIN,
+    can_manage_official_notes,
     is_system_admin,
     scope_to_institution,
 )
@@ -39,9 +40,29 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
     ordering = ["is_resolved", "-is_pinned", "-priority", "-created_at"]
 
     def get_permissions(self):
-        if self.request.method in SAFE_METHODS:
-            return [IsApplicationUser()]
-        return [IsApplicationUser(), CanManageOfficialNotes()]
+        return [IsApplicationUser()]
+
+    def _ensure_can_modify(self, note):
+        if (
+            not can_manage_official_notes(self.request.user)
+            and note.created_by_id != self.request.user.pk
+        ):
+            raise PermissionDenied(
+                "Yalnızca kendi oluşturduğunuz notları veya hatırlatmaları düzenleyebilirsiniz."
+            )
+
+    def update(self, request, *args, **kwargs):
+        if not kwargs.get("partial", False):
+            self._ensure_can_modify(self.get_object())
+        return super().update(request, *args, **kwargs)
+
+    def partial_update(self, request, *args, **kwargs):
+        self._ensure_can_modify(self.get_object())
+        return super().partial_update(request, *args, **kwargs)
+
+    def perform_destroy(self, instance):
+        self._ensure_can_modify(instance)
+        instance.delete()
 
     def get_queryset(self):
         queryset = scope_to_institution(
@@ -101,6 +122,7 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="toggle-pin")
     def toggle_pin(self, request, pk=None):
         note = self.get_object()
+        self._ensure_can_modify(note)
         note.is_pinned = not note.is_pinned
         note.save(update_fields=["is_pinned", "updated_at"])
         return Response(self.get_serializer(note).data, status=status.HTTP_200_OK)
@@ -108,6 +130,7 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="toggle-resolve")
     def toggle_resolve(self, request, pk=None):
         note = self.get_object()
+        self._ensure_can_modify(note)
         note.is_resolved = not note.is_resolved
         note.resolved_at = timezone.now() if note.is_resolved else None
         note.save(update_fields=["is_resolved", "resolved_at", "updated_at"])

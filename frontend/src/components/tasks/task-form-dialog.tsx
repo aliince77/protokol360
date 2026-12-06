@@ -22,6 +22,7 @@ import type {
 interface TaskFormDialogProps {
   task: Task | null;
   assignees: TaskAssignee[];
+  lockAssigneeToUserId?: number | null;
   defaultDueDate?: string;
   errorMessage: string;
   isOpen: boolean;
@@ -46,6 +47,7 @@ const STATUS_OPTIONS: { value: Exclude<TaskStatus, "cancelled">; label: string }
 export function TaskFormDialog({
   task,
   assignees,
+  lockAssigneeToUserId,
   defaultDueDate,
   errorMessage,
   isOpen,
@@ -56,7 +58,11 @@ export function TaskFormDialog({
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
   const [assignedTo, setAssignedTo] = useState<string>(
-    task?.assigned_to ? String(task.assigned_to) : ""
+    task?.assigned_to
+      ? String(task.assigned_to)
+      : lockAssigneeToUserId
+        ? String(lockAssigneeToUserId)
+        : ""
   );
   const [priority, setPriority] = useState<TaskPriority>(
     task?.priority ?? "medium"
@@ -163,11 +169,12 @@ export function TaskFormDialog({
               </label>
               <select
                 id="task-assignee"
+                disabled={Boolean(lockAssigneeToUserId)}
                 value={assignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 disabled:bg-slate-50 disabled:text-slate-600"
               >
-                <option value="">Atanmamış</option>
+                {!lockAssigneeToUserId && <option value="">Atanmamış</option>}
                 {assignees.map((person) => {
                   const fullName = `${person.first_name} ${person.last_name}`.trim();
                   return (
@@ -177,6 +184,11 @@ export function TaskFormDialog({
                   );
                 })}
               </select>
+              {lockAssigneeToUserId && (
+                <p className="text-xs text-slate-500">
+                  Kendi iş takibiniz için görev yalnızca size atanır.
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

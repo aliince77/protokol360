@@ -42,6 +42,8 @@ export interface DashboardReminder {
   content: string;
   priority: "normal" | "urgent";
   remind_at: string;
+  created_by?: number | null;
+  created_by_name?: string | null;
 }
 
 export interface DashboardData {
@@ -73,6 +75,8 @@ export interface CalendarItem {
   priority: string | null;
   completed: boolean;
   subtitle: string | null;
+  created_by?: number | null;
+  created_by_name?: string | null;
 }
 
 export async function getDashboard(params?: {

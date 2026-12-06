@@ -199,13 +199,13 @@ class TaskApiTests(APITestCase):
         )
         self.assertEqual(title_res.status_code, status.HTTP_403_FORBIDDEN)
 
-        # Cannot update another user's task
+        # Cannot see or update another user's task
         other_res = self.client.patch(
             f"/api/v1/tasks/{other_task.id}/",
             {"status": "completed"},
             format="json",
         )
-        self.assertEqual(other_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(other_res.status_code, status.HTTP_404_NOT_FOUND)
 
         # Can comment on own task
         comment_res = self.client.post(
@@ -222,26 +222,41 @@ class TaskApiTests(APITestCase):
             {"comment": "Yetkisiz yorum"},
             format="json",
         )
-        self.assertEqual(other_comment_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(other_comment_res.status_code, status.HTTP_404_NOT_FOUND)
 
-    def test_viewer_has_read_only_access(self):
-        task = self.create_task()
+    def test_institution_user_can_create_and_manage_only_self_tasks(self):
+        other_task = self.create_task(assigned_to=self.personnel)
         self.client.force_authenticate(user=self.viewer)
 
+        # Cannot assign a task to someone else
+        assign_other_res = self.client.post(
+            "/api/v1/tasks/",
+            {"title": "Başkasına görev", "assigned_to": self.personnel.pk},
+            format="json",
+        )
+        self.assertEqual(assign_other_res.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Can create a self-assigned task
+        create_res = self.client.post(
+            "/api/v1/tasks/", {"title": "Kendi iş takibim"}, format="json"
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.data["assigned_to"], self.viewer.pk)
+
+        # Only sees own tasks in list (not other_task)
         list_res = self.client.get("/api/v1/tasks/")
         self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        task_ids = {item["id"] for item in list_res.data["results"]}
+        self.assertIn(create_res.data["id"], task_ids)
+        self.assertNotIn(other_task.id, task_ids)
 
-        create_res = self.client.post(
-            "/api/v1/tasks/", {"title": "İzinsiz"}, format="json"
-        )
-        self.assertEqual(create_res.status_code, status.HTTP_403_FORBIDDEN)
-
+        # Cannot comment on someone else's task
         comment_res = self.client.post(
-            f"/api/v1/tasks/{task.id}/comments/",
+            f"/api/v1/tasks/{other_task.id}/comments/",
             {"comment": "İzinsiz yorum"},
             format="json",
         )
-        self.assertEqual(comment_res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(comment_res.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_assignees_endpoint_returns_active_institution_users(self):
         response = self.client.get("/api/v1/tasks/assignees/")

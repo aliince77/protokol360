@@ -208,7 +208,10 @@ export default function CallsPage() {
       status: callStatus,
       subject: subject.trim() || null,
       note: note.trim() || null,
-      callback_at: callbackAt ? new Date(callbackAt).toISOString() : null,
+      callback_at:
+        callStatus === "callback" && callbackAt
+          ? new Date(callbackAt).toISOString()
+          : null,
     };
 
     try {
@@ -540,7 +543,13 @@ export default function CallsPage() {
                 <select
                   id="call-status"
                   value={callStatus}
-                  onChange={(e) => setCallStatus(e.target.value as CallStatus)}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as CallStatus;
+                    setCallStatus(nextStatus);
+                    if (nextStatus !== "callback") {
+                      setCallbackAt("");
+                    }
+                  }}
                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
                 >
                   <option value="callback">Geri Aranacak</option>
@@ -565,20 +574,22 @@ export default function CallsPage() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="call-callback"
-                className="text-sm font-medium text-slate-800"
-              >
-                Geri Arama Zamanı
-              </label>
-              <Input
-                id="call-callback"
-                type="datetime-local"
-                value={callbackAt}
-                onChange={(e) => setCallbackAt(e.target.value)}
-              />
-            </div>
+            {callStatus === "callback" && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="call-callback"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Geri Arama Zamanı
+                </label>
+                <Input
+                  id="call-callback"
+                  type="datetime-local"
+                  value={callbackAt}
+                  onChange={(e) => setCallbackAt(e.target.value)}
+                />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label

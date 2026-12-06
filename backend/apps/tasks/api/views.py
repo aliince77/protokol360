@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Q
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -10,7 +10,6 @@ from apps.accounts.rbac import (
     CanManageTasks,
     IsApplicationUser,
     can_manage_tasks,
-    is_personnel,
     is_system_admin,
     scope_to_institution,
 )
@@ -42,9 +41,16 @@ class TaskViewSet(viewsets.ModelViewSet):
     ordering = ["status", "-created_at"]
 
     def get_permissions(self):
-        if self.action in {"list", "retrieve", "assignees", "comments"}:
-            return [IsApplicationUser()]
-        if self.action == "partial_update":
+        if self.action in {
+            "list",
+            "retrieve",
+            "create",
+            "update",
+            "partial_update",
+            "cancel",
+            "assignees",
+            "comments",
+        }:
             return [IsApplicationUser()]
         if self.request.method in SAFE_METHODS:
             return [IsApplicationUser()]
@@ -56,6 +62,10 @@ class TaskViewSet(viewsets.ModelViewSet):
             self.request.user,
             "institution_id",
         )
+        if not can_manage_tasks(self.request.user):
+            queryset = queryset.filter(
+                Q(assigned_to=self.request.user) | Q(created_by=self.request.user)
+            )
         status_param = self.request.query_params.get("status")
         if status_param:
             queryset = queryset.filter(status=status_param)
@@ -75,6 +85,12 @@ class TaskViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):
             task = serializer.save(created_by=self.request.user)
+        elif not can_manage_tasks(self.request.user):
+            task = serializer.save(
+                created_by=self.request.user,
+                institution=self.request.user.institution,
+                assigned_to=self.request.user,
+            )
         else:
             task = serializer.save(
                 created_by=self.request.user,
@@ -89,26 +105,42 @@ class TaskViewSet(viewsets.ModelViewSet):
                 link="/tasks",
             )
 
+    def update(self, request, *args, **kwargs):
+        if not kwargs.get("partial", False):
+            task = self.get_object()
+            if not can_manage_tasks(request.user) and task.created_by_id != request.user.pk:
+                raise PermissionDenied(
+                    "Yalnızca kendi oluşturduğunuz görevleri düzenleyebilirsiniz."
+                )
+        return super().update(request, *args, **kwargs)
+
     def partial_update(self, request, *args, **kwargs):
         task = self.get_object()
         if not can_manage_tasks(request.user):
-            if not is_personnel(request.user) or task.assigned_to_id != request.user.pk:
+            is_owner = task.created_by_id == request.user.pk
+            is_assignee = task.assigned_to_id == request.user.pk
+            if not is_owner and not is_assignee:
                 raise PermissionDenied(
                     "Yalnızca size atanan görevlerin durumunu güncelleyebilirsiniz."
                 )
-            disallowed_fields = set(request.data.keys()) - {"status"}
-            if disallowed_fields:
-                raise PermissionDenied(
-                    "Personel yalnızca görev durumunu güncelleyebilir."
-                )
-            if request.data.get("status") == "cancelled":
-                raise PermissionDenied("Görevi iptal etme yetkiniz yok.")
+            if not is_owner:
+                disallowed_fields = set(request.data.keys()) - {"status"}
+                if disallowed_fields:
+                    raise PermissionDenied(
+                        "Atanan görevlerde yalnızca görev durumunu güncelleyebilirsiniz."
+                    )
+                if request.data.get("status") == "cancelled":
+                    raise PermissionDenied("Görevi iptal etme yetkiniz yok.")
 
         return super().partial_update(request, *args, **kwargs)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
         task = self.get_object()
+        if not can_manage_tasks(request.user) and task.created_by_id != request.user.pk:
+            raise PermissionDenied(
+                "Yalnızca kendi oluşturduğunuz görevleri iptal edebilirsiniz."
+            )
         if task.status in {"completed", "cancelled"}:
             raise ValidationError(
                 {"status": "Tamamlanmış veya iptal edilmiş görev iptal edilemez."}
@@ -126,11 +158,12 @@ class TaskViewSet(viewsets.ModelViewSet):
             serializer = TaskCommentSerializer(comments, many=True)
             return Response(serializer.data)
 
-        if not can_manage_tasks(request.user) and not (
-            is_personnel(request.user) and task.assigned_to_id == request.user.pk
+        if not can_manage_tasks(request.user) and (
+            task.assigned_to_id != request.user.pk
+            and task.created_by_id != request.user.pk
         ):
             raise PermissionDenied(
-                "Yalnızca yöneticiler veya görevin atandığı personel yorum ekleyebilir."
+                "Yalnızca yöneticiler veya görevin ilgili kullanıcısı yorum ekleyebilir."
             )
 
         serializer = TaskCommentSerializer(data=request.data)
@@ -140,6 +173,9 @@ class TaskViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"])
     def assignees(self, request):
+        if not can_manage_tasks(request.user):
+            serializer = TaskAssigneeSerializer([request.user], many=True)
+            return Response(serializer.data)
         users = (
             User.objects.select_related("institution")
             .filter(is_active=True)
