@@ -347,7 +347,7 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
                     <BellRing className="size-3.5" />
-                    Bugünün Hatırlatmaları ({activeReminders.length})
+                    Bugünün Not ve Hatırlatmaları ({activeReminders.length})
                   </span>
                   <div className="flex items-center gap-2">
                     {canManageReminders && (
@@ -359,7 +359,7 @@ export default function DashboardPage() {
                         onClick={openReminderModal}
                       >
                         <Plus className="mr-1 size-3.5" />
-                        Hatırlatma Ekle
+                        Not / Hatırlatma Ekle
                       </Button>
                     )}
                     <Link
@@ -670,9 +670,9 @@ export default function DashboardPage() {
       >
         <DialogContent className="sm:max-w-md" showCloseButton={!isSavingReminder}>
           <DialogHeader>
-            <DialogTitle>Hatırlatma Ekle</DialogTitle>
+            <DialogTitle>Not / Hatırlatma Ekle</DialogTitle>
             <DialogDescription>
-              Siz kapatana kadar Ana Sayfa&apos;da kalacak hatırlatma notu ekleyin.
+              Siz kapatana kadar Ana Sayfa&apos;da kalacak not veya hatırlatma ekleyin.
             </DialogDescription>
           </DialogHeader>
 

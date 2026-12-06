@@ -10,7 +10,7 @@ export default function AgendasPage() {
           Ajanda
         </h1>
         <p className="text-sm text-slate-600">
-          Toplantılar, son tarihli görevler ve hatırlatmalı makam notları tek takvimde birleştirilir.
+          Toplantılar, son tarihli görevler ile notlar ve hatırlatmalar tek takvimde birleştirilir.
         </p>
       </div>
 

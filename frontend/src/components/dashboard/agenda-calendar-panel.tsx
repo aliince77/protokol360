@@ -594,7 +594,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-[#C5A66A]" />
-              Makam Notu
+              Not / Hatırlatma
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-slate-500" />
@@ -646,7 +646,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                       }}
                     >
                       <StickyNote className="size-4 text-[#C5A66A]" />
-                      Makam Notu Ekle
+                      Not / Hatırlatma Ekle
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -712,7 +712,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                               ? "Etkinlik"
                               : "Toplantı"
                             : item.type === "official_note"
-                              ? "Makam Notu"
+                              ? "Not / Hatırlatma"
                               : "Görev"}
                           {item.subtitle ? ` • ${item.subtitle}` : ""}
                         </p>
@@ -760,14 +760,14 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       >
         <DialogContent className="sm:max-w-md" showCloseButton={!isSaving}>
           <DialogHeader>
-            <DialogTitle>Makam Notu Ekle</DialogTitle>
+            <DialogTitle>Not / Hatırlatma Ekle</DialogTitle>
             <DialogDescription>
               {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("tr-TR", {
                 day: "numeric",
                 month: "long",
                 year: "numeric",
               })}{" "}
-              tarihi için hatırlatmalı makam notu oluşturun.
+              tarihi için hatırlatmalı not oluşturun.
             </DialogDescription>
           </DialogHeader>
 

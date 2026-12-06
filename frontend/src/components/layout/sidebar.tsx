@@ -81,7 +81,7 @@ export const navigation: NavigationItem[] = [
     icon: ClipboardList,
   },
   {
-    title: "Makam Notları",
+    title: "Notlar ve Hatırlatmalar",
     href: "/official-notes",
     section: "Planlama",
     icon: StickyNote,

@@ -230,17 +230,17 @@ export default function OfficialNotesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            Makam Notları
+            Notlar ve Hatırlatmalar
           </h1>
           <p className="text-sm text-slate-600">
-            Makama iletilecek acil hatırlatmalar, toplantı notları ve brifing maddeleri.
+            Kurum içi notlar, acil hatırlatmalar, toplantı ve brifing maddeleri.
           </p>
         </div>
 
         {Boolean(user) && (
           <Button onClick={openCreate}>
             <Plus className="mr-2 size-4" />
-            Yeni Makam Notu
+            Yeni Not / Hatırlatma
           </Button>
         )}
       </div>
@@ -464,10 +464,10 @@ export default function OfficialNotesPage() {
         <DialogContent className="sm:max-w-lg" showCloseButton={!isSaving}>
           <DialogHeader>
             <DialogTitle>
-              {editingNote ? "Makam Notunu Düzenle" : "Yeni Makam Notu"}
+              {editingNote ? "Not / Hatırlatmayı Düzenle" : "Yeni Not / Hatırlatma"}
             </DialogTitle>
             <DialogDescription>
-              Makama iletilecek hatırlatma veya gündem notunu kaydedin.
+              Kurum içi not, hatırlatma veya gündem maddesini kaydedin.
             </DialogDescription>
           </DialogHeader>
 
