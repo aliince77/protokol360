@@ -3,6 +3,8 @@ from django.urls import path
 from .views import (
     AuditLogExportCSVAPIView,
     AuditLogListAPIView,
+    OperationalReportAPIView,
+    OperationalScheduleExportCSVAPIView,
     UserActivitySummaryAPIView,
 )
 
@@ -13,5 +15,15 @@ urlpatterns = [
         "activity-summary/",
         UserActivitySummaryAPIView.as_view(),
         name="auditlog-activity-summary",
+    ),
+    path(
+        "operational-report/",
+        OperationalReportAPIView.as_view(),
+        name="auditlog-operational-report",
+    ),
+    path(
+        "operational-report/export/",
+        OperationalScheduleExportCSVAPIView.as_view(),
+        name="auditlog-operational-report-export",
     ),
 ]

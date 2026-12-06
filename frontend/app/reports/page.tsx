@@ -4,11 +4,15 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import {
   Activity,
+  BarChart3,
+  CalendarDays,
+  CheckSquare,
   Download,
   FileSpreadsheet,
+  PhoneCall,
   Printer,
   Search,
-  ShieldAlert,
+  StickyNote,
 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
@@ -31,16 +35,76 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  downloadAuditLogsCsv,
+  downloadAuditLogsReport,
+  downloadOperationalScheduleReport,
   getAuditLogs,
+  getOperationalReport,
   getUserActivitySummary,
   type AuditAction,
   type AuditLogEntry,
+  type ExportFormat,
+  type OperationalReport,
+  type ScheduleReportItem,
   type UserActivitySummary,
 } from "@/services/auditlogs";
+import { openPrintableReportTab } from "@/lib/print-report";
 import { getContactOptions, type ContactOption } from "@/services/contacts";
 
-type ReportTab = "logs" | "activity";
+type ReportTab = "operational" | "logs" | "activity";
+type DatePreset =
+  | "all"
+  | "today"
+  | "this_week"
+  | "this_month"
+  | "next_7"
+  | "next_30"
+  | "past_30";
+
+function toLocalIso(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getPresetBounds(preset: DatePreset): { from: string; to: string } {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (preset === "today") {
+    const iso = toLocalIso(today);
+    return { from: iso, to: iso };
+  }
+  if (preset === "this_week") {
+    const day = today.getDay();
+    const diffToMon = day === 0 ? -6 : 1 - day;
+    const start = new Date(today);
+    start.setDate(today.getDate() + diffToMon);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { from: toLocalIso(start), to: toLocalIso(end) };
+  }
+  if (preset === "this_month") {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+    return { from: toLocalIso(start), to: toLocalIso(end) };
+  }
+  if (preset === "next_7") {
+    const end = new Date(today);
+    end.setDate(today.getDate() + 6);
+    return { from: toLocalIso(today), to: toLocalIso(end) };
+  }
+  if (preset === "next_30") {
+    const end = new Date(today);
+    end.setDate(today.getDate() + 29);
+    return { from: toLocalIso(today), to: toLocalIso(end) };
+  }
+  if (preset === "past_30") {
+    const start = new Date(today);
+    start.setDate(today.getDate() - 29);
+    return { from: toLocalIso(start), to: toLocalIso(today) };
+  }
+  return { from: "", to: "" };
+}
 
 const ACTION_META: Record<
   AuditAction,
@@ -123,21 +187,31 @@ export default function ReportsPage() {
   const { user, isLoading: isUserLoading } = useCurrentUser();
   const { setPageSummary, setStatusMessage } = useStatusBar();
 
-  const canViewReports =
-    user?.role === "Sistem Yöneticisi" || user?.role === "Kurum Yöneticisi";
   const isSystemAdmin = user?.role === "Sistem Yöneticisi";
+  const isManager =
+    isSystemAdmin || user?.role === "Kurum Yöneticisi";
 
-  const [activeTab, setActiveTab] = useState<ReportTab>("logs");
+  const [activeTab, setActiveTab] = useState<ReportTab>("operational");
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
 
   const [search, setSearch] = useState("");
   const [actionFilter, setActionFilter] = useState("");
   const [modelFilter, setModelFilter] = useState("");
   const [institutionFilter, setInstitutionFilter] = useState("");
+
+  const activeInstitutionName = isSystemAdmin
+    ? (institutions.find((inst) => String(inst.id) === institutionFilter)
+        ?.name ?? "Tüm Kurumlar")
+    : (user?.institution_name ?? "Kurum Bilgisi Tanımlı Değil");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [activePreset, setActivePreset] = useState<DatePreset | "custom">("all");
+  const [scheduleTypeFilter, setScheduleTypeFilter] = useState<
+    "all" | ScheduleReportItem["type"]
+  >("all");
   const [page, setPage] = useState(1);
 
+  const [operational, setOperational] = useState<OperationalReport | null>(null);
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [activityRows, setActivityRows] = useState<UserActivitySummary[]>([]);
@@ -155,12 +229,22 @@ export default function ReportsPage() {
   }, [isSystemAdmin]);
 
   useEffect(() => {
-    if (isUserLoading || !canViewReports) return;
+    if (isUserLoading || !user) return;
     let cancelled = false;
 
     async function fetchData() {
       try {
-        if (activeTab === "logs") {
+        if (activeTab === "operational") {
+          const op = await getOperationalReport({
+            institution: isSystemAdmin ? institutionFilter : "",
+            date_from: dateFrom,
+            date_to: dateTo,
+          });
+          if (!cancelled) {
+            setOperational(op);
+            setErrorMessage("");
+          }
+        } else if (activeTab === "logs") {
           const res = await getAuditLogs({
             page,
             search: search.trim(),
@@ -208,7 +292,6 @@ export default function ReportsPage() {
   }, [
     actionFilter,
     activeTab,
-    canViewReports,
     dateFrom,
     dateTo,
     institutionFilter,
@@ -217,11 +300,18 @@ export default function ReportsPage() {
     modelFilter,
     page,
     search,
+    user,
   ]);
 
   useEffect(() => {
-    if (!canViewReports || isLoading) return;
-    if (activeTab === "logs") {
+    if (!user || isLoading) return;
+    if (activeTab === "operational" && operational) {
+      setPageSummary(
+        isManager
+          ? `Toplam ${operational.tasks.total} görev • ${operational.meetings.total} toplantı`
+          : `Sorumluluk kapsamınızda ${operational.tasks.total} görev • ${operational.notes.total} not`
+      );
+    } else if (activeTab === "logs") {
       setPageSummary(
         `Toplam ${totalCount.toLocaleString("tr-TR")} denetim kaydı`
       );
@@ -234,24 +324,50 @@ export default function ReportsPage() {
   }, [
     activeTab,
     activityRows.length,
-    canViewReports,
     isLoading,
+    isManager,
+    operational,
     setPageSummary,
     totalCount,
+    user,
   ]);
 
-  async function handleExportCsv() {
+  function applyPreset(preset: DatePreset) {
+    const { from, to } = getPresetBounds(preset);
+    setActivePreset(preset);
+    setDateFrom(from);
+    setDateTo(to);
+    setPage(1);
+  }
+
+  async function handleExport(format: ExportFormat) {
     setIsExporting(true);
     try {
-      await downloadAuditLogsCsv({
-        search: search.trim(),
-        action: actionFilter,
-        model_name: modelFilter,
-        institution: isSystemAdmin ? institutionFilter : "",
-        date_from: dateFrom,
-        date_to: dateTo,
-      });
-      setStatusMessage("Denetim raporu CSV olarak indirildi.", "success");
+      const label = format === "xlsx" ? "Excel (.xlsx)" : "CSV";
+      if (activeTab === "operational") {
+        await downloadOperationalScheduleReport(
+          {
+            institution: isSystemAdmin ? institutionFilter : "",
+            date_from: dateFrom,
+            date_to: dateTo,
+          },
+          format
+        );
+        setStatusMessage(`Program raporu ${label} olarak indirildi.`, "success");
+      } else {
+        await downloadAuditLogsReport(
+          {
+            search: search.trim(),
+            action: actionFilter,
+            model_name: modelFilter,
+            institution: isSystemAdmin ? institutionFilter : "",
+            date_from: dateFrom,
+            date_to: dateTo,
+          },
+          format
+        );
+        setStatusMessage(`Denetim raporu ${label} olarak indirildi.`, "success");
+      }
     } catch {
       setStatusMessage("Rapor indirilemedi.", "error");
     } finally {
@@ -259,29 +375,224 @@ export default function ReportsPage() {
     }
   }
 
+  function handlePrintReport() {
+    const preparedBy =
+      [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+      user?.username ||
+      "Kullanıcı";
+    const dateRangeLabel =
+      dateFrom || dateTo
+        ? `${dateFrom || "Başlangıç"} – ${dateTo || "Bugün"}`
+        : "Tüm Tarihler";
+
+    if (activeTab === "operational") {
+      const filteredSchedule = (operational?.schedule_items ?? []).filter(
+        (item) =>
+          scheduleTypeFilter === "all" || item.type === scheduleTypeFilter
+      );
+      const sections = [
+        {
+          heading: "Program ve Plan Listesi",
+          headers: ["Tarih", "Saat", "Tür", "Başlık", "Durum", "Detay / Sorumlu"],
+          rows: filteredSchedule.map((item) => [
+            new Date(`${item.date}T00:00:00`).toLocaleDateString("tr-TR"),
+            item.time || "—",
+            item.type_label,
+            item.title,
+            item.status_label,
+            item.detail,
+          ]),
+        },
+      ];
+      if (isManager && operational?.task_breakdown) {
+        sections.push({
+          heading: "Personel Bazlı Görev Dağılımı",
+          headers: [
+            "Kullanıcı",
+            "Toplam",
+            "Beklemede",
+            "Devam Ediyor",
+            "Tamamlandı",
+          ],
+          rows: operational.task_breakdown.map((row) => [
+            row.user_name,
+            String(row.total),
+            String(row.pending),
+            String(row.in_progress),
+            String(row.completed),
+          ]),
+        });
+      }
+      const opened = openPrintableReportTab({
+        title: isManager
+          ? "Kurumsal Özet ve Program Raporu"
+          : "Sorumluluk Raporu",
+        institutionName: activeInstitutionName,
+        preparedBy,
+        dateRangeLabel,
+        summaryCards: [
+          {
+            label: "Toplantı & Etkinlik",
+            value: String(operational?.meetings.total ?? 0),
+            sub: `${operational?.meetings.meetings_count ?? 0} toplantı • ${operational?.meetings.events_count ?? 0} etkinlik`,
+          },
+          {
+            label: isManager ? "Kurum Görevleri" : "Görevlerim",
+            value: String(operational?.tasks.total ?? 0),
+            sub: `Tamamlanan: ${operational?.tasks.completed ?? 0} • Geciken: ${operational?.tasks.overdue ?? 0}`,
+          },
+          {
+            label: isManager ? "Notlar ve Hatırlatmalar" : "Eklediğim Notlar",
+            value: String(operational?.notes.total ?? 0),
+            sub: `Açık: ${operational?.notes.open ?? 0} • Acil: ${operational?.notes.urgent ?? 0}`,
+          },
+          {
+            label: isManager ? "Kurum Aramaları" : "Kaydettiğim Aramalar",
+            value: String(operational?.calls.total ?? 0),
+            sub: `Gelen: ${operational?.calls.incoming ?? 0} • Giden: ${operational?.calls.outgoing ?? 0}`,
+          },
+        ],
+        sections,
+      });
+      if (!opened) {
+        setStatusMessage(
+          "Açılır pencere engellendi; lütfen tarayıcı izinlerini kontrol edin.",
+          "warning"
+        );
+      }
+      return;
+    }
+
+    if (activeTab === "logs") {
+      const opened = openPrintableReportTab({
+        title: isManager
+          ? "İşlem ve Denetim Kayıtları"
+          : "Kendi İşlem Kayıtlarım",
+        institutionName: activeInstitutionName,
+        preparedBy,
+        dateRangeLabel,
+        sections: [
+          {
+            heading: "İşlem Geçmişi",
+            headers: [
+              "Tarih / Saat",
+              "Kullanıcı",
+              "İşlem",
+              "Modül",
+              "Açıklama / Kayıt",
+              "IP Adresi",
+            ],
+            rows: logs.map((item) => [
+              formatDateTime(item.created_at),
+              item.user_name,
+              ACTION_META[item.action]?.label ?? item.action,
+              item.model_name,
+              item.description || item.object_repr || "—",
+              item.ip_address || "—",
+            ]),
+          },
+        ],
+      });
+      if (!opened) {
+        setStatusMessage(
+          "Açılır pencere engellendi; lütfen tarayıcı izinlerini kontrol edin.",
+          "warning"
+        );
+      }
+      return;
+    }
+
+    const opened = openPrintableReportTab({
+      title: isManager
+        ? "Kullanıcı Aktiflik Saatleri"
+        : "Aktiflik Özeti",
+      institutionName: activeInstitutionName,
+      preparedBy,
+      dateRangeLabel,
+      sections: [
+        {
+          heading: "Aktiflik Saatleri ve IP Özeti",
+          headers: [
+            "Kullanıcı",
+            "Rol",
+            "Aktif Saat Aralığı",
+            "Son Görülme",
+            "İşlem / Giriş",
+            "IP Adresleri",
+          ],
+          rows: activityRows.map((row) => [
+            row.user_name,
+            row.role || "—",
+            formatTimeRange(row.first_activity, row.last_activity),
+            formatDateTime(row.last_seen_at),
+            `${row.total_actions} işlem • ${row.login_count} giriş`,
+            row.ip_addresses.length > 0 ? row.ip_addresses.join(", ") : "—",
+          ]),
+        },
+      ],
+    });
+    if (!opened) {
+      setStatusMessage(
+        "Açılır pencere engellendi; lütfen tarayıcı izinlerini kontrol edin.",
+        "warning"
+      );
+    }
+  }
+
   if (isUserLoading) {
     return <p className="text-sm text-slate-500">Raporlar yükleniyor...</p>;
   }
 
-  if (!canViewReports) {
-    return (
-      <Card className="border-amber-200">
-        <CardHeader>
-          <div className="flex items-center gap-2 text-amber-900">
-            <ShieldAlert className="size-5" aria-hidden="true" />
-            <CardTitle>Erişim yetkisi gerekli</CardTitle>
-          </div>
-          <CardDescription>
-            Denetim ve aktivite raporlarını yalnızca Sistem Yöneticisi ve Kurum
-            Yöneticisi görüntüleyebilir.
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
   return (
     <div className="space-y-6">
+      <div className="hidden items-start justify-between border-b border-slate-200 pb-5 print:flex">
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo/protokol360-mark.svg"
+              alt="Protokol360"
+              className="h-16 w-16 shrink-0"
+            />
+            <div>
+              <p className="text-2xl font-bold tracking-tight text-[#10243A]">
+                Protokol<span className="text-[#16877F]">360</span>
+              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-600">
+                Kurumsal Yönetim Platformu
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Kurumun tüm akışı, tek merkezde.
+              </p>
+            </div>
+          </div>
+          <p className="text-base font-bold text-[#10243A]">
+            {activeInstitutionName}
+          </p>
+        </div>
+        <div className="text-right text-xs text-slate-600">
+          <p className="font-semibold text-[#10243A]">
+            {activeTab === "operational"
+              ? isManager
+                ? "Kurumsal Özet ve Program Raporu"
+                : "Sorumluluk Raporu"
+              : activeTab === "logs"
+                ? "İşlem ve Denetim Kayıtları"
+                : "Kullanıcı Aktiflik Saatleri"}
+          </p>
+          <p className="mt-0.5">
+            Hazırlayan:{" "}
+            {[user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+              user?.username}
+          </p>
+          {(dateFrom || dateTo) && (
+            <p className="mt-0.5">
+              Dönem: {dateFrom || "Başlangıç"} – {dateTo || "Bugün"}
+            </p>
+          )}
+        </div>
+      </div>
+
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-semibold text-[#16877F]">Analiz</p>
@@ -290,37 +601,63 @@ export default function ReportsPage() {
           </h1>
           <p className="mt-2 text-sm text-slate-500">
             {isSystemAdmin
-              ? "Tüm kurumların kullanıcı işlem geçmişini, IP adreslerini ve aktiflik saatlerini takip edin."
-              : `${user?.institution_name ?? "Kurumunuz"} kullanıcılarının işlem geçmişini, IP adreslerini ve aktiflik saatlerini takip edin.`}
+              ? "Tüm kurumların operasyonel istatistiklerini, işlem geçmişini ve kullanıcı aktiflik saatlerini takip edin."
+              : isManager
+                ? `${user?.institution_name ?? "Kurumunuz"} için tüm operasyonel raporları, işlem geçmişini ve aktiflik saatlerini takip edin.`
+                : "Kendi sorumluluk kapsamınızdaki görev, not, arama ve işlem kayıtlarınızı raporlayın."}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          {activeTab === "logs" && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isExporting}
-              onClick={() => void handleExportCsv()}
-              className="gap-2"
-            >
-              <Download className="size-4" aria-hidden="true" />
-              {isExporting ? "İndiriliyor..." : "CSV / Excel İndir"}
-            </Button>
+          {(activeTab === "logs" || activeTab === "operational") && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isExporting}
+                onClick={() => void handleExport("xlsx")}
+                className="gap-2"
+              >
+                <FileSpreadsheet className="size-4 text-emerald-700" aria-hidden="true" />
+                {isExporting ? "Hazırlanıyor..." : "Excel İndir"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isExporting}
+                onClick={() => void handleExport("csv")}
+                className="gap-2"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                CSV İndir
+              </Button>
+            </>
           )}
           <Button
             type="button"
             variant="outline"
-            onClick={() => window.print()}
+            onClick={handlePrintReport}
             className="gap-2"
           >
             <Printer className="size-4" aria-hidden="true" />
-            Yazdır
+            PDF / Yazdır
           </Button>
         </div>
       </header>
 
-      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs print:hidden">
+      <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-xs print:hidden">
+        <button
+          type="button"
+          onClick={() => setActiveTab("operational")}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "operational"
+              ? "bg-[#18243A] text-white"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <BarChart3 className="size-4" aria-hidden="true" />
+          {isManager ? "Kurumsal Özet Rapor" : "Sorumluluk Raporum"}
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -334,7 +671,7 @@ export default function ReportsPage() {
           }`}
         >
           <FileSpreadsheet className="size-4" aria-hidden="true" />
-          İşlem ve Denetim Kayıtları
+          {isManager ? "İşlem ve Denetim Kayıtları" : "Kendi İşlem Kayıtlarım"}
         </button>
         <button
           type="button"
@@ -346,12 +683,43 @@ export default function ReportsPage() {
           }`}
         >
           <Activity className="size-4" aria-hidden="true" />
-          Kullanıcı Aktiflik Saatleri
+          {isManager ? "Kullanıcı Aktiflik Saatleri" : "Aktiflik Özeti"}
         </button>
       </div>
 
       <Card className="border-slate-200/80 shadow-sm print:hidden">
-        <CardContent className="grid gap-3 pt-6 sm:grid-cols-2 lg:grid-cols-6">
+        <CardContent className="space-y-4 pt-6">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-semibold text-slate-500">
+              Dönem:
+            </span>
+            {(
+              [
+                { id: "today", label: "Bugün" },
+                { id: "this_week", label: "Bu Hafta" },
+                { id: "this_month", label: "Bu Ay" },
+                { id: "next_7", label: "Gelecek 7 Gün" },
+                { id: "next_30", label: "Gelecek 30 Gün" },
+                { id: "past_30", label: "Geçmiş 30 Gün" },
+                { id: "all", label: "Tüm Tarihler" },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => applyPreset(preset.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  activePreset === preset.id
+                    ? "border-[#18243A] bg-[#18243A] text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           {activeTab === "logs" && (
             <div className="relative lg:col-span-2">
               <Search
@@ -431,6 +799,7 @@ export default function ReportsPage() {
             aria-label="Başlangıç tarihi"
             value={dateFrom}
             onChange={(e) => {
+              setActivePreset("custom");
               setDateFrom(e.target.value);
               setPage(1);
             }}
@@ -440,10 +809,12 @@ export default function ReportsPage() {
             aria-label="Bitiş tarihi"
             value={dateTo}
             onChange={(e) => {
+              setActivePreset("custom");
               setDateTo(e.target.value);
               setPage(1);
             }}
           />
+          </div>
         </CardContent>
       </Card>
 
@@ -456,10 +827,249 @@ export default function ReportsPage() {
         </div>
       )}
 
-      {activeTab === "logs" ? (
+      {activeTab === "operational" ? (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardDescription className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#16877F]">
+                  <CalendarDays className="size-4" aria-hidden="true" />
+                  Toplantı & Etkinlik
+                </CardDescription>
+                <CardTitle className="text-3xl font-bold text-[#10243A]">
+                  {operational?.meetings.total ?? 0}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-xs text-slate-600">
+                <p>
+                  {operational?.meetings.meetings_count ?? 0} toplantı •{" "}
+                  {operational?.meetings.events_count ?? 0} etkinlik
+                </p>
+                <p>
+                  Planlanan: {operational?.meetings.planned ?? 0} • Tamamlanan:{" "}
+                  {operational?.meetings.completed ?? 0}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardDescription className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-sky-700">
+                  <CheckSquare className="size-4" aria-hidden="true" />
+                  {isManager ? "Kurum Görevleri" : "Görevlerim"}
+                </CardDescription>
+                <CardTitle className="text-3xl font-bold text-[#10243A]">
+                  {operational?.tasks.total ?? 0}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-xs text-slate-600">
+                <p>
+                  Bekleyen: {operational?.tasks.pending ?? 0} • Devam eden:{" "}
+                  {operational?.tasks.in_progress ?? 0}
+                </p>
+                <p>
+                  Tamamlanan: {operational?.tasks.completed ?? 0} • Geciken:{" "}
+                  <span className="font-semibold text-red-600">
+                    {operational?.tasks.overdue ?? 0}
+                  </span>
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardDescription className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-700">
+                  <StickyNote className="size-4" aria-hidden="true" />
+                  {isManager ? "Notlar ve Hatırlatmalar" : "Eklediğim Notlar"}
+                </CardDescription>
+                <CardTitle className="text-3xl font-bold text-[#10243A]">
+                  {operational?.notes.total ?? 0}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-xs text-slate-600">
+                <p>
+                  Açık: {operational?.notes.open ?? 0} • Kapatılan:{" "}
+                  {operational?.notes.resolved ?? 0}
+                </p>
+                <p>
+                  Acil bekleyen:{" "}
+                  <span className="font-semibold text-amber-800">
+                    {operational?.notes.urgent ?? 0}
+                  </span>
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardHeader className="pb-2">
+                <CardDescription className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <PhoneCall className="size-4" aria-hidden="true" />
+                  {isManager ? "Kurum Aramaları" : "Kaydettiğim Aramalar"}
+                </CardDescription>
+                <CardTitle className="text-3xl font-bold text-[#10243A]">
+                  {operational?.calls.total ?? 0}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-xs text-slate-600">
+                <p>
+                  Gelen: {operational?.calls.incoming ?? 0} • Giden:{" "}
+                  {operational?.calls.outgoing ?? 0}
+                </p>
+                <p>
+                  Geri aranacak: {operational?.calls.callback ?? 0} • Tamamlanan:{" "}
+                  {operational?.calls.completed ?? 0}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          <Card className="border-slate-200/80 shadow-sm">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base">
+                  Program ve Plan Listesi
+                </CardTitle>
+                <CardDescription>
+                  Seçili tarih aralığındaki toplantı, etkinlik, son tarihli görev
+                  ve hatırlatmaların kronolojik listesi.
+                </CardDescription>
+              </div>
+              <select
+                aria-label="Plan türü"
+                value={scheduleTypeFilter}
+                onChange={(e) =>
+                  setScheduleTypeFilter(
+                    e.target.value as "all" | ScheduleReportItem["type"]
+                  )
+                }
+                className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 print:hidden"
+              >
+                <option value="all">Tüm Kayıtlar</option>
+                <option value="meeting">Toplantı</option>
+                <option value="event">Etkinlik</option>
+                <option value="task">Görev</option>
+                <option value="note">Not / Hatırlatma</option>
+              </select>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Tarih</TableHead>
+                    <TableHead>Saat</TableHead>
+                    <TableHead>Tür</TableHead>
+                    <TableHead>Başlık</TableHead>
+                    <TableHead>Durum</TableHead>
+                    <TableHead>Detay / Sorumlu</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(() => {
+                    const rows = (operational?.schedule_items ?? []).filter(
+                      (item) =>
+                        scheduleTypeFilter === "all" ||
+                        item.type === scheduleTypeFilter
+                    );
+                    if (rows.length === 0) {
+                      return (
+                        <TableRow>
+                          <TableCell
+                            colSpan={6}
+                            className="py-8 text-center text-slate-500"
+                          >
+                            Seçili dönem için planlanmış kayıt bulunmuyor.
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
+                    return rows.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="whitespace-nowrap text-xs text-slate-600">
+                          {new Date(`${item.date}T00:00:00`).toLocaleDateString(
+                            "tr-TR"
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs font-medium text-slate-700">
+                          {item.time || "—"}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs font-semibold text-[#16877F]">
+                          {item.type_label}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-900">
+                          {item.title}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-slate-600">
+                          {item.status_label}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600">
+                          {item.detail}
+                        </TableCell>
+                      </TableRow>
+                    ));
+                  })()}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {isManager && (
+            <Card className="border-slate-200/80 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Personel Bazlı Görev Dağılımı
+                </CardTitle>
+                <CardDescription>
+                  Kurum içindeki kullanıcılara atanan görevlerin durum dağılımı.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kullanıcı</TableHead>
+                      <TableHead>Toplam</TableHead>
+                      <TableHead>Beklemede</TableHead>
+                      <TableHead>Devam Ediyor</TableHead>
+                      <TableHead>Tamamlandı</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {operational && operational.task_breakdown.length > 0 ? (
+                      operational.task_breakdown.map((row) => (
+                        <TableRow key={row.user_name}>
+                          <TableCell className="font-medium text-slate-900">
+                            {row.user_name}
+                          </TableCell>
+                          <TableCell>{row.total}</TableCell>
+                          <TableCell>{row.pending}</TableCell>
+                          <TableCell>{row.in_progress}</TableCell>
+                          <TableCell className="font-semibold text-emerald-700">
+                            {row.completed}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          className="py-8 text-center text-slate-500"
+                        >
+                          Seçili aralıkta görev kaydı bulunmuyor.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      ) : activeTab === "logs" ? (
         <Card className="border-slate-200/80 shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base">İşlem Geçmişi</CardTitle>
+            <CardTitle className="text-base">
+              {isManager ? "İşlem Geçmişi" : "Kendi İşlem Geçmişim"}
+            </CardTitle>
             <CardDescription>
               Her kaydın kim tarafından, ne zaman ve hangi IP adresinden
               yapıldığını gösterir.
@@ -559,11 +1169,13 @@ export default function ReportsPage() {
         <Card className="border-slate-200/80 shadow-sm">
           <CardHeader>
             <CardTitle className="text-base">
-              Kullanıcı Aktiflik Saatleri ve IP Özeti
+              {isManager
+                ? "Kullanıcı Aktiflik Saatleri ve IP Özeti"
+                : "Kendi Aktiflik Saatlerim ve IP Özeti"}
             </CardTitle>
             <CardDescription>
-              Kullanıcıların ilk ve son işlem saatlerini, toplam işlem sayısını
-              ve kullandıkları IP adreslerini görüntüler.
+              İlk ve son işlem saatlerini, toplam işlem sayısını ve kullanılan
+              IP adreslerini görüntüler.
             </CardDescription>
           </CardHeader>
           <CardContent>

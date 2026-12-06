@@ -1,3 +1,6 @@
+import io
+import zipfile
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -103,17 +106,48 @@ class AuditLogApiTests(APITestCase):
         self.assertIn(self.admin_a.pk, user_ids)
         self.assertNotIn(self.admin_b.pk, user_ids)
 
-        # CSV export succeeds
+        # CSV and XLSX export succeed
         csv_res = self.client.get("/api/v1/auditlogs/export/")
         self.assertEqual(csv_res.status_code, status.HTTP_200_OK)
         self.assertIn("text/csv", csv_res["Content-Type"])
         self.assertIn("10.20.30.40", csv_res.content.decode("utf-8"))
 
-        # Viewer is forbidden
+        xlsx_res = self.client.get("/api/v1/auditlogs/export/?export_format=xlsx")
+        self.assertEqual(xlsx_res.status_code, status.HTTP_200_OK)
+        self.assertIn("spreadsheetml", xlsx_res["Content-Type"])
+        with zipfile.ZipFile(io.BytesIO(xlsx_res.content)) as zf:
+            self.assertIn("xl/worksheets/sheet1.xml", zf.namelist())
+            self.assertIn("10.20.30.40", zf.read("xl/worksheets/sheet1.xml").decode("utf-8"))
+
+        # Viewer sees ONLY their own audit logs, activity summary, and operational scope
         self.client.credentials()
         self.client.force_authenticate(user=self.viewer_a)
-        forbidden = self.client.get("/api/v1/auditlogs/")
-        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+        AuditLog.objects.create(
+            user=self.viewer_a,
+            institution=self.inst_a,
+            action="login",
+            model_name="Oturum",
+            object_id=str(self.viewer_a.pk),
+            object_repr=self.viewer_a.username,
+            description="Viewer girişi",
+            ip_address="10.0.0.5",
+        )
+        viewer_logs = self.client.get("/api/v1/auditlogs/")
+        self.assertEqual(viewer_logs.status_code, status.HTTP_200_OK)
+        viewer_log_users = {item["user"] for item in viewer_logs.data["results"]}
+        self.assertEqual(viewer_log_users, {self.viewer_a.pk})
+
+        viewer_summary = self.client.get("/api/v1/auditlogs/activity-summary/")
+        self.assertEqual(viewer_summary.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [row["user_id"] for row in viewer_summary.data["results"]],
+            [self.viewer_a.pk],
+        )
+
+        viewer_op = self.client.get("/api/v1/auditlogs/operational-report/")
+        self.assertEqual(viewer_op.status_code, status.HTTP_200_OK)
+        self.assertEqual(viewer_op.data["scope"], "personal")
+        self.assertEqual(viewer_op.data["tasks"]["total"], 0)
 
         # System admin sees both institutions
         self.client.force_authenticate(user=self.sys_admin)

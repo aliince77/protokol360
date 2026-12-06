@@ -138,15 +138,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Image
           src="/logo/protokol360-mark.svg"
           alt=""
-          width={50}
-          height={50}
+          width={56}
+          height={56}
           priority
         />
         <span className="min-w-0">
-          <span className="block text-[16px] font-bold tracking-tight text-slate-900">
+          <span className="block text-[19px] font-bold tracking-tight text-slate-900">
             PROTOKOL<span className="text-[#16877F]">360</span>
           </span>
-          <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+          <span className="mt-0.5 block text-[11.5px] font-semibold uppercase tracking-[0.14em] text-slate-500">
             Yönetim Platformu
           </span>
         </span>
@@ -176,7 +176,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             (item) =>
               item.section === section &&
               (item.title !== "Kullanıcılar" || canManageUsers) &&
-              (item.title !== "Raporlar" || canManageUsers) &&
               (item.title !== "Kurumlar" || isSystemAdmin)
           );
 
