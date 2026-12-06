@@ -1,4 +1,7 @@
+import io
+from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from django.urls import resolve
 from rest_framework import status
@@ -7,6 +10,7 @@ from rest_framework.test import APITestCase
 from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
     SYSTEM_ADMIN,
+    VIEWER,
     assign_application_role,
 )
 from apps.institutions.models import Institution
@@ -80,3 +84,51 @@ class InstitutionApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(create_res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_institution_admin_can_upload_and_auto_resize_logo(self):
+        viewer = User.objects.create_user(
+            username="inst-viewer",
+            password="Str0ng-password!",
+            institution=self.institution_a,
+        )
+        assign_application_role(viewer, VIEWER)
+
+        img_buf = io.BytesIO()
+        Image.new("RGBA", (800, 400), color=(22, 135, 127, 255)).save(
+            img_buf, format="PNG"
+        )
+        logo_file = SimpleUploadedFile(
+            "kurum-logo.png", img_buf.getvalue(), content_type="image/png"
+        )
+
+        # Viewer cannot upload institution logo
+        self.client.force_authenticate(user=viewer)
+        forbidden = self.client.post(
+            "/api/v1/institutions/my-logo/", {"logo": logo_file}, format="multipart"
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Institution admin can upload and image is resized <= 256x256
+        img_buf.seek(0)
+        logo_file2 = SimpleUploadedFile(
+            "kurum-logo.png", img_buf.getvalue(), content_type="image/png"
+        )
+        self.client.force_authenticate(user=self.institution_admin)
+        upload_res = self.client.post(
+            "/api/v1/institutions/my-logo/", {"logo": logo_file2}, format="multipart"
+        )
+        self.assertEqual(upload_res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(upload_res.data["institution_logo"])
+
+        self.institution_a.refresh_from_db()
+        with Image.open(self.institution_a.logo.path) as saved_img:
+            self.assertLessEqual(saved_img.width, 256)
+            self.assertLessEqual(saved_img.height, 256)
+
+        me_res = self.client.get("/api/v1/accounts/me/")
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(me_res.data["institution_logo"])
+
+        del_res = self.client.delete("/api/v1/institutions/my-logo/")
+        self.assertEqual(del_res.status_code, status.HTTP_200_OK)
+        self.assertIsNone(del_res.data["institution_logo"])

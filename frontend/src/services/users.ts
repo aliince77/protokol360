@@ -23,6 +23,7 @@ export interface CurrentUser {
   institution: string | null;
   institution_id: number | null;
   institution_name: string | null;
+  institution_logo?: string | null;
   title: string;
   department: string;
   office_location: string;
@@ -76,6 +77,28 @@ export async function updateCurrentUserProfile(
   const response = await api.patch<CurrentUser>("/accounts/me/", payload, {
     headers: { "Content-Type": "multipart/form-data" },
   });
+  return response.data;
+}
+
+export async function uploadInstitutionLogo(
+  file: File
+): Promise<{ institution_logo: string | null }> {
+  const formData = new FormData();
+  formData.append("logo", file);
+  const response = await api.post<{ institution_logo: string | null }>(
+    "/institutions/my-logo/",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+  return response.data;
+}
+
+export async function deleteInstitutionLogo(): Promise<{
+  institution_logo: string | null;
+}> {
+  const response = await api.delete<{ institution_logo: string | null }>(
+    "/institutions/my-logo/"
+  );
   return response.data;
 }
 

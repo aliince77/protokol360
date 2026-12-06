@@ -16,6 +16,7 @@ export interface PrintReportSection {
 export interface PrintReportOptions {
   title: string;
   institutionName: string;
+  institutionLogoUrl?: string | null;
   preparedBy: string;
   dateRangeLabel?: string;
   summaryCards?: { label: string; value: string; sub?: string }[];
@@ -248,7 +249,14 @@ export function openPrintableReportTab(options: PrintReportOptions): boolean {
           <div class="brand-slogan">Kurumun tüm akışı, tek merkezde.</div>
         </div>
       </div>
-      <div class="institution">${escapeHtml(options.institutionName)}</div>
+      <div class="institution" style="display:flex;align-items:center;gap:10px;">
+        ${
+          options.institutionLogoUrl
+            ? `<img src="${escapeHtml(options.institutionLogoUrl)}" alt="" style="height:36px;width:auto;max-width:120px;object-fit:contain;" />`
+            : ""
+        }
+        <span>${escapeHtml(options.institutionName)}</span>
+      </div>
     </div>
     <div class="meta">
       <div class="meta-title">${escapeHtml(options.title)}</div>

@@ -1,12 +1,21 @@
-from rest_framework import filters, viewsets
+from rest_framework import filters, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS
+from rest_framework.response import Response
 
 from apps.accounts.rbac import (
     CanManageInstitutions,
+    INSTITUTION_ADMIN,
     IsApplicationUser,
+    get_application_role,
     is_system_admin,
 )
-from apps.institutions.api.serializers import InstitutionSerializer
+from apps.institutions.api.serializers import (
+    InstitutionSerializer,
+    resize_institution_logo,
+)
 from apps.institutions.models import Institution
 
 
@@ -19,9 +28,54 @@ class InstitutionViewSet(viewsets.ModelViewSet):
     ordering = ["name"]
 
     def get_permissions(self):
+        if self.action == "my_logo":
+            return [IsApplicationUser()]
         if self.request.method in SAFE_METHODS:
             return [IsApplicationUser()]
         return [IsApplicationUser(), CanManageInstitutions()]
+
+    @action(
+        detail=False,
+        methods=["post", "delete"],
+        url_path="my-logo",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def my_logo(self, request):
+        user = request.user
+        role = get_application_role(user)
+        if not is_system_admin(user) and role != INSTITUTION_ADMIN:
+            raise PermissionDenied(
+                "Kurum logosunu yalnızca kurum yöneticisi güncelleyebilir."
+            )
+        if not user.institution_id:
+            raise ValidationError({"detail": "Kullanıcıya atanmış kurum bulunamadı."})
+
+        institution = user.institution
+        if request.method == "DELETE":
+            if institution.logo:
+                institution.logo.delete(save=False)
+                institution.logo = None
+                institution.save(update_fields=["logo", "updated_at"])
+            return Response({"institution_logo": None}, status=status.HTTP_200_OK)
+
+        uploaded = request.FILES.get("logo")
+        if not uploaded:
+            raise ValidationError({"logo": "Lütfen bir logo dosyası seçin."})
+
+        try:
+            resized = resize_institution_logo(uploaded)
+        except Exception as exc:
+            raise ValidationError(
+                {"logo": "Geçerli bir görsel dosyası yükleyin (PNG, JPG, WEBP)."}
+            ) from exc
+
+        if institution.logo:
+            institution.logo.delete(save=False)
+        institution.logo.save(resized.name, resized, save=True)
+        return Response(
+            {"institution_logo": request.build_absolute_uri(institution.logo.url)},
+            status=status.HTTP_200_OK,
+        )
 
     def get_queryset(self):
         queryset = super().get_queryset()

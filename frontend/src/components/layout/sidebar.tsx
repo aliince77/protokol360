@@ -153,14 +153,25 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       {user?.institution_name && (
-        <div className="shrink-0 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 text-center">
-          <div className="inline-flex max-w-full flex-col items-center gap-1.5">
-            <Building2
-              aria-hidden="true"
-              className="size-4 shrink-0 text-[#16877F]"
-              strokeWidth={2}
-            />
-            <p className="text-center text-xs font-semibold leading-snug tracking-wide text-slate-800 break-words">
+        <div className="shrink-0 border-b border-slate-100 bg-slate-50/60 px-6 py-3.5">
+          <div className="flex items-center gap-3">
+            {user.institution_logo ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={user.institution_logo}
+                alt={user.institution_name}
+                className="size-12 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-[#16877F]">
+                <Building2
+                  aria-hidden="true"
+                  className="size-5"
+                  strokeWidth={2}
+                />
+              </span>
+            )}
+            <p className="min-w-0 text-left text-xs font-semibold leading-snug tracking-wide text-slate-800 break-words">
               {user.institution_name}
             </p>
           </div>

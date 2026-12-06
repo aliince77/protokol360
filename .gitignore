@@ -22,6 +22,7 @@ coverage/
 
 # Generated or user-uploaded files
 backend/media/
+backend/config/media/
 backend/staticfiles/
 
 # Logs and OS files

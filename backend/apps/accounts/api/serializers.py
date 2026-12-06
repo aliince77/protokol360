@@ -41,6 +41,7 @@ class UserSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    institution_logo = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -53,6 +54,7 @@ class UserSerializer(serializers.ModelSerializer):
             "institution",
             "institution_id",
             "institution_name",
+            "institution_logo",
             "title",
             "department",
             "office_location",
@@ -74,6 +76,13 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_role(self, user):
         return get_application_role(user)
+
+    def get_institution_logo(self, user):
+        if not user.institution or not user.institution.logo:
+            return None
+        request = self.context.get("request")
+        url = user.institution.logo.url
+        return request.build_absolute_uri(url) if request is not None else url
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -137,6 +146,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    institution_logo = serializers.SerializerMethodField()
     groups = serializers.SlugRelatedField(
         many=True,
         read_only=True,
@@ -164,6 +174,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
             "email",
             "institution",
             "institution_name",
+            "institution_logo",
             "role",
             "role_assignment",
             "groups",
@@ -178,6 +189,13 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     def get_role(self, user):
         return get_application_role(user)
+
+    def get_institution_logo(self, user):
+        if not user.institution or not user.institution.logo:
+            return None
+        request = self.context.get("request")
+        url = user.institution.logo.url
+        return request.build_absolute_uri(url) if request is not None else url
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

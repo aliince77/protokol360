@@ -2,9 +2,10 @@
 
 import axios from "axios";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, KeyRound, Mail, ShieldCheck, Smartphone } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Building2, Check, Copy, ImagePlus, KeyRound, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
+import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,11 +16,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
+  deleteInstitutionLogo,
   disableTotp,
   enableTotp,
   getTwoFactorStatus,
   setupTotp,
   updateEmailOtpPreference,
+  uploadInstitutionLogo,
   type TotpSetupResponse,
   type TwoFactorStatus,
 } from "@/services/users";
@@ -36,7 +39,9 @@ function extractError(error: unknown, fallback: string): string {
 }
 
 export default function SettingsPage() {
-  const { user } = useCurrentUser();
+  const { user, setUser } = useCurrentUser();
+  const { setStatusMessage } = useStatusBar();
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<TwoFactorStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -46,7 +51,52 @@ export default function SettingsPage() {
   const [totpCode, setTotpCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
+
+  const canManageInstitutionLogo =
+    Boolean(user?.institution_id) &&
+    (user?.role === "Kurum Yöneticisi" || user?.role === "Sistem Yöneticisi");
+
+  async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !user) return;
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsUploadingLogo(true);
+    try {
+      const res = await uploadInstitutionLogo(file);
+      setUser({ ...user, institution_logo: res.institution_logo });
+      setSuccessMessage(
+        "Kurum logosu otomatik olarak boyutlandırıldı ve kaydedildi."
+      );
+      setStatusMessage("Kurum logosu güncellendi.", "success");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Kurum logosu yüklenemedi."));
+    } finally {
+      setIsUploadingLogo(false);
+      if (logoInputRef.current) {
+        logoInputRef.current.value = "";
+      }
+    }
+  }
+
+  async function handleDeleteLogo() {
+    if (!user) return;
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsUploadingLogo(true);
+    try {
+      await deleteInstitutionLogo();
+      setUser({ ...user, institution_logo: null });
+      setSuccessMessage("Kurum logosu kaldırıldı.");
+      setStatusMessage("Kurum logosu kaldırıldı.", "info");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Kurum logosu kaldırılamadı."));
+    } finally {
+      setIsUploadingLogo(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -406,6 +456,73 @@ export default function SettingsPage() {
           </div>
         </CardHeader>
       </Card>
+
+      {canManageInstitutionLogo && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex size-12 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-[#16877F]">
+                  {user?.institution_logo ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={user.institution_logo}
+                      alt={user.institution_name ?? "Kurum Logosu"}
+                      className="max-h-11 max-w-11 object-contain"
+                    />
+                  ) : (
+                    <Building2 className="size-5" aria-hidden="true" />
+                  )}
+                </span>
+                <div>
+                  <CardTitle className="text-base">Kurum Logosu</CardTitle>
+                  <CardDescription>
+                    {user?.institution_name} için sol menüde ve rapor çıktılarında
+                    görünecek logo (otomatik olarak en fazla 256×256 px boyutuna
+                    ölçeklenir).
+                  </CardDescription>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => void handleLogoFileChange(e)}
+                  className="hidden"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isUploadingLogo}
+                  onClick={() => logoInputRef.current?.click()}
+                  className="gap-1.5"
+                >
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                  {isUploadingLogo
+                    ? "Yükleniyor..."
+                    : user?.institution_logo
+                      ? "Logoyu Değiştir"
+                      : "Logo Yükle"}
+                </Button>
+                {user?.institution_logo && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={isUploadingLogo}
+                    onClick={() => void handleDeleteLogo()}
+                    className="gap-1 text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    Kaldır
+                  </Button>
+                )}
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+      )}
     </div>
   );
 }

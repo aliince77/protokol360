@@ -380,6 +380,10 @@ export default function ReportsPage() {
       [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
       user?.username ||
       "Kullanıcı";
+    const institutionLogoUrl =
+      activeInstitutionName === user?.institution_name
+        ? (user?.institution_logo ?? null)
+        : null;
     const dateRangeLabel =
       dateFrom || dateTo
         ? `${dateFrom || "Başlangıç"} – ${dateTo || "Bugün"}`
@@ -428,6 +432,7 @@ export default function ReportsPage() {
           ? "Kurumsal Özet ve Program Raporu"
           : "Sorumluluk Raporu",
         institutionName: activeInstitutionName,
+        institutionLogoUrl,
         preparedBy,
         dateRangeLabel,
         summaryCards: [
@@ -469,6 +474,7 @@ export default function ReportsPage() {
           ? "İşlem ve Denetim Kayıtları"
           : "Kendi İşlem Kayıtlarım",
         institutionName: activeInstitutionName,
+        institutionLogoUrl,
         preparedBy,
         dateRangeLabel,
         sections: [
