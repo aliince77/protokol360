@@ -158,6 +158,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "apps.auditlogs.authentication.AuditJWTAuthentication",
     ),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "60/minute",
+    },
     "DEFAULT_PAGINATION_CLASS": "apps.accounts.pagination.StandardPagination",
     "PAGE_SIZE": 20,
 }

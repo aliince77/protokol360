@@ -6,6 +6,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -100,6 +101,8 @@ def _record_login_event(request, user, method_label: str) -> None:
 class LoginTokenView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         data = request.data.copy() if hasattr(request.data, "copy") else dict(request.data)
@@ -140,6 +143,8 @@ class LoginTokenView(APIView):
 class TwoFactorVerifyAPIView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         challenge_token = request.data.get("challenge_token") or ""
@@ -190,6 +195,8 @@ class TwoFactorVerifyAPIView(APIView):
 class TwoFactorResendAPIView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         challenge_token = request.data.get("challenge_token") or ""

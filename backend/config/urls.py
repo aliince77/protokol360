@@ -17,6 +17,7 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.http import JsonResponse
 from django.urls import path, include
 
 from rest_framework_simplejwt.views import TokenRefreshView
@@ -24,6 +25,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from apps.accounts.api.views import LoginTokenView
 
 urlpatterns = [
+    path('api/health/', lambda request: JsonResponse({"status": "ok"})),
     path('admin/', admin.site.urls),
     path('api/token/', LoginTokenView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),

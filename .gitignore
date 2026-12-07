@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.sample
+!.env.prod.example
 
 # Python
 __pycache__/
@@ -24,6 +25,7 @@ coverage/
 backend/media/
 backend/config/media/
 backend/staticfiles/
+backups/
 
 # Logs and OS files
 *.log
