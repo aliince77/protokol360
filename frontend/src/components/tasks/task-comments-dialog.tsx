@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CornerDownRight, Reply, X } from "lucide-react";
+import { CornerDownRight, Reply, Smile, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +41,23 @@ const MANAGER_TEMPLATES = [
   "Durum hakkında güncel bilgi paylaşır mısın?",
 ] as const;
 
+const EMOJI_PALETTE = [
+  "👍",
+  "👏",
+  "✅",
+  "🙏",
+  "👌",
+  "🚀",
+  "⏳",
+  "⚠️",
+  "📌",
+  "😊",
+  "💪",
+  "🔥",
+] as const;
+
+const QUICK_REPLY_EMOJIS = ["👍", "👏", "✅", "🙏"] as const;
+
 export function TaskCommentsDialog({
   task,
   canComment,
@@ -55,6 +72,7 @@ export function TaskCommentsDialog({
   const [commentText, setCommentText] = useState("");
   const [selectedProgress, setSelectedProgress] = useState<number | null>(null);
   const [replyTo, setReplyTo] = useState<TaskComment | null>(null);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
   const isLoading = isOpen && task !== null && loadedTaskId !== task.id;
@@ -107,9 +125,28 @@ export function TaskCommentsDialog({
       setCommentText("");
       setReplyTo(null);
       setSelectedProgress(null);
+      setShowEmojiPicker(false);
       onCommentAdded(task.id, created.progress_percent ?? null);
     } catch {
       setErrorMessage("Açıklama gönderilemedi.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleQuickEmojiReply(parentItem: TaskComment, emoji: string) {
+    if (!task || isSubmitting) return;
+    setIsSubmitting(true);
+    setErrorMessage("");
+    try {
+      const created = await createTaskComment(task.id, {
+        comment: emoji,
+        parent: parentItem.id,
+      });
+      setComments((prev) => [created, ...prev]);
+      onCommentAdded(task.id, created.progress_percent ?? null);
+    } catch {
+      setErrorMessage("Emoji yanıtı gönderilemedi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -215,7 +252,21 @@ export function TaskCommentsDialog({
                 <p className="whitespace-pre-wrap text-slate-700">{item.comment}</p>
 
                 {canComment && (
-                  <div className="mt-2 flex justify-end">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      {QUICK_REPLY_EMOJIS.map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => void handleQuickEmojiReply(item, emoji)}
+                          title={`${emoji} ile yanıtla`}
+                          className="rounded-md border border-slate-200/80 bg-white/80 px-1.5 py-0.5 text-xs transition-transform hover:scale-110 hover:border-slate-300 disabled:opacity-50"
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
                     <button
                       type="button"
                       onClick={() => setReplyTo(item)}
@@ -310,12 +361,40 @@ export function TaskCommentsDialog({
               onChange={(e) => setCommentText(e.target.value)}
               placeholder={
                 replyTo
-                  ? "Yanıtınızı yazın..."
-                  : "Durum açıklaması, ilerleme notu veya talimat yazın..."
+                  ? "Yanıtınızı veya emojinizi yazın..."
+                  : "Durum açıklaması, ilerleme notu veya emoji yazın..."
               }
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
             />
-            <div className="flex justify-end">
+            {showEmojiPicker && (
+              <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                {EMOJI_PALETTE.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() =>
+                      setCommentText((prev) =>
+                        prev ? `${prev}${prev.endsWith(" ") ? "" : " "}${emoji}` : emoji
+                      )
+                    }
+                    className="rounded-md px-2 py-1 text-base transition-transform hover:scale-110 hover:bg-white"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowEmojiPicker((prev) => !prev)}
+                className="gap-1.5"
+              >
+                <Smile className="size-4" />
+                Emoji Ekle
+              </Button>
               <Button disabled={isSubmitting || !commentText.trim()} size="sm" type="submit">
                 {isSubmitting
                   ? "Gönderiliyor..."
