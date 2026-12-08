@@ -162,7 +162,9 @@ export function ContactFormDialog({
     setOptionError("");
     try {
       const option = await onCreateOption(newOptionType, name);
-      updateTextField(newOptionType, option.id.toString());
+      if (newOptionType === "category") {
+        updateTextField("category", option.id.toString());
+      }
       setNewOptionType(null);
       setNewOptionName("");
     } catch (error: unknown) {
