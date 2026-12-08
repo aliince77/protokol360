@@ -227,7 +227,7 @@ export function MeetingFormDialog({
         is_favorite: false,
         is_active: true,
         category: null,
-        institution: null,
+        institution_name: null,
         ...(isSystemAdmin && values.institution
           ? { owner_institution: Number(values.institution) }
           : {}),
