@@ -600,6 +600,7 @@ export default function InstitutionsPage() {
                     id="inst-short"
                     value={shortName}
                     onChange={(e) => setShortName(e.target.value)}
+                    onBlur={(e) => setShortName(e.target.value.trim())}
                   />
                 </div>
 
@@ -615,6 +616,7 @@ export default function InstitutionsPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={(e) => setEmail(e.target.value.trim().toLowerCase())}
                   />
                 </div>
               </div>
@@ -689,6 +691,7 @@ export default function InstitutionsPage() {
                   rows={2}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
+                  onBlur={(e) => setAddress(e.target.value.trim())}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
                 />
               </div>
@@ -749,6 +752,9 @@ export default function InstitutionsPage() {
                   placeholder="E-posta (Kullanıcı Adı) *"
                   value={managerEmail}
                   onChange={(e) => setManagerEmail(e.target.value)}
+                  onBlur={(e) =>
+                    setManagerEmail(e.target.value.trim().toLowerCase())
+                  }
                   className="sm:col-span-2"
                 />
                 {!editingInstitution && (
@@ -821,6 +827,9 @@ export default function InstitutionsPage() {
                   placeholder="E-posta"
                   value={sysadminEmail}
                   onChange={(e) => setSysadminEmail(e.target.value)}
+                  onBlur={(e) =>
+                    setSysadminEmail(e.target.value.trim().toLowerCase())
+                  }
                   className="sm:col-span-2"
                 />
               </div>
