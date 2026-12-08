@@ -505,7 +505,7 @@ export default function UsersPage() {
                           .join(" ") || managedUser.username}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        @{managedUser.username}
+                        {managedUser.username}
                       </p>
                     </TableCell>
                     {isSystemAdmin && (

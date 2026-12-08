@@ -12,6 +12,7 @@ from apps.accounts.rbac import (
     assign_application_role,
 )
 from apps.institutions.models import Institution
+from apps.notifications.models import Notification
 from apps.tasks.models import Task, TaskComment
 
 
@@ -174,14 +175,27 @@ class TaskApiTests(APITestCase):
 
         self.client.force_authenticate(user=self.personnel)
 
+        # Own task accept endpoint records accepted_at, accepted_by, and manager notification
+        accept_res = self.client.post(f"/api/v1/tasks/{own_task.id}/accept/")
+        self.assertEqual(accept_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(accept_res.data["status"], "in_progress")
+        self.assertIsNotNone(accept_res.data["accepted_at"])
+        self.assertEqual(accept_res.data["accepted_by"], self.personnel.pk)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=own_task.created_by,
+                title="Görev Kabul Edildi",
+            ).exists()
+        )
+
         # Own task status update works
         status_res = self.client.patch(
             f"/api/v1/tasks/{own_task.id}/",
-            {"status": "in_progress"},
+            {"status": "completed"},
             format="json",
         )
         self.assertEqual(status_res.status_code, status.HTTP_200_OK)
-        self.assertEqual(status_res.data["status"], "in_progress")
+        self.assertEqual(status_res.data["status"], "completed")
 
         # Cannot cancel own task
         cancel_res = self.client.patch(

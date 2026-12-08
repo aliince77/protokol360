@@ -60,6 +60,7 @@ class TaskSerializer(serializers.ModelSerializer):
     )
     assigned_to_name = serializers.SerializerMethodField()
     created_by_name = serializers.SerializerMethodField()
+    accepted_by_name = serializers.SerializerMethodField()
     comments_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
@@ -77,6 +78,9 @@ class TaskSerializer(serializers.ModelSerializer):
             "priority",
             "status",
             "due_date",
+            "accepted_at",
+            "accepted_by",
+            "accepted_by_name",
             "comments_count",
             "created_at",
             "updated_at",
@@ -84,6 +88,9 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "created_by",
             "created_by_name",
+            "accepted_at",
+            "accepted_by",
+            "accepted_by_name",
             "comments_count",
             "created_at",
             "updated_at",
@@ -112,6 +119,9 @@ class TaskSerializer(serializers.ModelSerializer):
 
     def get_created_by_name(self, obj):
         return _format_user_name(obj.created_by)
+
+    def get_accepted_by_name(self, obj):
+        return _format_user_name(obj.accepted_by)
 
     def validate(self, attrs):
         request = self.context["request"]

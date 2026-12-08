@@ -1,4 +1,5 @@
 from django.db.models import Count, Q
+from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -25,7 +26,7 @@ from apps.tasks.models import Task
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     queryset = Task.objects.select_related(
-        "institution", "assigned_to", "created_by"
+        "institution", "assigned_to", "created_by", "accepted_by"
     ).annotate(comments_count=Count("comments"))
     http_method_names = ["get", "post", "put", "patch", "head", "options"]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
@@ -48,6 +49,7 @@ class TaskViewSet(viewsets.ModelViewSet):
             "update",
             "partial_update",
             "cancel",
+            "accept",
             "assignees",
             "comments",
         }:
@@ -114,8 +116,33 @@ class TaskViewSet(viewsets.ModelViewSet):
                 )
         return super().update(request, *args, **kwargs)
 
+    def _record_task_acceptance(self, task, actor):
+        now = timezone.now()
+        task.status = "in_progress"
+        task.accepted_at = now
+        task.accepted_by = actor
+        task.save(update_fields=["status", "accepted_at", "accepted_by", "updated_at"])
+
+        if task.created_by and task.created_by_id != actor.pk:
+            local_dt = timezone.localtime(now)
+            actor_name = (
+                f"{actor.first_name} {actor.last_name}".strip() or actor.username
+            )
+            Notification.objects.create(
+                recipient=task.created_by,
+                institution=task.institution,
+                title="Görev Kabul Edildi",
+                message=(
+                    f"{actor_name} isimli kullanıcı kendisine atanan "
+                    f"'{task.title}' görevini {local_dt.strftime('%d.%m.%Y')} tarihinde "
+                    f"saat {local_dt.strftime('%H:%M')}'te kabul etti."
+                ),
+                link="/tasks",
+            )
+
     def partial_update(self, request, *args, **kwargs):
         task = self.get_object()
+        was_pending = task.status == "pending"
         if not can_manage_tasks(request.user):
             is_owner = task.created_by_id == request.user.pk
             is_assignee = task.assigned_to_id == request.user.pk
@@ -132,7 +159,29 @@ class TaskViewSet(viewsets.ModelViewSet):
                 if request.data.get("status") == "cancelled":
                     raise PermissionDenied("Görevi iptal etme yetkiniz yok.")
 
-        return super().partial_update(request, *args, **kwargs)
+        response = super().partial_update(request, *args, **kwargs)
+        if (
+            was_pending
+            and request.data.get("status") == "in_progress"
+            and task.assigned_to_id == request.user.pk
+            and task.accepted_at is None
+        ):
+            task.refresh_from_db()
+            self._record_task_acceptance(task, request.user)
+            return Response(self.get_serializer(task).data, status=status.HTTP_200_OK)
+        return response
+
+    @action(detail=True, methods=["post"], url_path="accept")
+    def accept(self, request, pk=None):
+        task = self.get_object()
+        if task.assigned_to_id != request.user.pk:
+            raise PermissionDenied("Bu görevi yalnızca atanan kullanıcı kabul edebilir.")
+        if task.status != "pending":
+            raise ValidationError(
+                {"status": "Yalnızca beklemede olan görevler kabul edilebilir."}
+            )
+        self._record_task_acceptance(task, request.user)
+        return Response(self.get_serializer(task).data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):

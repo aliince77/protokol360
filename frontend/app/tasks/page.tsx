@@ -4,6 +4,7 @@ import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   MessageSquare,
@@ -36,6 +37,7 @@ import { TaskCommentsDialog } from "@/components/tasks/task-comments-dialog";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { isAuthenticated } from "@/lib/auth";
 import {
+  acceptTask,
   cancelTask,
   createTask,
   getTaskAssignees,
@@ -295,6 +297,23 @@ export default function TasksPage() {
     }
   }
 
+  async function handleAcceptTask(task: Task) {
+    setUpdatingStatusTaskId(task.id);
+    setErrorMessage("");
+    try {
+      const updated = await acceptTask(task.id);
+      setTasks((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+    } catch (error) {
+      setErrorMessage(
+        getErrorMessage(error, "Görev kabul edilemedi.")
+      );
+    } finally {
+      setUpdatingStatusTaskId(null);
+    }
+  }
+
   function handleCommentAdded(taskId: number) {
     setTasks((prev) =>
       prev.map((item) =>
@@ -515,9 +534,34 @@ export default function TasksPage() {
                             {getStatusLabel(task.status)}
                           </span>
                         )}
+                        {task.accepted_at && (
+                          <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                            {task.accepted_by_name ?? "Kullanıcı"} tarafından kabul edildi (
+                            {new Date(task.accepted_at).toLocaleString("tr-TR", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                            )
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
+                          {task.status === "pending" && isAssignedToCurrentUser && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={updatingStatusTaskId === task.id}
+                              onClick={() => void handleAcceptTask(task)}
+                              className="mr-1 h-7 gap-1 border-teal-300 bg-teal-50/70 px-2.5 text-xs font-semibold text-[#16877F] hover:bg-teal-100"
+                            >
+                              <Check className="size-3.5" aria-hidden="true" />
+                              Görevi Kabul Et
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="ghost"

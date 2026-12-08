@@ -47,6 +47,9 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   due_date: string | null;
+  accepted_at: string | null;
+  accepted_by: number | null;
+  accepted_by_name: string | null;
   comments_count: number;
   created_at: string;
   updated_at: string;
@@ -105,6 +108,11 @@ export async function updateTaskStatus(
 
 export async function cancelTask(id: number): Promise<Task> {
   const response = await api.post<Task>(`/tasks/${id}/cancel/`);
+  return response.data;
+}
+
+export async function acceptTask(id: number): Promise<Task> {
+  const response = await api.post<Task>(`/tasks/${id}/accept/`);
   return response.data;
 }
 
