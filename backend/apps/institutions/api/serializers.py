@@ -1,4 +1,5 @@
 import io
+import logging
 import os
 import secrets
 from PIL import Image, ImageOps
@@ -7,6 +8,8 @@ from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.db import transaction
 from rest_framework import serializers
+
+logger = logging.getLogger(__name__)
 
 from apps.accounts.formatting import (
     format_tr_phone,
@@ -80,6 +83,12 @@ class InstitutionSerializer(serializers.ModelSerializer):
         return value
 
     def _find_institution_role_user(self, institution: Institution, role: str):
+        prefetched = getattr(institution, "prefetched_role_users", None)
+        if prefetched is not None:
+            for candidate in prefetched:
+                if any(group.name == role for group in candidate.groups.all()):
+                    return candidate
+            return None
         return (
             User.objects.filter(institution=institution, groups__name=role)
             .order_by("-is_active", "id")
@@ -110,6 +119,9 @@ class InstitutionSerializer(serializers.ModelSerializer):
                 data.get(f"{prefix}_phone") or role_user.mobile_phone
             )
             data[f"{prefix}_email"] = role_user.email or role_user.username
+        email_warnings = getattr(self, "_email_warnings", None)
+        if email_warnings:
+            data["email_warnings"] = list(email_warnings)
         return data
 
     def validate(self, attrs):
@@ -189,7 +201,11 @@ class InstitutionSerializer(serializers.ModelSerializer):
             )
             conflict_qs = User.objects.filter(username=email_val)
             if existing_user is not None:
-                conflict_qs = conflict_qs.exclude(pk=existing_user.pk)
+                existing_email = (
+                    existing_user.email or existing_user.username
+                ).strip().lower()
+                if existing_email == email_val:
+                    conflict_qs = conflict_qs.exclude(pk=existing_user.pk)
             if conflict_qs.exists():
                 raise serializers.ValidationError(
                     {field_name: f"Bu {label} e-postası zaten sistemde kayıtlı."}
@@ -223,24 +239,35 @@ class InstitutionSerializer(serializers.ModelSerializer):
         account.save()
         assign_application_role(account, role)
 
-        send_mail(
-            subject=f"Protokol360 {role} Hesap Bilgileriniz",
-            message=(
-                f"Merhaba {account.get_full_name() or email},\n\n"
-                f"{institution.name} için {role} hesabınız oluşturuldu.\n"
-                f"Kullanıcı adı (E-posta): {account.username}\n"
-                f"Geçici şifre: {temp_password}\n\n"
-                "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
-            ),
-            from_email=getattr(
-                settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-            ),
-            recipient_list=[email],
-            fail_silently=True,
-        )
+        try:
+            send_mail(
+                subject=f"Protokol360 {role} Hesap Bilgileriniz",
+                message=(
+                    f"Merhaba {account.get_full_name() or email},\n\n"
+                    f"{institution.name} için {role} hesabınız oluşturuldu.\n"
+                    f"Kullanıcı adı (E-posta): {account.username}\n"
+                    f"Geçici şifre: {temp_password}\n\n"
+                    "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                ),
+                from_email=getattr(
+                    settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+                ),
+                recipient_list=[email],
+                fail_silently=False,
+            )
+        except Exception as exc:
+            logger.warning("Failed to send onboarding email to %s: %s", email, exc)
+            warnings = getattr(self, "_email_warnings", None)
+            if warnings is None:
+                warnings = []
+                self._email_warnings = warnings
+            warnings.append(
+                f"{email} adresine bilgilendirme e-postası gönderilemedi; Kullanıcılar ekranından daveti yeniden gönderebilirsiniz."
+            )
 
     @transaction.atomic
     def create(self, validated_data):
+        self._email_warnings = []
         manager_password = (validated_data.pop("manager_password", "") or "").strip()
         sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
         institution = super().create(validated_data)
@@ -299,17 +326,30 @@ class InstitutionSerializer(serializers.ModelSerializer):
             )
             return
 
+        existing_email = (
+            existing_user.email or existing_user.username
+        ).strip().lower()
+        if existing_email != email.strip().lower():
+            existing_user.is_active = False
+            existing_user.save(update_fields=["is_active"])
+            self._create_institution_user(
+                institution=institution,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                title=title,
+                phone=phone,
+                raw_password=raw_password,
+                role=role,
+            )
+            return
+
         existing_user.first_name = first_name
         existing_user.last_name = last_name
         existing_user.title = title
         existing_user.mobile_phone = phone
-        existing_user.email = email
-        if "@" in existing_user.username or existing_user.username != email:
-            existing_user.username = email
         existing_user.save(
             update_fields=[
-                "username",
-                "email",
                 "first_name",
                 "last_name",
                 "title",
@@ -319,6 +359,7 @@ class InstitutionSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        self._email_warnings = []
         manager_password = (validated_data.pop("manager_password", "") or "").strip()
         sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
         institution = super().update(instance, validated_data)

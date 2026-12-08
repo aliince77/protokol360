@@ -23,6 +23,7 @@ import {
   setupTotp,
   updateEmailOtpPreference,
   uploadInstitutionLogo,
+  canManageUsersRole,
   type TotpSetupResponse,
   type TwoFactorStatus,
 } from "@/services/users";
@@ -55,10 +56,7 @@ export default function SettingsPage() {
   const [copiedSecret, setCopiedSecret] = useState(false);
 
   const canManageInstitutionLogo =
-    Boolean(user?.institution_id) &&
-    (user?.role === "Kurum Yöneticisi" ||
-      user?.role === "Kurum Sistem Admini" ||
-      user?.role === "Sistem Yöneticisi");
+    Boolean(user?.institution_id) && canManageUsersRole(user?.role);
 
   async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

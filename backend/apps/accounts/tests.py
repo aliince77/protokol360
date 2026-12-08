@@ -342,3 +342,24 @@ class AccountApiTests(APITestCase):
         self.assertEqual(res.data["office_location"], "Kat 2, Oda 204")
         self.assertEqual(res.data["address"], "Menteşe / Muğla")
         self.assertEqual(res.data["emergency_contact_name"], "Mehmet Kaya")
+
+    def test_resend_invite_generates_new_temp_password_and_emails_user(self):
+        target = User.objects.create_user(
+            username="davet@kurum.gov.tr",
+            email="davet@kurum.gov.tr",
+            password="OldPassword123!",
+            institution=self.institution,
+            must_change_password=False,
+        )
+        assign_application_role(target, VIEWER)
+
+        self.client.force_authenticate(user=self.admin)
+        mail.outbox.clear()
+
+        res = self.client.post(f"/api/v1/accounts/users/{target.pk}/resend-invite/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        target.refresh_from_db()
+        self.assertTrue(target.must_change_password)
+        self.assertFalse(target.check_password("OldPassword123!"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("davet@kurum.gov.tr", mail.outbox[0].to)

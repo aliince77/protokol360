@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, FileSpreadsheet, Pencil, Printer, Search, UserPlus, UsersRound } from "lucide-react";
+import { Download, FileSpreadsheet, Mail, Pencil, Printer, Search, UserPlus, UsersRound } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,12 @@ import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
 import { type ExportFormat } from "@/services/auditlogs";
 import {
   APPLICATION_ROLES,
+  canManageUsersRole,
   createManagedUser,
   downloadUsersReport,
   getManagedUsersPage,
+  isSystemAdminRole,
+  resendUserInvite,
   updateManagedUser,
   type ApplicationRole,
   type ManagedUser,
@@ -105,11 +108,8 @@ export default function UsersPage() {
   const [editPassword, setEditPassword] = useState("");
   const [isEditSaving, setIsEditSaving] = useState(false);
   const [editError, setEditError] = useState("");
-  const canManageUsers =
-    user?.role === "Sistem Yöneticisi" ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini";
-  const isSystemAdmin = user?.role === "Sistem Yöneticisi";
+  const canManageUsers = canManageUsersRole(user?.role);
+  const isSystemAdmin = isSystemAdminRole(user?.role);
   const createAvailableRoles = useMemo<ApplicationRole[]>(
     () =>
       isSystemAdmin
@@ -283,6 +283,29 @@ export default function UsersPage() {
       setErrorMessage(
         getErrorMessage(error, "Kullanıcı durumu güncellenemedi.")
       );
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  async function handleResendInvite(managedUser: ManagedUser) {
+    setUpdatingId(managedUser.id);
+    setErrorMessage("");
+    try {
+      const res = await resendUserInvite(managedUser.id);
+      setUsers((current) =>
+        current.map((item) =>
+          item.id === managedUser.id
+            ? { ...item, must_change_password: true }
+            : item
+        )
+      );
+      setStatusMessage(
+        `${res.email} adresine yeni geçici şifre gönderildi.`,
+        "success"
+      );
+    } catch (error: unknown) {
+      setErrorMessage(getErrorMessage(error, "Davet e-postası gönderilemedi."));
     } finally {
       setUpdatingId(null);
     }
@@ -662,15 +685,23 @@ export default function UsersPage() {
                       </select>
                     </TableCell>
                     <TableCell>
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          managedUser.is_active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {managedUser.is_active ? "Aktif" : "Pasif"}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            managedUser.is_active
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {managedUser.is_active ? "Aktif" : "Pasif"}
+                        </span>
+                        {managedUser.is_active &&
+                          managedUser.must_change_password && (
+                            <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                              İlk giriş bekliyor
+                            </span>
+                          )}
+                      </div>
                     </TableCell>
                     <TableCell className="px-6 py-3">
                       <div className="flex justify-end gap-2">
@@ -686,6 +717,18 @@ export default function UsersPage() {
                               Kaydet
                             </Button>
                           )}
+                        {managedUser.is_active && Boolean(managedUser.email) && (
+                          <Button
+                            disabled={updatingId === managedUser.id}
+                            onClick={() => void handleResendInvite(managedUser)}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                            title="Geçici şifre / davet e-postası gönder"
+                          >
+                            <Mail className="size-4" />
+                          </Button>
+                        )}
                         <Button
                           disabled={updatingId === managedUser.id}
                           onClick={() => openEditDialog(managedUser)}

@@ -3,6 +3,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { canManageOperationsRole } from "@/services/users";
 import {
   CheckCircle2,
   Pencil,
@@ -111,11 +112,7 @@ export default function CallsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
-  const canManage =
-    user?.role === "Sistem Yöneticisi" ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini" ||
-    user?.role === "Özel Kalem";
+  const canManage = canManageOperationsRole(user?.role);
 
   const refreshCalls = useCallback(async () => {
     const res = await getCallsPage({

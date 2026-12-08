@@ -231,11 +231,15 @@ export default function InstitutionsPage() {
     };
 
     try {
-      if (editingInstitution) {
-        await updateInstitution(editingInstitution.id, payload);
+      const saved = editingInstitution
+        ? await updateInstitution(editingInstitution.id, payload)
+        : await createInstitution(payload);
+
+      if (saved.email_warnings?.length) {
+        setStatusMessage(saved.email_warnings.join(" "), "error");
+      } else if (editingInstitution) {
         setStatusMessage("Kurum bilgileri güncellendi.", "success");
       } else {
-        await createInstitution(payload);
         setStatusMessage(
           sysadminEmail.trim()
             ? "Kurum oluşturuldu; Kurum Yöneticisi ve Kurum Sistem Admini hesapları e-posta ile bildirildi."

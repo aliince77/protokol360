@@ -5,22 +5,15 @@ import {
   type PaginatedResponse,
 } from "@/lib/pagination";
 
-export const APPLICATION_ROLES = [
-  "Sistem Yöneticisi",
-  "Kurum Yöneticisi",
-  "Kurum Sistem Admini",
-  "Özel Kalem",
-  "Personel",
-  "Görüntüleyici",
-] as const;
-
-export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
-
-export function isInstitutionAdminRole(
-  role: ApplicationRole | null | undefined
-): boolean {
-  return role === "Kurum Yöneticisi" || role === "Kurum Sistem Admini";
-}
+export {
+  APPLICATION_ROLES,
+  canManageOperationsRole,
+  canManageUsersRole,
+  isInstitutionAdminRole,
+  isSystemAdminRole,
+  type ApplicationRole,
+} from "@/lib/rbac";
+import { type ApplicationRole } from "@/lib/rbac";
 
 export interface CurrentUser {
   id: number;
@@ -128,6 +121,16 @@ export async function getManagedUsersPage(params?: {
   const response = await api.get<PaginatedResponse<ManagedUser>>(
     "/accounts/users/",
     { params }
+  );
+  return response.data;
+}
+
+export async function resendUserInvite(userId: number): Promise<{
+  detail: string;
+  email: string;
+}> {
+  const response = await api.post<{ detail: string; email: string }>(
+    `/accounts/users/${userId}/resend-invite/`
   );
   return response.data;
 }

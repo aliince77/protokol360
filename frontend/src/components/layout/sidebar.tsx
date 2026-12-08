@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canManageUsersRole, isSystemAdminRole } from "@/services/users";
 import { useCurrentUser } from "./current-user-context";
 import {
   Sheet,
@@ -124,11 +125,8 @@ const sections: NavigationSection[] = [
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { user } = useCurrentUser();
-  const isSystemAdmin = user?.role === "Sistem Yöneticisi";
-  const canManageUsers =
-    isSystemAdmin ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini";
+  const isSystemAdmin = isSystemAdminRole(user?.role);
+  const canManageUsers = canManageUsersRole(user?.role);
 
   return (
     <div className="flex h-full flex-col bg-white">

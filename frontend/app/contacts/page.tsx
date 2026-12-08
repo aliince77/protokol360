@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog";
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import { useCurrentUser } from "@/components/layout/current-user-context";
+import { canManageOperationsRole } from "@/services/users";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -76,12 +77,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 export default function ContactsPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
-  const canManageContacts = [
-    "Sistem Yöneticisi",
-    "Kurum Yöneticisi",
-    "Kurum Sistem Admini",
-    "Özel Kalem",
-  ].includes(user?.role ?? "");
+  const canManageContacts = canManageOperationsRole(user?.role);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);

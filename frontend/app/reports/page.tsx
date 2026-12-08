@@ -15,6 +15,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
+import { canManageUsersRole, isSystemAdminRole } from "@/services/users";
 import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
 import {
@@ -187,11 +188,8 @@ export default function ReportsPage() {
   const { user, isLoading: isUserLoading } = useCurrentUser();
   const { setPageSummary, setStatusMessage } = useStatusBar();
 
-  const isSystemAdmin = user?.role === "Sistem Yöneticisi";
-  const isManager =
-    isSystemAdmin ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini";
+  const isSystemAdmin = isSystemAdminRole(user?.role);
+  const isManager = canManageUsersRole(user?.role);
 
   const [activeTab, setActiveTab] = useState<ReportTab>("operational");
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);

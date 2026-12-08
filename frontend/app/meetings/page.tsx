@@ -3,6 +3,7 @@
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
   CalendarDays,
   Clock3,
@@ -137,13 +138,8 @@ export default function MeetingsPage() {
   const [formInstance, setFormInstance] = useState(0);
   const [selectedMeeting, setSelectedMeeting] = useState<Meeting | null>(null);
   const [meetingToCancel, setMeetingToCancel] = useState<Meeting | null>(null);
-  const canManageMeetings = [
-    "Sistem Yöneticisi",
-    "Kurum Yöneticisi",
-    "Kurum Sistem Admini",
-    "Özel Kalem",
-  ].includes(user?.role ?? "");
-  const isSystemAdmin = user?.role === "Sistem Yöneticisi";
+  const canManageMeetings = canManageOperationsRole(user?.role);
+  const isSystemAdmin = isSystemAdminRole(user?.role);
 
   useEffect(() => {
     if (!isAuthenticated()) {

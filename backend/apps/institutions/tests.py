@@ -1,4 +1,5 @@
 import io
+from unittest.mock import patch
 from PIL import Image
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -231,6 +232,54 @@ class InstitutionApiTests(APITestCase):
         self.assertTrue(created_sysadmin.must_change_password)
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("mehmet.kaya@example.gov.tr", mail.outbox[0].to)
+
+    def test_manager_handover_deactivates_previous_manager_and_creates_new(self):
+        self.client.force_authenticate(user=self.system_admin)
+        mail.outbox.clear()
+
+        patch_res = self.client.patch(
+            f"/api/v1/institutions/{self.institution_a.pk}/",
+            {
+                "manager_first_name": "Yeni",
+                "manager_last_name": "Yönetici",
+                "manager_phone": "05559998877",
+                "manager_email": "yeni.yonetici@example.gov.tr",
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+
+        self.institution_admin.refresh_from_db()
+        self.assertFalse(self.institution_admin.is_active)
+
+        new_manager = User.objects.get(email="yeni.yonetici@example.gov.tr")
+        self.assertTrue(new_manager.is_active)
+        self.assertTrue(new_manager.must_change_password)
+        self.assertEqual(get_application_role(new_manager), INSTITUTION_ADMIN)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("yeni.yonetici@example.gov.tr", mail.outbox[0].to)
+
+    @patch(
+        "apps.institutions.api.serializers.send_mail",
+        side_effect=RuntimeError("SMTP down"),
+    )
+    def test_mail_failure_returns_email_warnings_without_failing_creation(self, _mock_mail):
+        self.client.force_authenticate(user=self.system_admin)
+
+        res = self.client.post(
+            "/api/v1/institutions/",
+            {
+                "name": "Mail Uyarı Kurumu",
+                "manager_first_name": "Ali",
+                "manager_last_name": "Veli",
+                "manager_phone": "05320001122",
+                "manager_email": "ali.veli@example.gov.tr",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertIn("email_warnings", res.data)
+        self.assertTrue(len(res.data["email_warnings"]) >= 1)
 
     def test_institution_system_admin_has_institution_management_permissions(self):
         sysadmin = User.objects.create_user(

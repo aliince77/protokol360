@@ -13,6 +13,7 @@ import {
   StickyNote,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { canManageOperationsRole } from "@/services/users";
 import {
   Card,
   CardContent,
@@ -136,11 +137,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [isSavingTask, setIsSavingTask] = useState(false);
   const [taskError, setTaskError] = useState("");
 
-  const canManageAgenda =
-    user?.role === "Sistem Yöneticisi" ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini" ||
-    user?.role === "Özel Kalem";
+  const canManageAgenda = canManageOperationsRole(user?.role);
   const showInstitutionSelect =
     user?.role === "Sistem Yöneticisi" && !user?.institution_id;
 

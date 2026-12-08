@@ -4,6 +4,7 @@ import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { canManageOperationsRole } from "@/services/users";
 import {
   BellRing,
   CalendarDays,
@@ -104,11 +105,7 @@ export default function DashboardPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
-  const isManager =
-    user?.role === "Sistem Yöneticisi" ||
-    user?.role === "Kurum Yöneticisi" ||
-    user?.role === "Kurum Sistem Admini" ||
-    user?.role === "Özel Kalem";
+  const isManager = canManageOperationsRole(user?.role);
   const canManageReminders = Boolean(user);
 
   useEffect(() => {

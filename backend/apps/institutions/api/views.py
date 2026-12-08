@@ -1,3 +1,4 @@
+from django.db.models import Prefetch
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -5,6 +6,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
+from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageInstitutions,
     INSTITUTION_ADMIN,
@@ -83,7 +85,18 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        queryset = super().get_queryset()
+        queryset = super().get_queryset().prefetch_related(
+            Prefetch(
+                "users",
+                queryset=User.objects.filter(
+                    groups__name__in=[INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN]
+                )
+                .prefetch_related("groups")
+                .order_by("-is_active", "id")
+                .distinct(),
+                to_attr="prefetched_role_users",
+            )
+        )
         if not is_system_admin(self.request.user):
             if not self.request.user.institution_id:
                 return queryset.none()

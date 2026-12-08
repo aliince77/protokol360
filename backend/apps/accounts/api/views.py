@@ -1,5 +1,10 @@
+import secrets
+
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.mail import send_mail
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -378,6 +383,60 @@ class UserManagementViewSet(viewsets.ModelViewSet):
             )
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+
+    @action(detail=True, methods=["post"], url_path="resend-invite")
+    def resend_invite(self, request, pk=None):
+        target_user = self.get_object()
+        if not target_user.is_active:
+            raise ValidationError(
+                {"detail": "Pasif kullanıcıya davet gönderilemez."}
+            )
+        recipient = (target_user.email or "").strip()
+        if not recipient:
+            raise ValidationError(
+                {"detail": "Kullanıcının e-posta adresi tanımlı değil."}
+            )
+
+        temp_password = f"P360!{secrets.token_urlsafe(8)}"
+        role_label = get_application_role(target_user) or "Kullanıcı"
+        institution_name = (
+            target_user.institution.name if target_user.institution else "Protokol360"
+        )
+
+        with transaction.atomic():
+            target_user.set_password(temp_password)
+            target_user.must_change_password = True
+            target_user.save(update_fields=["password", "must_change_password"])
+            try:
+                send_mail(
+                    subject="Protokol360 Hesap Daveti ve Geçici Şifre",
+                    message=(
+                        f"Merhaba {target_user.get_full_name() or recipient},\n\n"
+                        f"{institution_name} ({role_label}) hesabınız için yeni geçici şifreniz oluşturuldu.\n"
+                        f"Kullanıcı adı (E-posta): {target_user.username}\n"
+                        f"Geçici şifre: {temp_password}\n\n"
+                        "Güvenliğiniz için giriş yaptıktan sonra şifrenizi değiştirmeniz istenecektir."
+                    ),
+                    from_email=getattr(
+                        settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+                    ),
+                    recipient_list=[recipient],
+                    fail_silently=False,
+                )
+            except Exception as exc:
+                raise ValidationError(
+                    {
+                        "detail": "E-posta gönderilemedi. Lütfen SMTP ayarlarını kontrol edin."
+                    }
+                ) from exc
+
+        return Response(
+            {
+                "detail": "Yeni geçici şifre e-posta ile gönderildi.",
+                "email": recipient,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=["get"], url_path="export")
     def export(self, request):

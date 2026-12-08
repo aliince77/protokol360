@@ -21,6 +21,7 @@ export interface Institution {
   sysadmin_title: string;
   sysadmin_phone: string;
   sysadmin_email: string;
+  email_warnings?: string[];
   is_active: boolean;
   created_at: string;
   updated_at: string;

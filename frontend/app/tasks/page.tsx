@@ -3,6 +3,7 @@
 import axios from "axios";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { canManageOperationsRole } from "@/services/users";
 import {
   Check,
   CheckCircle2,
@@ -151,11 +152,7 @@ export default function TasksPage() {
     null
   );
 
-  const canManageTasks =
-    currentUser?.role === "Sistem Yöneticisi" ||
-    currentUser?.role === "Kurum Yöneticisi" ||
-    currentUser?.role === "Kurum Sistem Admini" ||
-    currentUser?.role === "Özel Kalem";
+  const canManageTasks = canManageOperationsRole(currentUser?.role);
 
   useEffect(() => {
     if (!isAuthenticated()) {
