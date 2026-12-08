@@ -1,10 +1,14 @@
+from django.db import transaction
 from django.db.models import Prefetch
-from rest_framework import filters, status, viewsets
+from django.utils import timezone
+from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import SAFE_METHODS
+from rest_framework.permissions import AllowAny, SAFE_METHODS
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.rbac import (
@@ -12,15 +16,20 @@ from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
     INSTITUTION_SYSTEM_ADMIN,
     IsApplicationUser,
+    SYSTEM_ADMIN,
     get_application_role,
     is_system_admin,
 )
 from apps.auditlogs.exporters import build_tabular_export_response
 from apps.institutions.api.serializers import (
+    InstitutionRequestSerializer,
     InstitutionSerializer,
+    PublicInstitutionRequestSerializer,
+    provision_institution_user,
     resize_institution_logo,
 )
-from apps.institutions.models import Institution
+from apps.institutions.models import Institution, InstitutionRequest
+from apps.notifications.models import Notification
 
 
 class InstitutionViewSet(viewsets.ModelViewSet):
@@ -139,3 +148,137 @@ class InstitutionViewSet(viewsets.ModelViewSet):
             headers=headers,
             rows=rows,
         )
+
+
+class PublicInstitutionRequestCreateView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = PublicInstitutionRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        req_obj = serializer.save()
+
+        sys_admins = list(
+            User.objects.filter(groups__name=SYSTEM_ADMIN, is_active=True)
+            .values_list("id", flat=True)
+            .distinct()
+        )
+        if sys_admins:
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient_id=uid,
+                        title="Yeni Kurum / Üyelik Talebi",
+                        message=(
+                            f"{req_obj.organization_name} ({req_obj.contact_first_name} "
+                            f"{req_obj.contact_last_name}) kullanım başvurusu yaptı."
+                        ),
+                        link="/institutions",
+                    )
+                    for uid in sys_admins
+                ]
+            )
+
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class InstitutionRequestViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = InstitutionRequestSerializer
+    queryset = InstitutionRequest.objects.select_related(
+        "created_institution", "reviewed_by"
+    ).all()
+
+    def get_permissions(self):
+        return [IsApplicationUser(), CanManageInstitutions()]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        status_param = (self.request.query_params.get("status") or "").strip().lower()
+        if status_param in {"pending", "approved", "rejected"}:
+            queryset = queryset.filter(status=status_param)
+        return queryset
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def approve(self, request, pk=None):
+        req_obj = self.get_object()
+        if req_obj.status != "pending":
+            raise ValidationError(
+                {"status": "Yalnızca beklemedeki başvurular onaylanabilir."}
+            )
+        if Institution.objects.filter(name=req_obj.organization_name).exists():
+            raise ValidationError(
+                {"organization_name": "Bu kurum adı sistemde zaten kayıtlı."}
+            )
+        if User.objects.filter(username=req_obj.contact_email).exists():
+            raise ValidationError(
+                {"contact_email": "Bu yönetici e-postası sistemde zaten kayıtlı."}
+            )
+
+        institution = Institution.objects.create(
+            name=req_obj.organization_name,
+            short_name=req_obj.short_name,
+            phone=req_obj.phone,
+            landline_1=req_obj.landline,
+            email=req_obj.organization_email,
+            address=req_obj.address,
+            is_active=True,
+        )
+        email_warnings = provision_institution_user(
+            institution=institution,
+            email=req_obj.contact_email,
+            first_name=req_obj.contact_first_name,
+            last_name=req_obj.contact_last_name,
+            title=req_obj.contact_title,
+            phone=req_obj.contact_phone,
+            raw_password="",
+            role=INSTITUTION_ADMIN,
+        )
+
+        req_obj.status = "approved"
+        req_obj.created_institution = institution
+        req_obj.reviewed_by = request.user
+        req_obj.reviewed_at = timezone.now()
+        req_obj.save(
+            update_fields=[
+                "status",
+                "created_institution",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
+        data = self.get_serializer(req_obj).data
+        if email_warnings:
+            data["email_warnings"] = email_warnings
+        return Response(data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def reject(self, request, pk=None):
+        req_obj = self.get_object()
+        if req_obj.status != "pending":
+            raise ValidationError(
+                {"status": "Yalnızca beklemedeki başvurular reddedilebilir."}
+            )
+        reason = (request.data.get("rejection_reason") or "").strip()
+        req_obj.status = "rejected"
+        req_obj.rejection_reason = reason
+        req_obj.reviewed_by = request.user
+        req_obj.reviewed_at = timezone.now()
+        req_obj.save(
+            update_fields=[
+                "status",
+                "rejection_reason",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
+        return Response(self.get_serializer(req_obj).data, status=status.HTTP_200_OK)

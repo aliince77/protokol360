@@ -124,6 +124,59 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(upload_res.status_code, status.HTTP_200_OK)
         self.assertIsNotNone(upload_res.data["institution_logo"])
 
+    def test_public_institution_request_and_system_admin_approval(self):
+        self.client.credentials()
+        mail.outbox.clear()
+
+        # Public user submits a membership/institution application
+        pub_res = self.client.post(
+            "/api/v1/institutions/requests/public/",
+            {
+                "applicant_type": "institution",
+                "organization_name": "Bodrum Kaymakamlığı",
+                "short_name": "Bodrum",
+                "phone": "05324445566",
+                "landline": "02523161001",
+                "organization_email": "bodrum@example.gov.tr",
+                "contact_first_name": "Murat",
+                "contact_last_name": "Özdemir",
+                "contact_title": "Kaymakam",
+                "contact_phone": "05337778899",
+                "contact_email": "murat.ozdemir@example.gov.tr",
+                "notes": "Kurum içi görev takibi için başvuru.",
+            },
+            format="json",
+        )
+        self.assertEqual(pub_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(pub_res.data["status"], "pending")
+        req_id = pub_res.data["id"]
+
+        # Non-system-admin cannot list or approve requests
+        self.client.force_authenticate(user=self.institution_admin)
+        self.assertEqual(
+            self.client.get("/api/v1/institutions/requests/").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # System admin lists pending requests and approves
+        self.client.force_authenticate(user=self.system_admin)
+        list_res = self.client.get("/api/v1/institutions/requests/?status=pending")
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_res.data["count"], 1)
+
+        approve_res = self.client.post(
+            f"/api/v1/institutions/requests/{req_id}/approve/"
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(approve_res.data["status"], "approved")
+        self.assertIsNotNone(approve_res.data["created_institution"])
+
+        created_user = User.objects.get(email="murat.ozdemir@example.gov.tr")
+        self.assertEqual(get_application_role(created_user), INSTITUTION_ADMIN)
+        self.assertTrue(created_user.must_change_password)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)
+
         self.institution_a.refresh_from_db()
         with Image.open(self.institution_a.logo.path) as saved_img:
             self.assertLessEqual(saved_img.width, 256)
@@ -317,3 +370,56 @@ class InstitutionApiTests(APITestCase):
         )
         self.assertEqual(upload_res.status_code, status.HTTP_200_OK)
         self.assertIsNotNone(upload_res.data["institution_logo"])
+
+    def test_public_institution_request_and_system_admin_approval(self):
+        self.client.credentials()
+        mail.outbox.clear()
+
+        # Public user submits a membership/institution application
+        pub_res = self.client.post(
+            "/api/v1/institutions/requests/public/",
+            {
+                "applicant_type": "institution",
+                "organization_name": "Bodrum Kaymakamlığı",
+                "short_name": "Bodrum",
+                "phone": "05324445566",
+                "landline": "02523161001",
+                "organization_email": "bodrum@example.gov.tr",
+                "contact_first_name": "Murat",
+                "contact_last_name": "Özdemir",
+                "contact_title": "Kaymakam",
+                "contact_phone": "05337778899",
+                "contact_email": "murat.ozdemir@example.gov.tr",
+                "notes": "Kurum içi görev takibi için başvuru.",
+            },
+            format="json",
+        )
+        self.assertEqual(pub_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(pub_res.data["status"], "pending")
+        req_id = pub_res.data["id"]
+
+        # Non-system-admin cannot list or approve requests
+        self.client.force_authenticate(user=self.institution_admin)
+        self.assertEqual(
+            self.client.get("/api/v1/institutions/requests/").status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
+
+        # System admin lists pending requests and approves
+        self.client.force_authenticate(user=self.system_admin)
+        list_res = self.client.get("/api/v1/institutions/requests/?status=pending")
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(list_res.data["count"], 1)
+
+        approve_res = self.client.post(
+            f"/api/v1/institutions/requests/{req_id}/approve/"
+        )
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(approve_res.data["status"], "approved")
+        self.assertIsNotNone(approve_res.data["created_institution"])
+
+        created_user = User.objects.get(email="murat.ozdemir@example.gov.tr")
+        self.assertEqual(get_application_role(created_user), INSTITUTION_ADMIN)
+        self.assertTrue(created_user.must_change_password)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)

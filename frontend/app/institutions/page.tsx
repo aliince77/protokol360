@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InstitutionFormDialog } from "@/components/institutions/institution-form-dialog";
+import { InstitutionRequestsPanel } from "@/components/institutions/institution-requests-panel";
 import { SystemAnnouncementDialog } from "@/components/institutions/system-announcement-dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
@@ -405,6 +406,12 @@ export default function InstitutionsPage() {
           )}
         </div>
       </div>
+
+      {isSystemAdmin && (
+        <InstitutionRequestsPanel
+          onApproved={() => void refreshInstitutions()}
+        />
+      )}
 
       <Card>
         <CardHeader className="pb-3">

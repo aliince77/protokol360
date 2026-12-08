@@ -96,3 +96,97 @@ export async function downloadInstitutionsReport(
     format
   );
 }
+
+export type ApplicantType = "institution" | "company" | "individual";
+export type InstitutionRequestStatus = "pending" | "approved" | "rejected";
+
+export interface PublicInstitutionRequestPayload {
+  applicant_type: ApplicantType;
+  organization_name: string;
+  short_name?: string;
+  phone?: string;
+  landline?: string;
+  organization_email?: string;
+  address?: string;
+  contact_first_name: string;
+  contact_last_name: string;
+  contact_title?: string;
+  contact_phone: string;
+  contact_email: string;
+  notes?: string;
+}
+
+export interface InstitutionRequest {
+  id: number;
+  applicant_type: ApplicantType;
+  applicant_type_label: string;
+  organization_name: string;
+  short_name: string;
+  phone: string;
+  landline: string;
+  organization_email: string;
+  address: string;
+  contact_first_name: string;
+  contact_last_name: string;
+  contact_title: string;
+  contact_phone: string;
+  contact_email: string;
+  notes: string;
+  status: InstitutionRequestStatus;
+  status_label: string;
+  rejection_reason: string;
+  created_institution: number | null;
+  reviewed_by: number | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  email_warnings?: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export async function submitPublicInstitutionRequest(
+  payload: PublicInstitutionRequestPayload
+): Promise<InstitutionRequest> {
+  const response = await api.post<InstitutionRequest>(
+    "/institutions/requests/public/",
+    payload
+  );
+  return response.data;
+}
+
+export async function getInstitutionRequestsPage(params?: {
+  page?: number;
+  status?: InstitutionRequestStatus | "all";
+}): Promise<PaginatedResponse<InstitutionRequest>> {
+  const response = await api.get<PaginatedResponse<InstitutionRequest>>(
+    "/institutions/requests/",
+    {
+      params: {
+        page: params?.page,
+        status:
+          params?.status && params.status !== "all" ? params.status : undefined,
+      },
+    }
+  );
+  return response.data;
+}
+
+export async function approveInstitutionRequest(
+  id: number
+): Promise<InstitutionRequest> {
+  const response = await api.post<InstitutionRequest>(
+    `/institutions/requests/${id}/approve/`
+  );
+  return response.data;
+}
+
+export async function rejectInstitutionRequest(
+  id: number,
+  rejection_reason = ""
+): Promise<InstitutionRequest> {
+  const response = await api.post<InstitutionRequest>(
+    `/institutions/requests/${id}/reject/`,
+    { rejection_reason }
+  );
+  return response.data;
+}

@@ -22,7 +22,7 @@ from apps.accounts.rbac import (
     INSTITUTION_SYSTEM_ADMIN,
     assign_application_role,
 )
-from apps.institutions.models import Institution
+from apps.institutions.models import Institution, InstitutionRequest
 
 
 def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256)) -> ContentFile:
@@ -439,3 +439,165 @@ class InstitutionSerializer(serializers.ModelSerializer):
         if hasattr(institution, "prefetched_role_users"):
             delattr(institution, "prefetched_role_users")
         return institution
+
+
+def provision_institution_user(
+    *,
+    institution: Institution,
+    email: str,
+    first_name: str,
+    last_name: str,
+    title: str,
+    phone: str,
+    raw_password: str,
+    role: str,
+) -> list[str]:
+    """Create an institution user, assign role, and send onboarding email."""
+    temp_password = raw_password or f"P360!{secrets.token_urlsafe(8)}"
+    account = User(
+        username=email,
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        title=title,
+        mobile_phone=phone,
+        institution=institution,
+        must_change_password=True,
+    )
+    account.set_password(temp_password)
+    account.save()
+    assign_application_role(account, role)
+
+    warnings: list[str] = []
+    try:
+        send_mail(
+            subject=f"Protokol360 {role} Hesap Bilgileriniz",
+            message=(
+                f"Merhaba {account.get_full_name() or email},\n\n"
+                f"{institution.name} için {role} hesabınız oluşturuldu.\n"
+                f"Kullanıcı adı (E-posta): {account.username}\n"
+                f"Geçici şifre: {temp_password}\n\n"
+                "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+            ),
+            from_email=getattr(
+                settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+            ),
+            recipient_list=[email],
+            fail_silently=False,
+        )
+    except Exception as exc:
+        logger.warning("Failed to send onboarding email to %s: %s", email, exc)
+        warnings.append(
+            f"{email} adresine bilgilendirme e-postası gönderilemedi; Kullanıcılar ekranından daveti yeniden gönderebilirsiniz."
+        )
+    return warnings
+
+
+class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = InstitutionRequest
+        fields = (
+            "id",
+            "applicant_type",
+            "organization_name",
+            "short_name",
+            "phone",
+            "landline",
+            "organization_email",
+            "address",
+            "contact_first_name",
+            "contact_last_name",
+            "contact_title",
+            "contact_phone",
+            "contact_email",
+            "notes",
+            "status",
+            "created_at",
+        )
+        read_only_fields = ("id", "status", "created_at")
+
+    def validate(self, attrs):
+        attrs["organization_name"] = normalize_tr_upper(attrs["organization_name"])
+        if attrs.get("short_name"):
+            attrs["short_name"] = attrs["short_name"].strip()
+        for phone_field in ("phone", "landline", "contact_phone"):
+            if attrs.get(phone_field):
+                attrs[phone_field] = format_tr_phone(attrs[phone_field])
+        attrs["contact_first_name"] = normalize_tr_title(attrs["contact_first_name"])
+        attrs["contact_last_name"] = normalize_tr_upper(attrs["contact_last_name"])
+        if attrs.get("contact_title"):
+            attrs["contact_title"] = normalize_tr_title(attrs["contact_title"])
+        if attrs.get("organization_email"):
+            attrs["organization_email"] = attrs["organization_email"].strip().lower()
+        attrs["contact_email"] = attrs["contact_email"].strip().lower()
+
+        if Institution.objects.filter(name=attrs["organization_name"]).exists():
+            raise serializers.ValidationError(
+                {
+                    "organization_name": (
+                        "Bu kurum veya kuruluş adı sistemde zaten kayıtlı."
+                    )
+                }
+            )
+        if User.objects.filter(username=attrs["contact_email"]).exists():
+            raise serializers.ValidationError(
+                {
+                    "contact_email": (
+                        "Bu e-posta adresi ile sistemde zaten bir kullanıcı hesabı bulunuyor."
+                    )
+                }
+            )
+        if InstitutionRequest.objects.filter(
+            contact_email=attrs["contact_email"], status="pending"
+        ).exists():
+            raise serializers.ValidationError(
+                {
+                    "contact_email": (
+                        "Bu e-posta adresi için incelenmekte olan bir başvurunuz zaten var."
+                    )
+                }
+            )
+        return attrs
+
+
+class InstitutionRequestSerializer(serializers.ModelSerializer):
+    applicant_type_label = serializers.CharField(
+        source="get_applicant_type_display", read_only=True
+    )
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    reviewed_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = InstitutionRequest
+        fields = (
+            "id",
+            "applicant_type",
+            "applicant_type_label",
+            "organization_name",
+            "short_name",
+            "phone",
+            "landline",
+            "organization_email",
+            "address",
+            "contact_first_name",
+            "contact_last_name",
+            "contact_title",
+            "contact_phone",
+            "contact_email",
+            "notes",
+            "status",
+            "status_label",
+            "rejection_reason",
+            "created_institution",
+            "reviewed_by",
+            "reviewed_by_name",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_reviewed_by_name(self, obj):
+        if obj.reviewed_by is None:
+            return None
+        full = f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}".strip()
+        return full or obj.reviewed_by.username
