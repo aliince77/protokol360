@@ -8,6 +8,7 @@ import {
   isInstitutionAdminRole,
   isSystemAdminRole,
 } from "../rbac.ts";
+import { isThemeId, THEME_OPTIONS } from "../theme.ts";
 
 test("formatPhoneInput progressively formats GSM and landline numbers", () => {
   assert.equal(formatPhoneInput("0532"), "0 (532");
@@ -37,4 +38,14 @@ test("RBAC role helpers grant Kurum Sistem Admini parity with Kurum Yöneticisi"
   assert.equal(canManageOperationsRole("Özel Kalem"), true);
   assert.equal(canManageOperationsRole("Personel"), false);
   assert.equal(canManageOperationsRole(null), false);
+});
+
+test("theme options include light, dark, and 3 additional themes", () => {
+  assert.equal(THEME_OPTIONS.length, 5);
+  assert.equal(isThemeId("light"), true);
+  assert.equal(isThemeId("dark"), true);
+  assert.equal(isThemeId("ocean"), true);
+  assert.equal(isThemeId("emerald"), true);
+  assert.equal(isThemeId("amber"), true);
+  assert.equal(isThemeId("invalid-theme"), false);
 });

@@ -3,9 +3,10 @@
 import axios from "axios";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Building2, Check, Copy, ImagePlus, KeyRound, Mail, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { Building2, Check, Copy, ImagePlus, KeyRound, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
+import { useTheme } from "@/components/layout/theme-context";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -42,6 +43,7 @@ function extractError(error: unknown, fallback: string): string {
 export default function SettingsPage() {
   const { user, setUser } = useCurrentUser();
   const { setStatusMessage } = useStatusBar();
+  const { theme, setTheme, themes } = useTheme();
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [status, setStatus] = useState<TwoFactorStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -238,6 +240,66 @@ export default function SettingsPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-[#16877F]">
+                <Palette className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle className="text-base">Görünüm ve Tema</CardTitle>
+                <CardDescription className="mt-1">
+                  Çalışma alanınız için Açık, Koyu veya özel renk temalarından birini seçin.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {themes.map((item) => {
+                const isSelected = theme === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTheme(item.id)}
+                    aria-pressed={isSelected}
+                    className={`flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-all ${
+                      isSelected
+                        ? "border-[#16877F] ring-2 ring-[#16877F]/25"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div
+                      className="flex h-10 w-full items-center justify-between rounded-lg border border-slate-200/70 px-2.5"
+                      style={{ backgroundColor: item.swatchBg }}
+                    >
+                      <span
+                        className="h-4 w-8 rounded"
+                        style={{ backgroundColor: item.swatchCard }}
+                      />
+                      <span
+                        className="size-4 rounded-full"
+                        style={{ backgroundColor: item.swatchAccent }}
+                      />
+                    </div>
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="text-sm font-semibold">{item.label}</span>
+                      {isSelected && (
+                        <Check
+                          className="size-4 shrink-0 text-[#16877F]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500">{item.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <div className="flex items-center gap-3">

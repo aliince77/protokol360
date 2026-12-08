@@ -12,7 +12,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <CurrentUserProvider>
       <StatusBarProvider>
-        <div className="min-h-screen bg-slate-50">
+        <div className="min-h-screen bg-[var(--shell-bg)] transition-colors duration-200">
           <Sidebar />
           <div className="flex min-h-screen flex-col lg:pl-[276px]">
             <Header />

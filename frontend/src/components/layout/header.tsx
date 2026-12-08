@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Building2, CheckCheck, ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { Bell, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
+import { useTheme } from "./theme-context";
 import { clearAuthTokens } from "@/lib/auth";
 import {
   getNotifications,
@@ -26,6 +27,7 @@ import {
 export default function Header() {
   const router = useRouter();
   const { user, isLoading, error } = useCurrentUser();
+  const { theme, setTheme, themes } = useTheme();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -96,7 +98,50 @@ export default function Header() {
           </p>
         </div>
       </div>
-      <div className="ml-4 flex shrink-0 items-center gap-3">
+      <div className="ml-4 flex shrink-0 items-center gap-2 sm:gap-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label="Tema seç"
+              title="Tema seç"
+              className="size-10 rounded-xl text-slate-500"
+              size="icon"
+              variant="ghost"
+            >
+              <Palette aria-hidden="true" className="size-[18px]" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <DropdownMenuLabel className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Tema Seçimi
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {themes.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                onSelect={() => setTheme(item.id)}
+                className="flex items-center justify-between gap-3 py-2"
+              >
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex size-5 shrink-0 items-center justify-center rounded-full border border-slate-300/80"
+                    style={{ backgroundColor: item.swatchBg }}
+                  >
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ backgroundColor: item.swatchAccent }}
+                    />
+                  </span>
+                  <span className="text-sm font-medium">{item.label}</span>
+                </div>
+                {theme === item.id && (
+                  <Check className="size-4 text-[#16877F]" aria-hidden="true" />
+                )}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
