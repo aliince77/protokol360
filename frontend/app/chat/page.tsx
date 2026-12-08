@@ -1,0 +1,620 @@
+"use client";
+
+import axios from "axios";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  Megaphone,
+  MessageCircle,
+  Search,
+  Send,
+  Smile,
+  Users,
+} from "lucide-react";
+import { useCurrentUser } from "@/components/layout/current-user-context";
+import { useStatusBar } from "@/components/layout/status-context";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { isAuthenticated } from "@/lib/auth";
+import {
+  getChatMessages,
+  getChatPeers,
+  sendChatMessage,
+  type ChatMessage,
+  type ChatPeer,
+} from "@/services/chat";
+
+type ActiveTarget =
+  | { type: "broadcast" }
+  | { type: "peer"; peer: ChatPeer };
+
+const QUICK_TEMPLATES = [
+  "Şu an neredesiniz, makama ne zaman gelirsiniz? Bekleyen imzalar var.",
+  "Bu mesajı Kaymakam/Müdür beye acil iletebilir misiniz?",
+  "Anlaşıldı, teşekkürler.",
+] as const;
+
+const CHAT_EMOJIS = ["👍", "👏", "✅", "🙏", "👌", "🚀", "⏳", "⚠️", "📌", "😊"] as const;
+
+export default function ChatPage() {
+  const router = useRouter();
+  const { user } = useCurrentUser();
+  const { setStatusMessage } = useStatusBar();
+
+  const [peers, setPeers] = useState<ChatPeer[]>([]);
+  const [broadcastPreview, setBroadcastPreview] = useState("");
+  const [activeTarget, setActiveTarget] = useState<ActiveTarget>({
+    type: "broadcast",
+  });
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [search, setSearch] = useState("");
+  const [messageText, setMessageText] = useState("");
+  const [isUrgent, setIsUrgent] = useState(false);
+  const [showEmojis, setShowEmojis] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [mobileShowThread, setMobileShowThread] = useState(false);
+
+  const [isBulkOpen, setIsBulkOpen] = useState(false);
+  const [bulkRecipientIds, setBulkRecipientIds] = useState<number[]>([]);
+  const [bulkBody, setBulkBody] = useState("");
+  const [bulkUrgent, setBulkUrgent] = useState(false);
+  const [isBulkSending, setIsBulkSending] = useState(false);
+
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
+
+  const loadPeers = useCallback(async () => {
+    try {
+      const res = await getChatPeers();
+      setPeers(res.peers);
+      setBroadcastPreview(res.broadcast.last_message);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        router.replace("/auth/login");
+        return;
+      }
+      if (axios.isAxiosError(error) && error.response?.status === 403) {
+        setErrorMessage(
+          "Kurum içi mesajlaşma için hesabınıza bir kurum tanımlanmış olmalıdır."
+        );
+      }
+    }
+  }, [router]);
+
+  const loadMessages = useCallback(async (target: ActiveTarget) => {
+    try {
+      const data =
+        target.type === "broadcast"
+          ? await getChatMessages({ channel: "broadcast" })
+          : await getChatMessages({ peerId: target.peer.id });
+      setMessages(data);
+    } catch {
+      // Ignore silent polling errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace("/auth/login");
+      return;
+    }
+
+    let isMounted = true;
+
+    function syncChat() {
+      getChatPeers()
+        .then((res) => {
+          if (!isMounted) return;
+          setPeers(res.peers);
+          setBroadcastPreview(res.broadcast.last_message);
+        })
+        .catch((error: unknown) => {
+          if (!isMounted) return;
+          if (axios.isAxiosError(error) && error.response?.status === 401) {
+            router.replace("/auth/login");
+            return;
+          }
+          if (axios.isAxiosError(error) && error.response?.status === 403) {
+            setErrorMessage(
+              "Kurum içi mesajlaşma için hesabınıza bir kurum tanımlanmış olmalıdır."
+            );
+          }
+        });
+
+      const req =
+        activeTarget.type === "broadcast"
+          ? getChatMessages({ channel: "broadcast" })
+          : getChatMessages({ peerId: activeTarget.peer.id });
+      req
+        .then((data) => {
+          if (isMounted) {
+            setMessages(data);
+          }
+        })
+        .catch(() => {
+          // Ignore silent polling errors
+        });
+    }
+
+    syncChat();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        syncChat();
+      }
+    }, 3_000);
+
+    function handleWake() {
+      if (document.visibilityState === "visible") {
+        syncChat();
+      }
+    }
+    document.addEventListener("visibilitychange", handleWake);
+    return () => {
+      isMounted = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleWake);
+    };
+  }, [router, activeTarget]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
+  const filteredPeers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return peers;
+    return peers.filter(
+      (p) =>
+        (p.full_name ?? "").toLowerCase().includes(q) ||
+        p.username.toLowerCase().includes(q) ||
+        (p.title ?? "").toLowerCase().includes(q) ||
+        (p.role ?? "").toLowerCase().includes(q)
+    );
+  }, [peers, search]);
+
+  async function handleSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = messageText.trim();
+    if (!trimmed || isSending) return;
+
+    setIsSending(true);
+    setErrorMessage("");
+    try {
+      await sendChatMessage(
+        activeTarget.type === "broadcast"
+          ? { body: trimmed, is_broadcast: true, is_urgent: isUrgent }
+          : {
+              body: trimmed,
+              recipient: activeTarget.peer.id,
+              is_urgent: isUrgent,
+            }
+      );
+      setMessageText("");
+      setIsUrgent(false);
+      setShowEmojis(false);
+      await Promise.all([loadMessages(activeTarget), loadPeers()]);
+    } catch {
+      setErrorMessage("Mesaj gönderilemedi.");
+    } finally {
+      setIsSending(false);
+    }
+  }
+
+  async function handleBulkSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!bulkBody.trim() || bulkRecipientIds.length === 0 || isBulkSending) return;
+    setIsBulkSending(true);
+    try {
+      await sendChatMessage({
+        body: bulkBody.trim(),
+        recipient_ids: bulkRecipientIds,
+        is_urgent: bulkUrgent,
+      });
+      setIsBulkOpen(false);
+      setBulkBody("");
+      setBulkRecipientIds([]);
+      setBulkUrgent(false);
+      setStatusMessage("Toplu özel mesaj seçili kullanıcılara gönderildi.", "success");
+      await loadPeers();
+    } catch {
+      setErrorMessage("Toplu mesaj gönderilemedi.");
+    } finally {
+      setIsBulkSending(false);
+    }
+  }
+
+  function selectTarget(target: ActiveTarget) {
+    setActiveTarget(target);
+    setMobileShowThread(true);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Kurum İçi Mesajlaşma
+          </h1>
+          <p className="text-sm text-slate-600">
+            Özel mesajlar yalnızca iki kullanıcı arasında kalır; ortak kanal ise tüm kurumla paylaşılır.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="gap-2 self-start sm:self-auto"
+          onClick={() => setIsBulkOpen(true)}
+        >
+          <Users className="size-4" />
+          Toplu Özel Mesaj
+        </Button>
+      </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      <Card className="grid h-[calc(100vh-240px)] min-h-[520px] overflow-hidden md:grid-cols-[320px_1fr]">
+        {/* Left: Peers & Broadcast list */}
+        <div
+          className={`flex flex-col border-r border-slate-200 ${
+            mobileShowThread ? "hidden md:flex" : "flex"
+          }`}
+        >
+          <div className="border-b border-slate-200 p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                placeholder="Kişi veya ünvan ara..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => selectTarget({ type: "broadcast" })}
+              className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
+                activeTarget.type === "broadcast"
+                  ? "bg-teal-50/80"
+                  : "hover:bg-slate-50"
+              }`}
+            >
+              <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[#10243A] text-white">
+                <Megaphone className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">
+                  Tüm Kurum (Ortak Kanal)
+                </p>
+                <p className="truncate text-xs text-slate-500">
+                  {broadcastPreview || "Kurum geneli duyuru ve mesajlar"}
+                </p>
+              </div>
+            </button>
+
+            {filteredPeers.map((peer) => {
+              const isSelected =
+                activeTarget.type === "peer" && activeTarget.peer.id === peer.id;
+              return (
+                <button
+                  key={peer.id}
+                  type="button"
+                  onClick={() => selectTarget({ type: "peer", peer })}
+                  className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
+                    isSelected ? "bg-teal-50/80" : "hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
+                    {(peer.full_name || peer.username).charAt(0).toLocaleUpperCase("tr-TR")}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {peer.full_name || peer.username}
+                      </p>
+                      {peer.unread_count > 0 && (
+                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#16877F] px-1.5 text-[11px] font-bold text-white">
+                          {peer.unread_count}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-[11px] font-medium text-[#16877F]">
+                      {peer.title || peer.role || "Kurum Kullanıcısı"}
+                    </p>
+                    {peer.last_message && (
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {peer.last_message}
+                      </p>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+
+            {filteredPeers.length === 0 && (
+              <div className="p-6 text-center text-xs text-slate-500">
+                Kurumunuzda eşleşen kullanıcı bulunamadı.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Active conversation */}
+        <div
+          className={`flex flex-col ${
+            mobileShowThread ? "flex" : "hidden md:flex"
+          }`}
+        >
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50/60 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="md:hidden"
+                onClick={() => setMobileShowThread(false)}
+                aria-label="Kişilere dön"
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900">
+                  {activeTarget.type === "broadcast"
+                    ? "Tüm Kurum (Ortak Kanal)"
+                    : activeTarget.peer.full_name || activeTarget.peer.username}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {activeTarget.type === "broadcast"
+                    ? "Bu kanaldaki mesajları kurumunuzdaki tüm kullanıcılar görür."
+                    : `${activeTarget.peer.title || activeTarget.peer.role || "Kurum Kullanıcısı"} • Yalnızca ikiniz görebilirsiniz`}
+                </p>
+              </div>
+            </div>
+            <MessageCircle className="size-4 text-slate-400" />
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            {messages.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                Henüz mesaj yok. İlk mesajı gönderebilirsiniz.
+              </div>
+            ) : (
+              messages.map((msg) => {
+                const isMine = msg.sender === user?.id;
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex ${isMine ? "justify-end" : "justify-start"}`}
+                  >
+                    <div
+                      className={`max-w-[82%] rounded-2xl border px-3.5 py-2.5 text-sm shadow-xs ${
+                        msg.is_urgent
+                          ? "border-red-300 bg-red-50/90 text-slate-900"
+                          : isMine
+                            ? "border-[#16877F]/30 bg-teal-50/80 text-slate-900"
+                            : "border-slate-200 bg-white text-slate-900"
+                      }`}
+                    >
+                      <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span className="font-semibold text-slate-800">
+                          {isMine ? "Siz" : msg.sender_name || "Kullanıcı"}
+                        </span>
+                        {!isMine && msg.sender_role && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px]">
+                            {msg.sender_role}
+                          </span>
+                        )}
+                        {msg.is_urgent && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                            <AlertTriangle className="size-3" />
+                            Acil
+                          </span>
+                        )}
+                      </div>
+                      <p className="whitespace-pre-wrap">{msg.body}</p>
+                      <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
+                        <span>
+                          {new Date(msg.created_at).toLocaleTimeString("tr-TR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                        {isMine && !msg.is_broadcast && (
+                          msg.is_read ? (
+                            <CheckCheck className="size-3 text-[#16877F]" />
+                          ) : (
+                            <Check className="size-3" />
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          <form
+            onSubmit={(e) => void handleSend(e)}
+            className="space-y-2 border-t border-slate-200 bg-slate-50/50 p-3"
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl}
+                  type="button"
+                  onClick={() => setMessageText(tpl)}
+                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 hover:border-slate-300"
+                >
+                  {tpl}
+                </button>
+              ))}
+            </div>
+
+            {showEmojis && (
+              <div className="flex flex-wrap gap-1.5 rounded-lg border border-slate-200 bg-white p-2">
+                {CHAT_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() =>
+                      setMessageText((prev) =>
+                        prev ? `${prev}${prev.endsWith(" ") ? "" : " "}${emoji}` : emoji
+                      )
+                    }
+                    className="rounded px-1.5 py-0.5 text-base hover:bg-slate-100"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setShowEmojis((prev) => !prev)}
+                title="Emoji ekle"
+              >
+                <Smile className="size-4" />
+              </Button>
+              <Button
+                type="button"
+                variant={isUrgent ? "destructive" : "outline"}
+                size="sm"
+                onClick={() => setIsUrgent((prev) => !prev)}
+                className="shrink-0 gap-1"
+                title="Acil mesaj olarak işaretle"
+              >
+                <AlertTriangle className="size-3.5" />
+                Acil
+              </Button>
+              <Input
+                value={messageText}
+                onChange={(e) => setMessageText(e.target.value)}
+                placeholder="Mesajınızı yazın..."
+                className="flex-1 bg-white"
+              />
+              <Button
+                type="submit"
+                disabled={isSending || !messageText.trim()}
+                className="shrink-0 gap-1.5"
+              >
+                <Send className="size-4" />
+                Gönder
+              </Button>
+            </div>
+          </form>
+        </div>
+      </Card>
+
+      <Dialog open={isBulkOpen} onOpenChange={setIsBulkOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Toplu Özel Mesaj Gönder</DialogTitle>
+            <DialogDescription>
+              Seçeceğiniz kurum kullanıcılarına aynı anda ayrı ayrı özel mesaj gönderin.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={(e) => void handleBulkSend(e)} className="space-y-4">
+            <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
+              {peers.map((peer) => {
+                const checked = bulkRecipientIds.includes(peer.id);
+                return (
+                  <label
+                    key={peer.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setBulkRecipientIds((prev) =>
+                          checked
+                            ? prev.filter((id) => id !== peer.id)
+                            : [...prev, peer.id]
+                        )
+                      }
+                    />
+                    <span className="font-medium text-slate-800">
+                      {peer.full_name || peer.username}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      ({peer.title || peer.role || "Kullanıcı"})
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <textarea
+              rows={3}
+              required
+              value={bulkBody}
+              onChange={(e) => setBulkBody(e.target.value)}
+              placeholder="Mesaj metnini yazın..."
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
+            />
+
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={bulkUrgent}
+                onChange={(e) => setBulkUrgent(e.target.checked)}
+              />
+              Acil mesaj olarak işaretle
+            </label>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsBulkOpen(false)}
+              >
+                Vazgeç
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  isBulkSending ||
+                  bulkRecipientIds.length === 0 ||
+                  !bulkBody.trim()
+                }
+              >
+                {isBulkSending
+                  ? "Gönderiliyor..."
+                  : `Gönder (${bulkRecipientIds.length} kişi)`}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

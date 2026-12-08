@@ -11,6 +11,7 @@ import {
   ClipboardList,
   ContactRound,
   LayoutDashboard,
+  MessageCircle,
   Phone,
   Settings,
   StickyNote,
@@ -62,6 +63,12 @@ export const navigation: NavigationItem[] = [
     href: "/calls",
     section: "İletişim Yönetimi",
     icon: Phone,
+  },
+  {
+    title: "Kurum İçi Mesaj",
+    href: "/chat",
+    section: "İletişim Yönetimi",
+    icon: MessageCircle,
   },
   {
     title: "Toplantı & Etkinlik",
