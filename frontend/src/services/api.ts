@@ -23,6 +23,7 @@ api.interceptors.request.use((config) => {
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
+  _transientRetry?: boolean;
 };
 
 let refreshPromise: Promise<string> | null = null;
@@ -80,10 +81,24 @@ api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryableRequestConfig | undefined;
+    if (typeof window === "undefined" || !originalRequest) {
+      return Promise.reject(error);
+    }
+
+    const status = error.response?.status;
+    const method = (originalRequest.method || "get").toLowerCase();
     if (
-      typeof window === "undefined" ||
-      error.response?.status !== 401 ||
-      !originalRequest ||
+      method === "get" &&
+      !originalRequest._transientRetry &&
+      (status === 429 || status === 502 || status === 503 || status === 504)
+    ) {
+      originalRequest._transientRetry = true;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return api(originalRequest);
+    }
+
+    if (
+      status !== 401 ||
       originalRequest._retry ||
       isAuthEndpoint(originalRequest.url)
     ) {

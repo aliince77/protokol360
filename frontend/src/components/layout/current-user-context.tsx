@@ -21,9 +21,14 @@ interface CurrentUserContextValue {
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
-let cachedUserEntry: { token: string; user: CurrentUser } | null = null;
+const USER_CACHE_TTL_MS = 60_000;
+let cachedUserEntry: {
+  token: string;
+  user: CurrentUser;
+  fetchedAt: number;
+} | null = null;
 
-function getCachedUser(): CurrentUser | null {
+function getCachedEntry() {
   if (typeof window === "undefined" || !cachedUserEntry) {
     return null;
   }
@@ -32,7 +37,11 @@ function getCachedUser(): CurrentUser | null {
     cachedUserEntry = null;
     return null;
   }
-  return cachedUserEntry.user;
+  return cachedUserEntry;
+}
+
+function getCachedUser(): CurrentUser | null {
+  return getCachedEntry()?.user ?? null;
 }
 
 function updateCachedUser(nextUser: CurrentUser | null) {
@@ -41,7 +50,9 @@ function updateCachedUser(nextUser: CurrentUser | null) {
     return;
   }
   const token = window.localStorage.getItem("access");
-  cachedUserEntry = token ? { token, user: nextUser } : null;
+  cachedUserEntry = token
+    ? { token, user: nextUser, fetchedAt: Date.now() }
+    : null;
 }
 
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
@@ -58,6 +69,17 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
+    const entry = getCachedEntry();
+
+    if (entry && Date.now() - entry.fetchedAt < USER_CACHE_TTL_MS) {
+      if (
+        entry.user.must_change_password &&
+        pathname !== "/change-password"
+      ) {
+        router.replace("/change-password");
+      }
+      return;
+    }
 
     async function loadCurrentUser() {
       try {

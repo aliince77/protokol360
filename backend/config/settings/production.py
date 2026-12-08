@@ -69,8 +69,8 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "30/minute",
-        "user": "300/minute",
-        "auth": "10/minute",
+        "anon": "60/minute",
+        "user": "1200/minute",
+        "auth": "20/minute",
     },
 }
