@@ -272,7 +272,7 @@ export default function ChatPage() {
         </div>
       )}
 
-      <Card className="grid h-[calc(100vh-240px)] min-h-[520px] overflow-hidden md:grid-cols-[320px_1fr]">
+      <Card className="grid h-[calc(100dvh-210px)] min-h-[480px] overflow-hidden md:grid-cols-[320px_1fr]">
         {/* Left: Peers & Broadcast list */}
         <div
           className={`flex flex-col border-r border-slate-200 ${
@@ -459,15 +459,15 @@ export default function ChatPage() {
 
           <form
             onSubmit={(e) => void handleSend(e)}
-            className="space-y-2 border-t border-slate-200 bg-slate-50/50 p-3"
+            className="space-y-2.5 border-t border-slate-200 bg-slate-50/50 p-3"
           >
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
               {QUICK_TEMPLATES.map((tpl) => (
                 <button
                   key={tpl}
                   type="button"
                   onClick={() => setMessageText(tpl)}
-                  className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 hover:border-slate-300"
+                  className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:border-slate-300"
                 >
                   {tpl}
                 </button>
@@ -493,37 +493,52 @@ export default function ChatPage() {
               </div>
             )}
 
-            <div className="flex items-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={() => setShowEmojis((prev) => !prev)}
-                title="Emoji ekle"
-              >
-                <Smile className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                variant={isUrgent ? "destructive" : "outline"}
-                size="sm"
-                onClick={() => setIsUrgent((prev) => !prev)}
-                className="shrink-0 gap-1"
-                title="Acil mesaj olarak işaretle"
-              >
-                <AlertTriangle className="size-3.5" />
-                Acil
-              </Button>
-              <Input
-                value={messageText}
-                onChange={(e) => setMessageText(e.target.value)}
-                placeholder="Mesajınızı yazın..."
-                className="flex-1 bg-white"
-              />
+            <textarea
+              rows={2}
+              value={messageText}
+              onChange={(e) => setMessageText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  if (messageText.trim() && !isSending) {
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }
+              }}
+              placeholder="Mesajınızı yazın... (Göndermek için Enter)"
+              className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#16877F]"
+            />
+
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowEmojis((prev) => !prev)}
+                  title="Emoji ekle"
+                  className="gap-1.5"
+                >
+                  <Smile className="size-4" />
+                  <span className="hidden sm:inline">Emoji</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant={isUrgent ? "destructive" : "outline"}
+                  size="sm"
+                  onClick={() => setIsUrgent((prev) => !prev)}
+                  className="shrink-0 gap-1"
+                  title="Acil mesaj olarak işaretle"
+                >
+                  <AlertTriangle className="size-3.5" />
+                  Acil
+                </Button>
+              </div>
               <Button
                 type="submit"
+                size="sm"
                 disabled={isSending || !messageText.trim()}
-                className="shrink-0 gap-1.5"
+                className="shrink-0 gap-1.5 px-4"
               >
                 <Send className="size-4" />
                 Gönder
