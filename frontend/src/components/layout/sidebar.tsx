@@ -131,7 +131,7 @@ const sections: NavigationSection[] = [
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { user } = useCurrentUser();
+  const { user, isLoading } = useCurrentUser();
   const isSystemAdmin = isSystemAdminRole(user?.role);
   const canManageUsers = canManageUsersRole(user?.role);
 
@@ -189,7 +189,15 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         aria-label="Ana navigasyon"
         className="flex-1 space-y-6 overflow-y-auto px-4 py-6"
       >
-        {sections.map((section) => {
+        {isLoading && !user ? (
+          <div className="space-y-3 px-2" aria-hidden="true">
+            <div className="h-10 w-full animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-9 w-4/5 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-9 w-3/4 animate-pulse rounded-xl bg-slate-100" />
+            <div className="h-9 w-4/5 animate-pulse rounded-xl bg-slate-100" />
+          </div>
+        ) : (
+          sections.map((section) => {
           const isPureSystemAdmin = isSystemAdmin && !user?.institution_id;
           const items = navigation.filter(
             (item) =>
@@ -272,7 +280,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               </ul>
             </section>
           );
-        })}
+        })
+        )}
       </nav>
 
       <div className="shrink-0 border-t border-slate-100 px-6 py-4">

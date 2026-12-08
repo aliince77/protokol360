@@ -21,12 +21,40 @@ interface CurrentUserContextValue {
 
 const CurrentUserContext = createContext<CurrentUserContextValue | null>(null);
 
+let cachedUserEntry: { token: string; user: CurrentUser } | null = null;
+
+function getCachedUser(): CurrentUser | null {
+  if (typeof window === "undefined" || !cachedUserEntry) {
+    return null;
+  }
+  const token = window.localStorage.getItem("access");
+  if (!token || token !== cachedUserEntry.token) {
+    cachedUserEntry = null;
+    return null;
+  }
+  return cachedUserEntry.user;
+}
+
+function updateCachedUser(nextUser: CurrentUser | null) {
+  if (typeof window === "undefined" || !nextUser) {
+    cachedUserEntry = null;
+    return;
+  }
+  const token = window.localStorage.getItem("access");
+  cachedUserEntry = token ? { token, user: nextUser } : null;
+}
+
 export function CurrentUserProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<CurrentUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [user, setUserState] = useState<CurrentUser | null>(() => getCachedUser());
+  const [isLoading, setIsLoading] = useState(() => getCachedUser() === null);
   const [error, setError] = useState<string | null>(null);
+
+  function setUser(nextUser: CurrentUser | null) {
+    updateCachedUser(nextUser);
+    setUserState(nextUser);
+  }
 
   useEffect(() => {
     let isMounted = true;
@@ -52,6 +80,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }) {
           axios.isAxiosError(requestError) &&
           requestError.response?.status === 401
         ) {
+          updateCachedUser(null);
           clearAuthTokens();
           router.replace("/auth/login");
           return;
