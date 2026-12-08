@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Mail, Smartphone } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
@@ -270,7 +270,9 @@ export default function LoginPage() {
             </div>
             <h2 className="text-3xl font-bold text-[#10243A]">
               {challenge
-                ? "İki Aşamalı Doğrulama"
+                ? challenge.method === "totp"
+                  ? "Authenticator Doğrulaması"
+                  : "E-posta Doğrulaması"
                 : resetStep
                   ? "Şifre Sıfırlama"
                   : "Giriş Yap"}
@@ -278,7 +280,7 @@ export default function LoginPage() {
             <p className="mt-2 text-sm text-[#526273]">
               {challenge
                 ? challenge.method === "totp"
-                  ? "Authenticator uygulamanızdaki 6 haneli kodu girin."
+                  ? "Telefonunuzdaki Authenticator uygulamasından 6 haneli kodu girin."
                   : `${challenge.masked_email || "E-posta"} adresine gönderilen 6 haneli kodu girin.`
                 : resetStep === "request"
                   ? "Kayıtlı e-posta adresinizi girin, size 6 haneli sıfırlama kodu gönderelim."
@@ -288,10 +290,44 @@ export default function LoginPage() {
             </p>
 
             {challenge ? (
-              <form className="mt-8 space-y-5" onSubmit={handleVerifyOtp}>
+              <form className="mt-6 space-y-5" onSubmit={handleVerifyOtp}>
+                <div
+                  className={`flex items-start gap-3 rounded-xl border p-3.5 text-sm ${
+                    challenge.method === "totp"
+                      ? "border-[#27A99A]/30 bg-[#27A99A]/8 text-[#10243A]"
+                      : "border-slate-200 bg-slate-50 text-slate-700"
+                  }`}
+                >
+                  {challenge.method === "totp" ? (
+                    <Smartphone
+                      className="mt-0.5 size-5 shrink-0 text-[#16877F]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Mail
+                      className="mt-0.5 size-5 shrink-0 text-[#18243A]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <div className="space-y-0.5">
+                    <p className="font-semibold">
+                      {challenge.method === "totp"
+                        ? "Authenticator Uygulaması (TOTP)"
+                        : "E-posta Doğrulama Kodu"}
+                    </p>
+                    <p className="text-xs text-[#526273]">
+                      {challenge.method === "totp"
+                        ? "Google Authenticator veya Microsoft Authenticator uygulamanızdaki anlık 6 haneli kodu girin. E-posta gönderilmedi."
+                        : `${challenge.masked_email || "Kayıtlı e-posta"} adresinize tek kullanımlık kod gönderildi.`}
+                    </p>
+                  </div>
+                </div>
+
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-[#10243A]">
-                    Doğrulama Kodu
+                    {challenge.method === "totp"
+                      ? "Authenticator Kodu"
+                      : "E-posta Doğrulama Kodu"}
                   </span>
                   <input
                     type="text"
