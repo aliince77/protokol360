@@ -34,6 +34,7 @@ class Task(models.Model):
         max_length=20, choices=STATUS_CHOICES, default='pending')
 
     due_date = models.DateField(null=True, blank=True)
+    progress_percent = models.PositiveSmallIntegerField(default=0)
     accepted_at = models.DateTimeField(null=True, blank=True)
     accepted_by = models.ForeignKey(
         'accounts.User',
@@ -60,6 +61,9 @@ class TaskComment(models.Model):
         Task, on_delete=models.CASCADE, related_name='comments')
     author = models.ForeignKey(
         'accounts.User', on_delete=models.PROTECT, related_name='task_comments')
+    parent = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='replies')
+    progress_percent = models.PositiveSmallIntegerField(null=True, blank=True)
     comment = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 

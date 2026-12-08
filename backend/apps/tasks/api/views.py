@@ -203,7 +203,9 @@ class TaskViewSet(viewsets.ModelViewSet):
     def comments(self, request, pk=None):
         task = self.get_object()
         if request.method == "GET":
-            comments = task.comments.select_related("author").all()
+            comments = task.comments.select_related(
+                "author", "parent", "parent__author"
+            ).prefetch_related("author__groups").all()
             serializer = TaskCommentSerializer(comments, many=True)
             return Response(serializer.data)
 
@@ -217,7 +219,72 @@ class TaskViewSet(viewsets.ModelViewSet):
 
         serializer = TaskCommentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(task=task, author=request.user)
+        parent = serializer.validated_data.get("parent")
+        if parent is not None and parent.task_id != task.pk:
+            raise ValidationError(
+                {"parent": "Yanıtlanan yorum bu göreve ait olmalıdır."}
+            )
+
+        comment_obj = serializer.save(task=task, author=request.user)
+        if comment_obj.progress_percent is not None:
+            task.progress_percent = comment_obj.progress_percent
+            update_fields = ["progress_percent", "updated_at"]
+            if (
+                task.status == "pending"
+                and comment_obj.progress_percent > 0
+                and request.user.pk == task.assigned_to_id
+            ):
+                task.status = "in_progress"
+                update_fields.append("status")
+            task.save(update_fields=update_fields)
+
+        actor_name = (
+            f"{request.user.first_name} {request.user.last_name}".strip()
+            or request.user.username
+        )
+        recipients: set[int] = set()
+        if request.user.pk == task.assigned_to_id:
+            if task.created_by_id:
+                recipients.add(task.created_by_id)
+        else:
+            if task.assigned_to_id:
+                recipients.add(task.assigned_to_id)
+        if parent is not None and parent.author_id:
+            recipients.add(parent.author_id)
+        recipients.discard(request.user.pk)
+
+        if recipients:
+            if parent is not None:
+                notif_title = "Görev Yanıtı"
+                notif_msg = (
+                    f"{actor_name}, '{task.title}' görevi için yanıt yazdı: "
+                    f"{comment_obj.comment[:140]}"
+                )
+            elif comment_obj.progress_percent is not None:
+                notif_title = f"Görev İlerlemesi (%{comment_obj.progress_percent})"
+                notif_msg = (
+                    f"{actor_name}, '{task.title}' görevi için durum güncelledi: "
+                    f"{comment_obj.comment[:140]}"
+                )
+            else:
+                notif_title = "Görev Durum Güncellemesi"
+                notif_msg = (
+                    f"{actor_name}, '{task.title}' görevi için açıklama ekledi: "
+                    f"{comment_obj.comment[:140]}"
+                )
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient_id=uid,
+                        institution=task.institution,
+                        title=notif_title,
+                        message=notif_msg,
+                        link="/tasks",
+                    )
+                    for uid in recipients
+                ]
+            )
+
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["get"])

@@ -312,13 +312,30 @@ export default function TasksPage() {
     }
   }
 
-  function handleCommentAdded(taskId: number) {
+  function handleCommentAdded(taskId: number, progressPercent?: number | null) {
     setTasks((prev) =>
       prev.map((item) =>
         item.id === taskId
-          ? { ...item, comments_count: item.comments_count + 1 }
+          ? {
+              ...item,
+              comments_count: item.comments_count + 1,
+              ...(progressPercent !== null && progressPercent !== undefined
+                ? { progress_percent: progressPercent }
+                : {}),
+            }
           : item
       )
+    );
+    setCommentsTask((prev) =>
+      prev && prev.id === taskId
+        ? {
+            ...prev,
+            comments_count: prev.comments_count + 1,
+            ...(progressPercent !== null && progressPercent !== undefined
+              ? { progress_percent: progressPercent }
+              : {}),
+          }
+        : prev
     );
   }
 
@@ -545,6 +562,21 @@ export default function TasksPage() {
                             )
                           </p>
                         )}
+                        {(task.progress_percent > 0 || task.status === "in_progress") && (
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200">
+                              <div
+                                className="h-full rounded-full bg-[#16877F] transition-all"
+                                style={{
+                                  width: `${Math.min(100, Math.max(0, task.progress_percent ?? 0))}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-[11px] font-semibold text-[#16877F]">
+                              %{task.progress_percent ?? 0}
+                            </span>
+                          </div>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="inline-flex items-center gap-1">
@@ -650,6 +682,7 @@ export default function TasksPage() {
             commentsTask.assigned_to === currentUser?.id ||
             commentsTask.created_by === currentUser?.id)
         }
+        isManager={canManageTasks}
         isOpen={commentsTask !== null}
         onOpenChange={(open) => {
           if (!open) setCommentsTask(null);

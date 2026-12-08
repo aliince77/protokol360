@@ -25,11 +25,21 @@ export interface TaskAssignee {
   institution_name: string | null;
 }
 
+export interface TaskCommentParentSummary {
+  id: number;
+  author_name: string | null;
+  comment: string;
+}
+
 export interface TaskComment {
   id: number;
   task: number;
   author: number;
   author_name: string | null;
+  author_role?: string | null;
+  parent?: number | null;
+  parent_summary?: TaskCommentParentSummary | null;
+  progress_percent?: number | null;
   comment: string;
   created_at: string;
 }
@@ -47,6 +57,7 @@ export interface Task {
   priority: TaskPriority;
   status: TaskStatus;
   due_date: string | null;
+  progress_percent: number;
   accepted_at: string | null;
   accepted_by: number | null;
   accepted_by_name: string | null;
@@ -62,6 +73,7 @@ export interface TaskPayload {
   priority: TaskPriority;
   status: Exclude<TaskStatus, "cancelled">;
   due_date?: string | null;
+  progress_percent?: number;
 }
 
 export async function getTasks(): Promise<Task[]> {
@@ -121,13 +133,17 @@ export async function getTaskComments(taskId: number): Promise<TaskComment[]> {
   return response.data;
 }
 
+export interface CreateTaskCommentPayload {
+  comment: string;
+  progress_percent?: number | null;
+  parent?: number | null;
+}
+
 export async function createTaskComment(
   taskId: number,
-  comment: string
+  payload: CreateTaskCommentPayload
 ): Promise<TaskComment> {
-  const response = await api.post<TaskComment>(`/tasks/${taskId}/comments/`, {
-    comment,
-  });
+  const response = await api.post<TaskComment>(`/tasks/${taskId}/comments/`, payload);
   return response.data;
 }
 

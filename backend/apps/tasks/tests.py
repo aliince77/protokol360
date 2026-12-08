@@ -312,3 +312,54 @@ class TaskApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["institution"], self.institution.pk)
+
+    def test_task_progress_updates_and_manager_replies_send_notifications(self):
+        task = self.create_task(
+            title="Saha Denetim Raporu",
+            assigned_to=self.personnel,
+            created_by=self.manager,
+        )
+        Notification.objects.all().delete()
+
+        # Assignee posts progress update (%25) -> updates task progress, status, and notifies manager
+        self.client.force_authenticate(user=self.personnel)
+        progress_res = self.client.post(
+            f"/api/v1/tasks/{task.id}/comments/",
+            {
+                "comment": "Müdürüm işe başladım, yaklaşık %25 tamamlandı.",
+                "progress_percent": 25,
+            },
+            format="json",
+        )
+        self.assertEqual(progress_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(progress_res.data["progress_percent"], 25)
+
+        task.refresh_from_db()
+        self.assertEqual(task.progress_percent, 25)
+        self.assertEqual(task.status, "in_progress")
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.manager,
+                title="Görev İlerlemesi (%25)",
+            ).exists()
+        )
+
+        # Manager replies to that comment -> sets parent_summary and notifies assignee
+        self.client.force_authenticate(user=self.manager)
+        reply_res = self.client.post(
+            f"/api/v1/tasks/{task.id}/comments/",
+            {
+                "comment": "Tamam devam et teşekkürler, bugün bitirelim.",
+                "parent": progress_res.data["id"],
+            },
+            format="json",
+        )
+        self.assertEqual(reply_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(reply_res.data["parent"], progress_res.data["id"])
+        self.assertIsNotNone(reply_res.data["parent_summary"])
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.personnel,
+                title="Görev Yanıtı",
+            ).exists()
+        )

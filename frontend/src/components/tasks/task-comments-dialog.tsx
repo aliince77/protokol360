@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { CornerDownRight, Reply, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -19,14 +20,31 @@ import {
 interface TaskCommentsDialogProps {
   task: Task | null;
   canComment: boolean;
+  isManager?: boolean;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onCommentAdded: (taskId: number) => void;
+  onCommentAdded: (taskId: number, progressPercent?: number | null) => void;
 }
+
+const PROGRESS_PRESETS = [0, 25, 50, 75, 100] as const;
+
+const ASSIGNEE_TEMPLATES = [
+  "İşe başladım, gelişmeleri paylaşacağım.",
+  "Yaklaşık %25'lik kısmını tamamladım.",
+  "Şu an dışarıdayım, dönünce devam edeceğim.",
+  "İş tamamlandı, kontrolünüze sunuyorum.",
+] as const;
+
+const MANAGER_TEMPLATES = [
+  "Tamam, devam et teşekkürler.",
+  "Bugün mutlaka bu iş bitmeli, hızlanalım.",
+  "Durum hakkında güncel bilgi paylaşır mısın?",
+] as const;
 
 export function TaskCommentsDialog({
   task,
   canComment,
+  isManager = false,
   isOpen,
   onOpenChange,
   onCommentAdded,
@@ -35,6 +53,8 @@ export function TaskCommentsDialog({
   const [loadedTaskId, setLoadedTaskId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [selectedProgress, setSelectedProgress] = useState<number | null>(null);
+  const [replyTo, setReplyTo] = useState<TaskComment | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
 
   const isLoading = isOpen && task !== null && loadedTaskId !== task.id;
@@ -52,12 +72,14 @@ export function TaskCommentsDialog({
         if (isMounted) {
           setComments(data);
           setErrorMessage("");
+          setReplyTo(null);
+          setSelectedProgress(null);
           setLoadedTaskId(currentTaskId);
         }
       })
       .catch(() => {
         if (isMounted) {
-          setErrorMessage("Yorumlar yüklenemedi.");
+          setErrorMessage("Durum güncellemeleri yüklenemedi.");
           setLoadedTaskId(currentTaskId);
         }
       });
@@ -74,42 +96,85 @@ export function TaskCommentsDialog({
     setIsSubmitting(true);
     setErrorMessage("");
     try {
-      const created = await createTaskComment(task.id, commentText.trim());
+      const created = await createTaskComment(task.id, {
+        comment: commentText.trim(),
+        ...(selectedProgress !== null
+          ? { progress_percent: selectedProgress }
+          : {}),
+        ...(replyTo ? { parent: replyTo.id } : {}),
+      });
       setComments((prev) => [created, ...prev]);
       setCommentText("");
-      onCommentAdded(task.id);
+      setReplyTo(null);
+      setSelectedProgress(null);
+      onCommentAdded(task.id, created.progress_percent ?? null);
     } catch {
-      setErrorMessage("Yorum eklenemedi.");
+      setErrorMessage("Açıklama gönderilemedi.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
+  const currentProgress = task?.progress_percent ?? 0;
+  const templates = isManager ? MANAGER_TEMPLATES : ASSIGNEE_TEMPLATES;
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Görev Yorumları</DialogTitle>
+          <DialogTitle>Görev İlerleme ve Bildirim Akışı</DialogTitle>
           <DialogDescription>
-            {task ? task.title : "Görev notları ve ilerleme yorumları"}
+            {task ? task.title : "Görev durum güncellemeleri ve yönetici yanıtları"}
           </DialogDescription>
         </DialogHeader>
 
+        {task && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-700">
+              <span>Mevcut İlerleme Durumu</span>
+              <span className="font-semibold text-[#16877F]">
+                %{currentProgress}
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-[#16877F] transition-all"
+                style={{ width: `${Math.min(100, Math.max(0, currentProgress))}%` }}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
           {isLoading ? (
-            <p className="text-sm text-slate-500">Yorumlar yükleniyor...</p>
+            <p className="text-sm text-slate-500">Güncellemeler yükleniyor...</p>
           ) : comments.length === 0 ? (
-            <p className="text-sm text-slate-500">Henüz yorum eklenmemiş.</p>
+            <p className="text-sm text-slate-500">
+              Henüz durum açıklaması veya yanıt eklenmemiş.
+            </p>
           ) : (
             comments.map((item) => (
               <div
                 key={item.id}
                 className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
               >
-                <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                  <span className="font-medium text-slate-800">
-                    {item.author_name ?? "Kullanıcı"}
-                  </span>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-slate-800">
+                      {item.author_name ?? "Kullanıcı"}
+                    </span>
+                    {item.author_role && (
+                      <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                        {item.author_role}
+                      </span>
+                    )}
+                    {item.progress_percent !== null &&
+                      item.progress_percent !== undefined && (
+                        <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#16877F]">
+                          %{item.progress_percent} tamamlandı
+                        </span>
+                      )}
+                  </div>
                   <span>
                     {new Date(item.created_at).toLocaleString("tr-TR", {
                       dateStyle: "short",
@@ -117,7 +182,31 @@ export function TaskCommentsDialog({
                     })}
                   </span>
                 </div>
+
+                {item.parent_summary && (
+                  <div className="mb-2 flex items-start gap-1.5 rounded border-l-2 border-[#16877F] bg-white/80 px-2.5 py-1.5 text-xs text-slate-600">
+                    <CornerDownRight className="mt-0.5 size-3 shrink-0 text-[#16877F]" />
+                    <span className="line-clamp-2">
+                      <strong>{item.parent_summary.author_name ?? "Kullanıcı"}:</strong>{" "}
+                      {item.parent_summary.comment}
+                    </span>
+                  </div>
+                )}
+
                 <p className="whitespace-pre-wrap text-slate-700">{item.comment}</p>
+
+                {canComment && (
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(item)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
+                    >
+                      <Reply className="size-3" />
+                      Yanıtla
+                    </button>
+                  </div>
+                )}
               </div>
             ))
           )}
@@ -130,18 +219,89 @@ export function TaskCommentsDialog({
         )}
 
         {canComment && (
-          <form className="space-y-2 pt-2" onSubmit={(e) => void handleSubmit(e)}>
+          <form className="space-y-3 border-t border-slate-200 pt-3" onSubmit={(e) => void handleSubmit(e)}>
+            {replyTo && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-xs text-slate-700">
+                <span className="truncate">
+                  <strong>Yanıtlanıyor ({replyTo.author_name ?? "Kullanıcı"}):</strong>{" "}
+                  {replyTo.comment}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  className="rounded p-0.5 text-slate-500 hover:bg-white"
+                  aria-label="Yanıtı iptal et"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-slate-600">
+                İlerleme Yüzdesi (isteğe bağlı)
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedProgress(null)}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    selectedProgress === null
+                      ? "border-[#16877F] bg-teal-50 text-[#16877F]"
+                      : "border-slate-200 text-slate-600 hover:border-slate-300"
+                  }`}
+                >
+                  Değiştirme
+                </button>
+                {PROGRESS_PRESETS.map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => setSelectedProgress(pct)}
+                    className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      selectedProgress === pct
+                        ? "border-[#16877F] bg-teal-50 text-[#16877F]"
+                        : "border-slate-200 text-slate-600 hover:border-slate-300"
+                    }`}
+                  >
+                    %{pct}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {templates.map((tpl) => (
+                <button
+                  key={tpl}
+                  type="button"
+                  onClick={() => setCommentText(tpl)}
+                  className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 hover:border-slate-300 hover:bg-slate-100"
+                >
+                  {tpl}
+                </button>
+              ))}
+            </div>
+
             <textarea
               rows={2}
               required
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
-              placeholder="İlerleme notu veya yorum yazın..."
+              placeholder={
+                replyTo
+                  ? "Yanıtınızı yazın..."
+                  : "Durum açıklaması, ilerleme notu veya talimat yazın..."
+              }
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
             />
             <div className="flex justify-end">
               <Button disabled={isSubmitting || !commentText.trim()} size="sm" type="submit">
-                {isSubmitting ? "Gönderiliyor..." : "Yorum Ekle"}
+                {isSubmitting
+                  ? "Gönderiliyor..."
+                  : replyTo
+                    ? "Yanıt Gönder"
+                    : "Durum / Bildirim Gönder"}
               </Button>
             </div>
           </form>

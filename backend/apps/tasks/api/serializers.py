@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.accounts.rbac import can_manage_tasks, is_system_admin
+from apps.accounts.rbac import can_manage_tasks, get_application_role, is_system_admin
 from apps.institutions.models import Institution
 from apps.tasks.models import Task, TaskComment
 
@@ -35,6 +35,8 @@ class TaskAssigneeSerializer(serializers.ModelSerializer):
 
 class TaskCommentSerializer(serializers.ModelSerializer):
     author_name = serializers.SerializerMethodField()
+    author_role = serializers.SerializerMethodField()
+    parent_summary = serializers.SerializerMethodField()
 
     class Meta:
         model = TaskComment
@@ -43,13 +45,44 @@ class TaskCommentSerializer(serializers.ModelSerializer):
             "task",
             "author",
             "author_name",
+            "author_role",
+            "parent",
+            "parent_summary",
+            "progress_percent",
             "comment",
             "created_at",
         )
-        read_only_fields = ("id", "task", "author", "author_name", "created_at")
+        read_only_fields = (
+            "id",
+            "task",
+            "author",
+            "author_name",
+            "author_role",
+            "parent_summary",
+            "created_at",
+        )
 
     def get_author_name(self, obj):
         return _format_user_name(obj.author)
+
+    def get_author_role(self, obj):
+        return get_application_role(obj.author) if obj.author else None
+
+    def get_parent_summary(self, obj):
+        if obj.parent is None:
+            return None
+        return {
+            "id": obj.parent_id,
+            "author_name": _format_user_name(obj.parent.author),
+            "comment": obj.parent.comment[:120],
+        }
+
+    def validate_progress_percent(self, value):
+        if value is not None and (value < 0 or value > 100):
+            raise serializers.ValidationError(
+                "İlerleme yüzdesi 0 ile 100 arasında olmalıdır."
+            )
+        return value
 
 
 class TaskSerializer(serializers.ModelSerializer):
@@ -78,6 +111,7 @@ class TaskSerializer(serializers.ModelSerializer):
             "priority",
             "status",
             "due_date",
+            "progress_percent",
             "accepted_at",
             "accepted_by",
             "accepted_by_name",
