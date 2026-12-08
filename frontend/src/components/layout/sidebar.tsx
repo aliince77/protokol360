@@ -126,7 +126,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useCurrentUser();
   const isSystemAdmin = user?.role === "Sistem Yöneticisi";
   const canManageUsers =
-    isSystemAdmin || user?.role === "Kurum Yöneticisi";
+    isSystemAdmin ||
+    user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini";
 
   return (
     <div className="flex h-full flex-col bg-white">

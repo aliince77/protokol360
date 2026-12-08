@@ -139,6 +139,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const canManageAgenda =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini" ||
     user?.role === "Özel Kalem";
   const showInstitutionSelect =
     user?.role === "Sistem Yöneticisi" && !user?.institution_id;

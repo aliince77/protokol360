@@ -189,7 +189,9 @@ export default function ReportsPage() {
 
   const isSystemAdmin = user?.role === "Sistem Yöneticisi";
   const isManager =
-    isSystemAdmin || user?.role === "Kurum Yöneticisi";
+    isSystemAdmin ||
+    user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini";
 
   const [activeTab, setActiveTab] = useState<ReportTab>("operational");
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);

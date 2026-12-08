@@ -8,10 +8,12 @@ from rest_framework.response import Response
 from apps.accounts.rbac import (
     CanManageInstitutions,
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     IsApplicationUser,
     get_application_role,
     is_system_admin,
 )
+from apps.auditlogs.exporters import build_tabular_export_response
 from apps.institutions.api.serializers import (
     InstitutionSerializer,
     resize_institution_logo,
@@ -43,7 +45,10 @@ class InstitutionViewSet(viewsets.ModelViewSet):
     def my_logo(self, request):
         user = request.user
         role = get_application_role(user)
-        if not is_system_admin(user) and role != INSTITUTION_ADMIN:
+        if not is_system_admin(user) and role not in {
+            INSTITUTION_ADMIN,
+            INSTITUTION_SYSTEM_ADMIN,
+        }:
             raise PermissionDenied(
                 "Kurum logosunu yalnızca kurum yöneticisi güncelleyebilir."
             )
@@ -93,3 +98,31 @@ class InstitutionViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
+
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="export",
+        permission_classes=[IsApplicationUser, CanManageInstitutions],
+    )
+    def export(self, request):
+        institutions = self.filter_queryset(self.get_queryset())
+        headers = ["Kurum Adı", "Kısa Ad", "Telefon", "E-posta", "Adres", "Durum"]
+        rows = [
+            [
+                inst.name,
+                inst.short_name or "",
+                inst.phone or "",
+                inst.email or "",
+                inst.address or "",
+                "Aktif" if inst.is_active else "Pasif",
+            ]
+            for inst in institutions
+        ]
+        return build_tabular_export_response(
+            request,
+            filename_stem="kurumlar",
+            sheet_title="Kurumlar",
+            headers=headers,
+            rows=rows,
+        )

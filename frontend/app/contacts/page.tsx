@@ -79,6 +79,7 @@ export default function ContactsPage() {
   const canManageContacts = [
     "Sistem Yöneticisi",
     "Kurum Yöneticisi",
+    "Kurum Sistem Admini",
     "Özel Kalem",
   ].includes(user?.role ?? "");
   const [contacts, setContacts] = useState<Contact[]>([]);

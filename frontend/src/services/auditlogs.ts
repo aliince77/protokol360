@@ -138,7 +138,7 @@ export async function getOperationalReport(
 
 export type ExportFormat = "csv" | "xlsx";
 
-async function downloadReportBlob(
+export async function downloadReportBlob(
   endpoint: string,
   params: Record<string, unknown>,
   filename: string,

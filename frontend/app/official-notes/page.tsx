@@ -84,6 +84,7 @@ export default function OfficialNotesPage() {
   const canManage =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini" ||
     user?.role === "Özel Kalem";
 
   const loadNotes = useCallback(async () => {

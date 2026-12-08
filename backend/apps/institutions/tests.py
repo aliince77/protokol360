@@ -1,6 +1,7 @@
 import io
 from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from django.urls import resolve
@@ -9,9 +10,11 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     SYSTEM_ADMIN,
     VIEWER,
     assign_application_role,
+    get_application_role,
 )
 from apps.institutions.models import Institution
 
@@ -132,3 +135,136 @@ class InstitutionApiTests(APITestCase):
         del_res = self.client.delete("/api/v1/institutions/my-logo/")
         self.assertEqual(del_res.status_code, status.HTTP_200_OK)
         self.assertIsNone(del_res.data["institution_logo"])
+
+    def test_create_institution_auto_creates_manager_and_supports_landlines(self):
+        self.client.force_authenticate(user=self.system_admin)
+        mail.outbox.clear()
+
+        payload = {
+            "name": "Menteşe Kaymakamlığı",
+            "short_name": "Menteşe",
+            "phone": "05321234567",
+            "landline_1": "02522141422",
+            "landline_2": "02522141423",
+            "email": "mentese@example.gov.tr",
+            "manager_first_name": "Ahmet",
+            "manager_last_name": "Yılmaz",
+            "manager_title": "Kaymakam",
+            "manager_phone": "05331112233",
+            "manager_email": "ahmet.yilmaz@example.gov.tr",
+            "sysadmin_first_name": "Nihat",
+            "sysadmin_last_name": "Demir",
+            "sysadmin_title": "Bilişim Sorumlusu",
+            "sysadmin_phone": "05442223344",
+            "sysadmin_email": "nihat.demir@example.gov.tr",
+        }
+        res = self.client.post("/api/v1/institutions/", payload, format="json")
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data["phone"], "0 (532) 123 45 67")
+        self.assertEqual(res.data["landline_1"], "0 (252) 214 14 22")
+        self.assertEqual(res.data["landline_2"], "0 (252) 214 14 23")
+        self.assertEqual(res.data["manager_phone"], "0 (533) 111 22 33")
+        self.assertEqual(res.data["sysadmin_phone"], "0 (544) 222 33 44")
+
+        manager = User.objects.get(email="ahmet.yilmaz@example.gov.tr")
+        self.assertEqual(manager.institution_id, res.data["id"])
+        self.assertEqual(get_application_role(manager), INSTITUTION_ADMIN)
+        self.assertTrue(manager.must_change_password)
+
+        sysadmin_user = User.objects.get(email="nihat.demir@example.gov.tr")
+        self.assertEqual(sysadmin_user.institution_id, res.data["id"])
+        self.assertEqual(get_application_role(sysadmin_user), INSTITUTION_SYSTEM_ADMIN)
+        self.assertTrue(sysadmin_user.must_change_password)
+
+        self.assertEqual(len(mail.outbox), 2)
+        recipients = [msg.to[0] for msg in mail.outbox]
+        self.assertIn("ahmet.yilmaz@example.gov.tr", recipients)
+        self.assertIn("nihat.demir@example.gov.tr", recipients)
+
+        viewer = User.objects.create_user(
+            username="mentese-viewer@example.gov.tr",
+            email="mentese-viewer@example.gov.tr",
+            password="Str0ng-password!",
+            institution_id=res.data["id"],
+        )
+        assign_application_role(viewer, VIEWER)
+
+        users_res = self.client.get(
+            f"/api/v1/accounts/users/?institution={res.data['id']}"
+        )
+        self.assertEqual(users_res.status_code, status.HTTP_200_OK)
+        returned_emails = {item["email"] for item in users_res.data["results"]}
+        self.assertIn("ahmet.yilmaz@example.gov.tr", returned_emails)
+        self.assertIn("nihat.demir@example.gov.tr", returned_emails)
+        self.assertNotIn("mentese-viewer@example.gov.tr", returned_emails)
+
+    def test_edit_institution_returns_existing_users_and_creates_missing_sysadmin(self):
+        self.client.force_authenticate(user=self.system_admin)
+        mail.outbox.clear()
+
+        # institution_a has self.institution_admin created in setUp without manager_* fields
+        detail_res = self.client.get(f"/api/v1/institutions/{self.institution_a.pk}/")
+        self.assertEqual(detail_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            detail_res.data["manager_email"],
+            self.institution_admin.email or self.institution_admin.username,
+        )
+        self.assertEqual(detail_res.data["sysadmin_email"], "")
+
+        patch_res = self.client.patch(
+            f"/api/v1/institutions/{self.institution_a.pk}/",
+            {
+                "sysadmin_first_name": "Mehmet",
+                "sysadmin_last_name": "Kaya",
+                "sysadmin_title": "Bilgi İşlem",
+                "sysadmin_phone": "05553334455",
+                "sysadmin_email": "mehmet.kaya@example.gov.tr",
+            },
+            format="json",
+        )
+        self.assertEqual(patch_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(patch_res.data["sysadmin_email"], "mehmet.kaya@example.gov.tr")
+
+        created_sysadmin = User.objects.get(email="mehmet.kaya@example.gov.tr")
+        self.assertEqual(created_sysadmin.institution_id, self.institution_a.pk)
+        self.assertEqual(get_application_role(created_sysadmin), INSTITUTION_SYSTEM_ADMIN)
+        self.assertTrue(created_sysadmin.must_change_password)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("mehmet.kaya@example.gov.tr", mail.outbox[0].to)
+
+    def test_institution_system_admin_has_institution_management_permissions(self):
+        sysadmin = User.objects.create_user(
+            username="inst-sysadmin-test",
+            email="sysadmin-test@example.com",
+            password="Str0ng-password!",
+            institution=self.institution_a,
+        )
+        assign_application_role(sysadmin, INSTITUTION_SYSTEM_ADMIN)
+
+        self.client.force_authenticate(user=sysadmin)
+
+        # Can list users in own institution
+        users_res = self.client.get("/api/v1/accounts/users/")
+        self.assertEqual(users_res.status_code, status.HTTP_200_OK)
+
+        # Cannot create a new institution
+        forbidden = self.client.post(
+            "/api/v1/institutions/",
+            {"name": "Yetkisiz Kurum 2"},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Can upload institution logo
+        img_buf = io.BytesIO()
+        Image.new("RGBA", (128, 128), color=(10, 20, 30, 255)).save(
+            img_buf, format="PNG"
+        )
+        logo_file = SimpleUploadedFile(
+            "logo.png", img_buf.getvalue(), content_type="image/png"
+        )
+        upload_res = self.client.post(
+            "/api/v1/institutions/my-logo/", {"logo": logo_file}, format="multipart"
+        )
+        self.assertEqual(upload_res.status_code, status.HTTP_200_OK)
+        self.assertIsNotNone(upload_res.data["institution_logo"])

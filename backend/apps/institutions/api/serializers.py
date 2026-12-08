@@ -1,10 +1,24 @@
 import io
 import os
+import secrets
 from PIL import Image, ImageOps
+from django.conf import settings
 from django.core.files.base import ContentFile
+from django.core.mail import send_mail
+from django.db import transaction
 from rest_framework import serializers
 
-from apps.accounts.formatting import format_tr_phone, normalize_tr_upper
+from apps.accounts.formatting import (
+    format_tr_phone,
+    normalize_tr_title,
+    normalize_tr_upper,
+)
+from apps.accounts.models import User
+from apps.accounts.rbac import (
+    INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
+    assign_application_role,
+)
 from apps.institutions.models import Institution
 
 
@@ -23,6 +37,13 @@ def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256
 
 
 class InstitutionSerializer(serializers.ModelSerializer):
+    manager_password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True
+    )
+    sysadmin_password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True
+    )
+
     class Meta:
         model = Institution
         fields = (
@@ -30,9 +51,23 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "name",
             "short_name",
             "phone",
+            "landline_1",
+            "landline_2",
             "email",
             "address",
             "logo",
+            "manager_first_name",
+            "manager_last_name",
+            "manager_title",
+            "manager_phone",
+            "manager_email",
+            "manager_password",
+            "sysadmin_first_name",
+            "sysadmin_last_name",
+            "sysadmin_title",
+            "sysadmin_phone",
+            "sysadmin_email",
+            "sysadmin_password",
             "is_active",
             "created_at",
             "updated_at",
@@ -44,9 +79,268 @@ class InstitutionSerializer(serializers.ModelSerializer):
             return resize_institution_logo(value)
         return value
 
+    def _find_institution_role_user(self, institution: Institution, role: str):
+        return (
+            User.objects.filter(institution=institution, groups__name=role)
+            .order_by("-is_active", "id")
+            .first()
+        )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        for prefix, role in (
+            ("manager", INSTITUTION_ADMIN),
+            ("sysadmin", INSTITUTION_SYSTEM_ADMIN),
+        ):
+            if data.get(f"{prefix}_email"):
+                continue
+            role_user = self._find_institution_role_user(instance, role)
+            if not role_user:
+                continue
+            data[f"{prefix}_first_name"] = (
+                data.get(f"{prefix}_first_name") or role_user.first_name
+            )
+            data[f"{prefix}_last_name"] = (
+                data.get(f"{prefix}_last_name") or role_user.last_name
+            )
+            data[f"{prefix}_title"] = (
+                data.get(f"{prefix}_title") or role_user.title
+            )
+            data[f"{prefix}_phone"] = (
+                data.get(f"{prefix}_phone") or role_user.mobile_phone
+            )
+            data[f"{prefix}_email"] = role_user.email or role_user.username
+        return data
+
     def validate(self, attrs):
         if "name" in attrs and attrs["name"]:
             attrs["name"] = normalize_tr_upper(attrs["name"])
-        if "phone" in attrs and attrs["phone"]:
-            attrs["phone"] = format_tr_phone(attrs["phone"])
+
+        for phone_field in (
+            "phone",
+            "landline_1",
+            "landline_2",
+            "manager_phone",
+            "sysadmin_phone",
+        ):
+            if phone_field in attrs and attrs[phone_field]:
+                attrs[phone_field] = format_tr_phone(attrs[phone_field])
+
+        for title_field in (
+            "manager_first_name",
+            "manager_title",
+            "sysadmin_first_name",
+            "sysadmin_title",
+        ):
+            if title_field in attrs and attrs[title_field]:
+                attrs[title_field] = normalize_tr_title(attrs[title_field])
+
+        for upper_field in ("manager_last_name", "sysadmin_last_name"):
+            if upper_field in attrs and attrs[upper_field]:
+                attrs[upper_field] = normalize_tr_upper(attrs[upper_field])
+
+        for email_field in ("email", "manager_email", "sysadmin_email"):
+            if email_field in attrs and attrs[email_field]:
+                attrs[email_field] = attrs[email_field].strip().lower()
+
+        for req_field, req_label in (
+            ("manager_first_name", "Kurum Yöneticisi adı"),
+            ("manager_last_name", "Kurum Yöneticisi soyadı"),
+            ("manager_phone", "Kurum Yöneticisi GSM"),
+            ("manager_email", "Kurum Yöneticisi e-posta (kullanıcı adı)"),
+        ):
+            if req_field in attrs and not (attrs[req_field] or "").strip():
+                raise serializers.ValidationError(
+                    {req_field: f"{req_label} alanı zorunludur."}
+                )
+
+        effective_manager_email = attrs.get(
+            "manager_email",
+            self.instance.manager_email if self.instance is not None else "",
+        )
+        effective_sysadmin_email = attrs.get(
+            "sysadmin_email",
+            self.instance.sysadmin_email if self.instance is not None else "",
+        )
+        if (
+            effective_manager_email
+            and effective_sysadmin_email
+            and effective_manager_email == effective_sysadmin_email
+        ):
+            raise serializers.ValidationError(
+                {
+                    "sysadmin_email": (
+                        "Kurum Sistem Admini e-postası Kurum Yöneticisi e-postası ile aynı olamaz."
+                    )
+                }
+            )
+
+        for field_name, role, label in (
+            ("manager_email", INSTITUTION_ADMIN, "kurum yöneticisi"),
+            ("sysadmin_email", INSTITUTION_SYSTEM_ADMIN, "kurum sistem admini"),
+        ):
+            email_val = attrs.get(field_name)
+            if not email_val:
+                continue
+            existing_user = (
+                self._find_institution_role_user(self.instance, role)
+                if self.instance is not None
+                else None
+            )
+            conflict_qs = User.objects.filter(username=email_val)
+            if existing_user is not None:
+                conflict_qs = conflict_qs.exclude(pk=existing_user.pk)
+            if conflict_qs.exists():
+                raise serializers.ValidationError(
+                    {field_name: f"Bu {label} e-postası zaten sistemde kayıtlı."}
+                )
         return attrs
+
+    def _create_institution_user(
+        self,
+        *,
+        institution: Institution,
+        email: str,
+        first_name: str,
+        last_name: str,
+        title: str,
+        phone: str,
+        raw_password: str,
+        role: str,
+    ) -> None:
+        temp_password = raw_password or f"P360!{secrets.token_urlsafe(8)}"
+        account = User(
+            username=email,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            title=title,
+            mobile_phone=phone,
+            institution=institution,
+            must_change_password=True,
+        )
+        account.set_password(temp_password)
+        account.save()
+        assign_application_role(account, role)
+
+        send_mail(
+            subject=f"Protokol360 {role} Hesap Bilgileriniz",
+            message=(
+                f"Merhaba {account.get_full_name() or email},\n\n"
+                f"{institution.name} için {role} hesabınız oluşturuldu.\n"
+                f"Kullanıcı adı (E-posta): {account.username}\n"
+                f"Geçici şifre: {temp_password}\n\n"
+                "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+            ),
+            from_email=getattr(
+                settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+            ),
+            recipient_list=[email],
+            fail_silently=True,
+        )
+
+    @transaction.atomic
+    def create(self, validated_data):
+        manager_password = (validated_data.pop("manager_password", "") or "").strip()
+        sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
+        institution = super().create(validated_data)
+
+        if institution.manager_email:
+            self._create_institution_user(
+                institution=institution,
+                email=institution.manager_email,
+                first_name=institution.manager_first_name,
+                last_name=institution.manager_last_name,
+                title=institution.manager_title,
+                phone=institution.manager_phone,
+                raw_password=manager_password,
+                role=INSTITUTION_ADMIN,
+            )
+
+        if institution.sysadmin_email:
+            self._create_institution_user(
+                institution=institution,
+                email=institution.sysadmin_email,
+                first_name=institution.sysadmin_first_name,
+                last_name=institution.sysadmin_last_name,
+                title=institution.sysadmin_title,
+                phone=institution.sysadmin_phone,
+                raw_password=sysadmin_password,
+                role=INSTITUTION_SYSTEM_ADMIN,
+            )
+
+        return institution
+
+    def _sync_institution_user(
+        self,
+        *,
+        institution: Institution,
+        email: str,
+        first_name: str,
+        last_name: str,
+        title: str,
+        phone: str,
+        raw_password: str,
+        role: str,
+    ) -> None:
+        if not email:
+            return
+        existing_user = self._find_institution_role_user(institution, role)
+        if existing_user is None:
+            self._create_institution_user(
+                institution=institution,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                title=title,
+                phone=phone,
+                raw_password=raw_password,
+                role=role,
+            )
+            return
+
+        existing_user.first_name = first_name
+        existing_user.last_name = last_name
+        existing_user.title = title
+        existing_user.mobile_phone = phone
+        existing_user.email = email
+        if "@" in existing_user.username or existing_user.username != email:
+            existing_user.username = email
+        existing_user.save(
+            update_fields=[
+                "username",
+                "email",
+                "first_name",
+                "last_name",
+                "title",
+                "mobile_phone",
+            ]
+        )
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        manager_password = (validated_data.pop("manager_password", "") or "").strip()
+        sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
+        institution = super().update(instance, validated_data)
+
+        self._sync_institution_user(
+            institution=institution,
+            email=institution.manager_email,
+            first_name=institution.manager_first_name,
+            last_name=institution.manager_last_name,
+            title=institution.manager_title,
+            phone=institution.manager_phone,
+            raw_password=manager_password,
+            role=INSTITUTION_ADMIN,
+        )
+        self._sync_institution_user(
+            institution=institution,
+            email=institution.sysadmin_email,
+            first_name=institution.sysadmin_first_name,
+            last_name=institution.sysadmin_last_name,
+            title=institution.sysadmin_title,
+            phone=institution.sysadmin_phone,
+            raw_password=sysadmin_password,
+            role=INSTITUTION_SYSTEM_ADMIN,
+        )
+        return institution

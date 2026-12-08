@@ -12,6 +12,7 @@ from apps.accounts.models import User
 from apps.accounts.rbac import (
     APPLICATION_ROLES,
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     SYSTEM_ADMIN,
     assign_application_role,
     get_application_role,
@@ -250,12 +251,12 @@ class UserManagementSerializer(serializers.ModelSerializer):
         if (
             actor_is_system_admin
             and self.instance is None
-            and requested_role != INSTITUTION_ADMIN
+            and requested_role not in {INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN}
         ):
             raise serializers.ValidationError(
                 {
                     "role_assignment": (
-                        "Sistem yöneticisi yalnızca Kurum Yöneticisi ekleyebilir."
+                        "Sistem yöneticisi yalnızca Kurum Yöneticisi veya Kurum Sistem Admini ekleyebilir."
                     )
                 }
             )

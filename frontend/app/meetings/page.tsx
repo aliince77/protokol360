@@ -140,6 +140,7 @@ export default function MeetingsPage() {
   const canManageMeetings = [
     "Sistem Yöneticisi",
     "Kurum Yöneticisi",
+    "Kurum Sistem Admini",
     "Özel Kalem",
   ].includes(user?.role ?? "");
   const isSystemAdmin = user?.role === "Sistem Yöneticisi";

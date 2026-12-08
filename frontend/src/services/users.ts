@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { downloadReportBlob, type ExportFormat } from "./auditlogs";
 import {
   unwrapPaginatedResults,
   type PaginatedResponse,
@@ -7,12 +8,19 @@ import {
 export const APPLICATION_ROLES = [
   "Sistem Yöneticisi",
   "Kurum Yöneticisi",
+  "Kurum Sistem Admini",
   "Özel Kalem",
   "Personel",
   "Görüntüleyici",
 ] as const;
 
 export type ApplicationRole = (typeof APPLICATION_ROLES)[number];
+
+export function isInstitutionAdminRole(
+  role: ApplicationRole | null | undefined
+): boolean {
+  return role === "Kurum Yöneticisi" || role === "Kurum Sistem Admini";
+}
 
 export interface CurrentUser {
   id: number;
@@ -112,12 +120,33 @@ export async function getManagedUsers(): Promise<ManagedUser[]> {
 export async function getManagedUsersPage(params?: {
   page?: number;
   page_size?: number;
+  search?: string;
+  is_active?: boolean;
+  role?: string;
+  institution?: number;
 }): Promise<PaginatedResponse<ManagedUser>> {
   const response = await api.get<PaginatedResponse<ManagedUser>>(
     "/accounts/users/",
     { params }
   );
   return response.data;
+}
+
+export async function downloadUsersReport(
+  params: {
+    search?: string;
+    is_active?: boolean;
+    role?: string;
+    institution?: number;
+  } = {},
+  format: ExportFormat = "xlsx"
+): Promise<void> {
+  return downloadReportBlob(
+    "/accounts/users/export/",
+    params,
+    "kullanicilar",
+    format
+  );
 }
 
 export async function createManagedUser(

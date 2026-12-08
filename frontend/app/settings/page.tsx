@@ -56,7 +56,9 @@ export default function SettingsPage() {
 
   const canManageInstitutionLogo =
     Boolean(user?.institution_id) &&
-    (user?.role === "Kurum Yöneticisi" || user?.role === "Sistem Yöneticisi");
+    (user?.role === "Kurum Yöneticisi" ||
+      user?.role === "Kurum Sistem Admini" ||
+      user?.role === "Sistem Yöneticisi");
 
   async function handleLogoFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];

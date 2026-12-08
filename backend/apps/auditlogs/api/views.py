@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     IsApplicationUser,
     get_application_role,
     is_system_admin,
@@ -41,7 +42,7 @@ def _filter_audit_queryset(request):
         inst_id = request.query_params.get("institution")
         if inst_id and inst_id.isdigit():
             qs = qs.filter(institution_id=int(inst_id))
-    elif role == INSTITUTION_ADMIN:
+    elif role in {INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN}:
         qs = qs.filter(institution_id=actor.institution_id)
     else:
         qs = qs.filter(institution_id=actor.institution_id, user_id=actor.pk)
@@ -179,7 +180,7 @@ class UserActivitySummaryAPIView(APIView):
             inst_id = request.query_params.get("institution")
             if inst_id and inst_id.isdigit():
                 users_qs = users_qs.filter(institution_id=int(inst_id))
-        elif role == INSTITUTION_ADMIN:
+        elif role in {INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN}:
             users_qs = users_qs.filter(institution_id=actor.institution_id)
         else:
             users_qs = users_qs.filter(pk=actor.pk)
@@ -189,7 +190,7 @@ class UserActivitySummaryAPIView(APIView):
             inst_id = request.query_params.get("institution")
             if inst_id and inst_id.isdigit():
                 logs_qs = logs_qs.filter(institution_id=int(inst_id))
-        elif role == INSTITUTION_ADMIN:
+        elif role in {INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN}:
             logs_qs = logs_qs.filter(institution_id=actor.institution_id)
         else:
             logs_qs = logs_qs.filter(institution_id=actor.institution_id, user_id=actor.pk)
@@ -253,7 +254,7 @@ def _build_operational_report_data(request):
     actor = request.user
     role = get_application_role(actor)
     is_sys_admin = is_system_admin(actor)
-    is_inst_admin = role == INSTITUTION_ADMIN
+    is_inst_admin = role in {INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN}
     is_manager = is_sys_admin or is_inst_admin
 
     meetings_qs = Meeting.objects.all()

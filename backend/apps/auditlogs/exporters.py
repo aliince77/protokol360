@@ -1,6 +1,9 @@
+import csv
 import io
 import zipfile
 from xml.sax.saxutils import escape
+
+from django.http import HttpResponse
 
 
 def _col_letter(index: int) -> str:
@@ -115,3 +118,32 @@ def build_xlsx_bytes(
         zf.writestr("xl/styles.xml", styles_xml)
         zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
     return buffer.getvalue()
+
+
+def build_tabular_export_response(
+    request,
+    *,
+    filename_stem: str,
+    sheet_title: str,
+    headers: list[str],
+    rows: list[list[str]],
+) -> HttpResponse:
+    """Return an XLSX or UTF-8 BOM CSV HttpResponse based on ?export_format=."""
+    export_format = (request.query_params.get("export_format") or "csv").lower()
+    if export_format == "xlsx":
+        xlsx_bytes = build_xlsx_bytes(sheet_title, headers, rows)
+        response = HttpResponse(
+            xlsx_bytes,
+            content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{filename_stem}.xlsx"'
+        return response
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="{filename_stem}.csv"'
+    response.write("\ufeff")
+    writer = csv.writer(response, delimiter=";")
+    writer.writerow(headers)
+    for row in rows:
+        writer.writerow(row)
+    return response

@@ -1,7 +1,9 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -15,6 +17,7 @@ from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageUsers,
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     IsApplicationUser,
     SYSTEM_ADMIN,
     get_application_role,
@@ -31,6 +34,7 @@ from apps.accounts.two_factor import (
     verify_totp_code,
 )
 from apps.auditlogs.context import get_client_ip, get_user_agent, record_audit_log
+from apps.auditlogs.exporters import build_tabular_export_response
 from .serializers import (
     ProfileUpdateSerializer,
     UserManagementSerializer,
@@ -322,15 +326,50 @@ class UserManagementViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset()
         user = self.request.user
         if is_system_admin(user):
-            return queryset
-        if get_application_role(user) != INSTITUTION_ADMIN:
+            if self.action in {"list", "retrieve"}:
+                queryset = queryset.filter(
+                    groups__name__in=[INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN]
+                ).distinct()
+            else:
+                queryset = queryset.filter(
+                    Q(groups__name__in=[INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN])
+                    | Q(pk=user.pk)
+                ).distinct()
+            inst_param = self.request.query_params.get("institution")
+            if inst_param and inst_param.isdigit():
+                queryset = queryset.filter(institution_id=int(inst_param))
+        elif get_application_role(user) not in {
+            INSTITUTION_ADMIN,
+            INSTITUTION_SYSTEM_ADMIN,
+        }:
             return queryset.none()
-        return (
-            queryset.filter(institution_id=user.institution_id)
-            .exclude(is_superuser=True)
-            .exclude(groups__name=SYSTEM_ADMIN)
-            .distinct()
-        )
+        else:
+            queryset = (
+                queryset.filter(institution_id=user.institution_id)
+                .exclude(is_superuser=True)
+                .exclude(groups__name=SYSTEM_ADMIN)
+                .distinct()
+            )
+
+        is_active_param = self.request.query_params.get("is_active")
+        if is_active_param in {"true", "false"}:
+            queryset = queryset.filter(is_active=(is_active_param == "true"))
+
+        role_param = (self.request.query_params.get("role") or "").strip()
+        if role_param:
+            queryset = queryset.filter(groups__name=role_param).distinct()
+
+        search_param = (self.request.query_params.get("search") or "").strip()
+        if search_param:
+            queryset = queryset.filter(
+                Q(username__icontains=search_param)
+                | Q(email__icontains=search_param)
+                | Q(first_name__icontains=search_param)
+                | Q(last_name__icontains=search_param)
+                | Q(institution__name__icontains=search_param)
+            ).distinct()
+
+        return queryset
 
     def perform_destroy(self, instance):
         if instance.pk == self.request.user.pk:
@@ -339,3 +378,25 @@ class UserManagementViewSet(viewsets.ModelViewSet):
             )
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+
+    @action(detail=False, methods=["get"], url_path="export")
+    def export(self, request):
+        users = self.get_queryset()
+        headers = ["Ad Soyad", "E-posta / Kullanıcı Adı", "Kurum", "Rol", "Durum"]
+        rows = [
+            [
+                u.get_full_name() or u.username,
+                u.username,
+                u.institution.name if u.institution else "Sistem",
+                get_application_role(u) or "Rol atanmadı",
+                "Aktif" if u.is_active else "Pasif",
+            ]
+            for u in users
+        ]
+        return build_tabular_export_response(
+            request,
+            filename_stem="kullanicilar",
+            sheet_title="Kullanıcılar",
+            headers=headers,
+            rows=rows,
+        )

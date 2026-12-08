@@ -114,6 +114,7 @@ export default function CallsPage() {
   const canManage =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini" ||
     user?.role === "Özel Kalem";
 
   const refreshCalls = useCallback(async () => {

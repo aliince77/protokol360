@@ -107,6 +107,7 @@ export default function DashboardPage() {
   const isManager =
     user?.role === "Sistem Yöneticisi" ||
     user?.role === "Kurum Yöneticisi" ||
+    user?.role === "Kurum Sistem Admini" ||
     user?.role === "Özel Kalem";
   const canManageReminders = Boolean(user);
 

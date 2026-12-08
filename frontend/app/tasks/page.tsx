@@ -154,6 +154,7 @@ export default function TasksPage() {
   const canManageTasks =
     currentUser?.role === "Sistem Yöneticisi" ||
     currentUser?.role === "Kurum Yöneticisi" ||
+    currentUser?.role === "Kurum Sistem Admini" ||
     currentUser?.role === "Özel Kalem";
 
   useEffect(() => {

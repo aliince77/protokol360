@@ -3,6 +3,7 @@ from rest_framework.permissions import BasePermission
 
 SYSTEM_ADMIN = "Sistem Yöneticisi"
 INSTITUTION_ADMIN = "Kurum Yöneticisi"
+INSTITUTION_SYSTEM_ADMIN = "Kurum Sistem Admini"
 PRIVATE_SECRETARY = "Özel Kalem"
 PERSONNEL = "Personel"
 VIEWER = "Görüntüleyici"
@@ -10,6 +11,7 @@ VIEWER = "Görüntüleyici"
 APPLICATION_ROLES = (
     SYSTEM_ADMIN,
     INSTITUTION_ADMIN,
+    INSTITUTION_SYSTEM_ADMIN,
     PRIVATE_SECRETARY,
     PERSONNEL,
     VIEWER,
@@ -42,6 +44,7 @@ def can_manage_contacts(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -50,6 +53,7 @@ def can_manage_meetings(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -58,6 +62,7 @@ def can_manage_tasks(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -66,6 +71,7 @@ def can_manage_agendas(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -74,6 +80,7 @@ def can_manage_calls(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -86,6 +93,7 @@ def can_manage_official_notes(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
         PRIVATE_SECRETARY,
     }
 
@@ -98,6 +106,7 @@ def can_manage_users(user):
     return get_application_role(user) in {
         SYSTEM_ADMIN,
         INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
     }
 
 
