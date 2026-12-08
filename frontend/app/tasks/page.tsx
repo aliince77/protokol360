@@ -506,14 +506,34 @@ export default function TasksPage() {
 
                   return (
                     <TableRow key={task.id}>
-                      <TableCell className="max-w-xs">
-                        <div className="font-medium text-slate-900">
-                          {task.title}
-                        </div>
-                        {task.description && (
-                          <p className="line-clamp-1 text-xs text-slate-500">
-                            {task.description}
-                          </p>
+                      <TableCell className="min-w-[260px] max-w-md whitespace-normal align-top">
+                        {canEditOrCancel ? (
+                          <button
+                            type="button"
+                            onClick={() => openEditDialog(task)}
+                            className="group w-full text-left focus:outline-none"
+                            title="Görevi düzenlemek için tıklayın"
+                          >
+                            <div className="font-medium text-slate-900 transition group-hover:text-[#16877F] group-hover:underline">
+                              {task.title}
+                            </div>
+                            {task.description && (
+                              <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-500">
+                                {task.description}
+                              </p>
+                            )}
+                          </button>
+                        ) : (
+                          <div>
+                            <div className="font-medium text-slate-900">
+                              {task.title}
+                            </div>
+                            {task.description && (
+                              <p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-500">
+                                {task.description}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </TableCell>
                       <TableCell className="text-sm text-slate-700">
