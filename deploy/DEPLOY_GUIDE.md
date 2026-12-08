@@ -1,6 +1,6 @@
 # Protokol360 Canlıya Alma Rehberi (Ubuntu 24.04 VDS)
 
-Bu rehber, **Protokol360** uygulamasını `protokol360.com.tr` alan adı altında yüksek güvenlikli, SSL sertifikalı ve 7/24 otomatik yedeklemeli olarak canlıya almanız için hazırlanmıştır.
+Bu rehber, **Protokol360** uygulamasını `protokol360.com` alan adı altında yüksek güvenlikli, SSL sertifikalı ve 7/24 otomatik yedeklemeli olarak canlıya almanız için hazırlanmıştır.
 
 ---
 
@@ -55,7 +55,7 @@ nano .env.prod
 docker run --rm -it -p 80:80 \
   -v protokol360_certbot_conf:/etc/letsencrypt \
   certbot/certbot certonly --standalone \
-  -d protokol360.com.tr -d www.protokol360.com.tr
+  -d protokol360.com -d www.protokol360.com
 ```
 
 Ardından tüm sistemi ayağa kaldırın:

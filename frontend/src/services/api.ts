@@ -1,21 +1,105 @@
-import axios from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from "axios";
+import { clearAuthTokens, setAuthTokens } from "@/lib/auth";
+import { useAuthStore } from "@/store/auth-store";
 
 export const API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export const api = axios.create({
-    baseURL: API_BASE_URL,
-    timeout: 10000, // Set a timeout for requests (in milliseconds)
+  baseURL: API_BASE_URL,
+  timeout: 10000,
 });
 
 api.interceptors.request.use((config) => {
-    if (typeof window !== "undefined") {
-        const accessToken = window.localStorage.getItem("access");
-        if (accessToken) {
-            config.headers.set("Authorization", `Bearer ${accessToken}`);
-        }
+  if (typeof window !== "undefined") {
+    const accessToken = window.localStorage.getItem("access");
+    if (accessToken) {
+      config.headers.set("Authorization", `Bearer ${accessToken}`);
+    }
+  }
+
+  return config;
+});
+
+type RetryableRequestConfig = InternalAxiosRequestConfig & {
+  _retry?: boolean;
+};
+
+let refreshPromise: Promise<string> | null = null;
+
+function isAuthEndpoint(url?: string): boolean {
+  if (!url) return false;
+  return (
+    url.includes("/api/token/") ||
+    url.includes("/accounts/2fa/verify/") ||
+    url.includes("/accounts/2fa/resend/")
+  );
+}
+
+function forceLogoutToLogin() {
+  clearAuthTokens();
+  useAuthStore.getState().logout();
+  if (
+    typeof window !== "undefined" &&
+    !window.location.pathname.startsWith("/auth/login") &&
+    !window.location.pathname.startsWith("/login")
+  ) {
+    window.location.replace("/auth/login");
+  }
+}
+
+async function refreshAccessToken(): Promise<string> {
+  if (typeof window === "undefined") {
+    throw new Error("Cannot refresh token outside browser");
+  }
+  const refresh = window.localStorage.getItem("refresh");
+  if (!refresh) {
+    throw new Error("Missing refresh token");
+  }
+
+  if (!refreshPromise) {
+    const refreshUrl = new URL("/api/token/refresh/", API_BASE_URL).toString();
+    refreshPromise = axios
+      .post<{ access: string; refresh?: string }>(refreshUrl, { refresh })
+      .then((res) => {
+        const nextAccess = res.data.access;
+        const nextRefresh = res.data.refresh || refresh;
+        setAuthTokens(nextAccess, nextRefresh);
+        useAuthStore.getState().setTokens(nextAccess, nextRefresh);
+        return nextAccess;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+
+  return refreshPromise;
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const originalRequest = error.config as RetryableRequestConfig | undefined;
+    if (
+      typeof window === "undefined" ||
+      error.response?.status !== 401 ||
+      !originalRequest ||
+      originalRequest._retry ||
+      isAuthEndpoint(originalRequest.url)
+    ) {
+      return Promise.reject(error);
     }
 
-    return config;
-});
+    originalRequest._retry = true;
+
+    try {
+      const nextAccess = await refreshAccessToken();
+      originalRequest.headers.set("Authorization", `Bearer ${nextAccess}`);
+      return api(originalRequest);
+    } catch {
+      forceLogoutToLogin();
+      return Promise.reject(error);
+    }
+  }
+);
 

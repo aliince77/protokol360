@@ -20,14 +20,14 @@ ALLOWED_HOSTS = list(
 
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="https://protokol360.com.tr,https://www.protokol360.com.tr",
+    default="https://protokol360.com,https://www.protokol360.com",
     cast=Csv(),
 )
 
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="https://protokol360.com.tr,https://www.protokol360.com.tr",
+    default="https://protokol360.com,https://www.protokol360.com",
     cast=Csv(),
 )
 
