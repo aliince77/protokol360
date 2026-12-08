@@ -255,19 +255,21 @@ export default function Header() {
               />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuContent align="end" className="w-72">
             <DropdownMenuLabel className="font-normal">
               <span className="block truncate text-sm font-semibold text-slate-900">
                 {name || user?.username || "Kullanıcı"}
               </span>
-              <span className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
+              <span className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                 <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
-                {user?.role ?? "Rol atanmadı"}
+                <span className="min-w-0 break-words">{user?.role ?? "Rol atanmadı"}</span>
               </span>
               {user?.institution_name && (
-                <span className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
-                  <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
-                  {user.institution_name}
+                <span className="mt-1 flex items-start gap-1.5 text-xs leading-snug text-slate-500">
+                  <Building2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                  <span className="min-w-0 whitespace-normal break-words">
+                    {user.institution_name}
+                  </span>
                 </span>
               )}
             </DropdownMenuLabel>
