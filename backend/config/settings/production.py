@@ -4,10 +4,18 @@ from .base import *  # noqa: F403, F401
 
 DEBUG = False
 
-ALLOWED_HOSTS = config(
-    "ALLOWED_HOSTS",
-    default="protokol360.com.tr,www.protokol360.com.tr,localhost,127.0.0.1",
-    cast=Csv(),
+ALLOWED_HOSTS = list(
+    dict.fromkeys(
+        [
+            *config(
+                "ALLOWED_HOSTS",
+                default="protokol360.com,www.protokol360.com",
+                cast=Csv(),
+            ),
+            "localhost",
+            "127.0.0.1",
+        ]
+    )
 )
 
 CSRF_TRUSTED_ORIGINS = config(
@@ -42,6 +50,7 @@ MEDIA_ROOT = BASE_DIR.parent / "media"  # noqa: F405
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 USE_X_FORWARDED_HOST = True
 SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
+SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
