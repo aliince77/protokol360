@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CornerDownRight, Reply, Smile, X } from "lucide-react";
 import {
   Dialog,
@@ -24,6 +24,11 @@ interface TaskCommentsDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   onCommentAdded: (taskId: number, progressPercent?: number | null) => void;
+  onCommentsSynced?: (
+    taskId: number,
+    commentsCount: number,
+    latestProgress?: number | null
+  ) => void;
 }
 
 const PROGRESS_PRESETS = [0, 25, 50, 75, 100] as const;
@@ -65,6 +70,7 @@ export function TaskCommentsDialog({
   isOpen,
   onOpenChange,
   onCommentAdded,
+  onCommentsSynced,
 }: TaskCommentsDialogProps) {
   const [comments, setComments] = useState<TaskComment[]>([]);
   const [loadedTaskId, setLoadedTaskId] = useState<number | null>(null);
@@ -74,38 +80,71 @@ export function TaskCommentsDialog({
   const [replyTo, setReplyTo] = useState<TaskComment | null>(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const onCommentsSyncedRef = useRef(onCommentsSynced);
+  useEffect(() => {
+    onCommentsSyncedRef.current = onCommentsSynced;
+  }, [onCommentsSynced]);
 
   const isLoading = isOpen && task !== null && loadedTaskId !== task.id;
+  const activeTaskId = task?.id ?? null;
 
   useEffect(() => {
-    if (!isOpen || !task) {
+    if (!isOpen || !activeTaskId) {
       return;
     }
 
-    const currentTaskId = task.id;
+    const currentTaskId = activeTaskId;
     let isMounted = true;
 
-    getTaskComments(currentTaskId)
-      .then((data) => {
-        if (isMounted) {
+    function fetchLatest(isInitial: boolean) {
+      getTaskComments(currentTaskId)
+        .then((data) => {
+          if (!isMounted) return;
           setComments(data);
           setErrorMessage("");
-          setReplyTo(null);
-          setSelectedProgress(null);
-          setLoadedTaskId(currentTaskId);
-        }
-      })
-      .catch(() => {
-        if (isMounted) {
-          setErrorMessage("Durum güncellemeleri yüklenemedi.");
-          setLoadedTaskId(currentTaskId);
-        }
-      });
+          if (isInitial) {
+            setReplyTo(null);
+            setSelectedProgress(null);
+            setLoadedTaskId(currentTaskId);
+          } else {
+            const latestWithProgress = data.find(
+              (c) => c.progress_percent !== null && c.progress_percent !== undefined
+            );
+            onCommentsSyncedRef.current?.(
+              currentTaskId,
+              data.length,
+              latestWithProgress?.progress_percent ?? null
+            );
+          }
+        })
+        .catch(() => {
+          if (isMounted && isInitial) {
+            setErrorMessage("Durum güncellemeleri yüklenemedi.");
+            setLoadedTaskId(currentTaskId);
+          }
+        });
+    }
+
+    fetchLatest(true);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchLatest(false);
+      }
+    }, 3_000);
+
+    function handleVisibility() {
+      if (document.visibilityState === "visible") {
+        fetchLatest(false);
+      }
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
       isMounted = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [isOpen, task]);
+  }, [isOpen, activeTaskId]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

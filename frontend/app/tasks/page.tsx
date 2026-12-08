@@ -195,8 +195,29 @@ export default function TasksPage() {
     }
 
     void loadData();
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      getTasksPage({
+        page,
+        search: searchQuery.trim() || undefined,
+        status: statusFilter !== "all" ? statusFilter : undefined,
+        priority: priorityFilter !== "all" ? priorityFilter : undefined,
+        assigned_to: onlyMine ? "me" : undefined,
+      })
+        .then((tasksPage) => {
+          if (!isMounted) return;
+          setTasks(tasksPage.results);
+          setTotalCount(tasksPage.count);
+        })
+        .catch(() => {
+          // Ignore silent background refresh errors
+        });
+    }, 15_000);
+
     return () => {
       isMounted = false;
+      window.clearInterval(interval);
     };
   }, [router, page, searchQuery, statusFilter, priorityFilter, onlyMine]);
 
@@ -688,6 +709,32 @@ export default function TasksPage() {
           if (!open) setCommentsTask(null);
         }}
         onCommentAdded={handleCommentAdded}
+        onCommentsSynced={(taskId, commentsCount, latestProgress) => {
+          setTasks((prev) =>
+            prev.map((item) =>
+              item.id === taskId
+                ? {
+                    ...item,
+                    comments_count: commentsCount,
+                    ...(latestProgress !== null && latestProgress !== undefined
+                      ? { progress_percent: latestProgress }
+                      : {}),
+                  }
+                : item
+            )
+          );
+          setCommentsTask((prev) =>
+            prev && prev.id === taskId
+              ? {
+                  ...prev,
+                  comments_count: commentsCount,
+                  ...(latestProgress !== null && latestProgress !== undefined
+                    ? { progress_percent: latestProgress }
+                    : {}),
+                }
+              : prev
+          );
+        }}
       />
     </div>
   );

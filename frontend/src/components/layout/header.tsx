@@ -48,10 +48,25 @@ export default function Header() {
     }
 
     fetchNotifications();
-    const interval = window.setInterval(fetchNotifications, 60_000);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchNotifications();
+      }
+    }, 8_000);
+
+    function handleWake() {
+      if (document.visibilityState === "visible") {
+        fetchNotifications();
+      }
+    }
+    window.addEventListener("focus", handleWake);
+    document.addEventListener("visibilitychange", handleWake);
+
     return () => {
       isMounted = false;
       window.clearInterval(interval);
+      window.removeEventListener("focus", handleWake);
+      document.removeEventListener("visibilitychange", handleWake);
     };
   }, [user]);
 
