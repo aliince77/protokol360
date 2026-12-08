@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { generateQrSvgPath } from "@/lib/qr";
 import {
   deleteInstitutionLogo,
   disableTotp,
@@ -425,36 +426,66 @@ export default function SettingsPage() {
               </form>
             ) : setupData ? (
               <form onSubmit={handleEnableTotp} className="space-y-4">
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
                   <p className="font-medium text-slate-800">
-                    1. Authenticator uygulamanızda &quot;Kurulum anahtarı gir&quot; seçeneğini kullanın:
+                    1. Authenticator uygulamanızla karekodu okutun veya kurulum anahtarını girin:
                   </p>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 break-all rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900">
-                      {setupData.secret}
-                    </code>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleCopySecret()}
-                    >
-                      {copiedSecret ? (
-                        <Check className="size-4 text-emerald-600" />
-                      ) : (
-                        <Copy className="size-4" />
-                      )}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Mobil cihazda doğrudan açmak için:{" "}
-                    <a
-                      href={setupData.otpauth_url}
-                      className="font-medium text-[#16877F] underline"
-                    >
-                      Authenticator Uygulamasında Aç
-                    </a>
-                  </p>
+                  {(() => {
+                    const qr = generateQrSvgPath(setupData.otpauth_url);
+                    return (
+                      <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
+                        <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-2.5 shadow-xs">
+                          <svg
+                            aria-label="Authenticator 2FA Karekodu"
+                            className="size-36 text-slate-900"
+                            role="img"
+                            viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`}
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            <rect
+                              fill="#ffffff"
+                              height={qr.size + 8}
+                              width={qr.size + 8}
+                              x={-4}
+                              y={-4}
+                            />
+                            <path d={qr.path} fill="currentColor" />
+                          </svg>
+                        </div>
+                        <div className="w-full min-w-0 flex-1 space-y-2">
+                          <p className="text-xs font-medium text-slate-600">
+                            Manuel kurulum anahtarı:
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <code className="flex-1 break-all rounded-md border border-slate-200 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900">
+                              {setupData.secret}
+                            </code>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleCopySecret()}
+                            >
+                              {copiedSecret ? (
+                                <Check className="size-4 text-emerald-600" />
+                              ) : (
+                                <Copy className="size-4" />
+                              )}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            Mobil cihazda doğrudan açmak için:{" "}
+                            <a
+                              href={setupData.otpauth_url}
+                              className="font-medium text-[#16877F] underline"
+                            >
+                              Authenticator Uygulamasında Aç
+                            </a>
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="space-y-1.5">
