@@ -43,7 +43,7 @@ class ContactApiTests(APITestCase):
                 "notes": None,
                 "is_favorite": False,
                 "is_active": True,
-                "institution": self.institution.pk,
+                "institution_name": "Dış Kurum",
                 "category": self.category.pk,
             },
             format="json",
@@ -56,7 +56,7 @@ class ContactApiTests(APITestCase):
             self.institution.pk,
         )
         self.assertEqual(
-            create_response.data["institution_name"], "Test Institution"
+            create_response.data["institution_name"], "Dış Kurum"
         )
 
         list_response = self.client.get("/api/v1/contacts/")
@@ -73,7 +73,7 @@ class ContactApiTests(APITestCase):
         )
         self.assertEqual(update_response.status_code, status.HTTP_200_OK)
         self.assertEqual(update_response.data["first_name"], "Updated")
-        self.assertEqual(update_response.data["institution"], self.institution.pk)
+        self.assertEqual(update_response.data["institution_name"], "Dış Kurum")
 
         delete_response = self.client.delete(f"/api/v1/contacts/{contact_id}/")
         self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)

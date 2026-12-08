@@ -32,10 +32,12 @@ from apps.accounts.two_factor import (
     build_totp_uri,
     generate_totp_secret,
     issue_email_otp,
+    issue_password_reset_otp,
     make_2fa_challenge_token,
     mask_email,
     read_2fa_challenge_token,
     verify_email_otp,
+    verify_password_reset_otp,
     verify_totp_code,
 )
 from apps.auditlogs.context import get_client_ip, get_user_agent, record_audit_log
@@ -88,6 +90,76 @@ class ChangePasswordAPIView(APIView):
         request.user.set_password(new_password)
         request.user.must_change_password = False
         request.user.save(update_fields=["password", "must_change_password"])
+        return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+
+class PasswordResetRequestAPIView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        if not email or "@" not in email:
+            raise ValidationError({"email": "Geçerli bir e-posta adresi girin."})
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is not None and user.email:
+            issue_password_reset_otp(user)
+
+        return Response(
+            {
+                "status": "ok",
+                "detail": (
+                    "E-posta adresiniz sistemde kayıtlıysa "
+                    "6 haneli şifre sıfırlama kodu gönderildi."
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmAPIView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip().lower()
+        code = request.data.get("code") or ""
+        new_password = request.data.get("new_password") or ""
+
+        if not email or "@" not in email:
+            raise ValidationError({"email": "Geçerli bir e-posta adresi girin."})
+
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is None or not verify_password_reset_otp(user, code):
+            raise ValidationError(
+                {"code": "Doğrulama kodu geçersiz veya süresi dolmuş."}
+            )
+
+        try:
+            validate_password(new_password, user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)})
+
+        user.set_password(new_password)
+        user.must_change_password = False
+        user.save(update_fields=["password", "must_change_password"])
+
+        record_audit_log(
+            action="update",
+            model_name="Oturum",
+            object_id=str(user.pk),
+            object_repr=user.username,
+            description="E-posta doğrulaması ile şifre sıfırlandı.",
+            user=user,
+            institution=user.institution,
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request),
+        )
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
 

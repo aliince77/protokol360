@@ -28,8 +28,11 @@ class Contact(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     category = models.ForeignKey(
         ContactCategory, on_delete=models.SET_NULL, null=True, blank=True)
-    institution = models.ForeignKey(
-        "institutions.Institution", on_delete=models.SET_NULL, null=True, blank=True)
+    institution_name = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+    )
     owner_institution = models.ForeignKey(
         "institutions.Institution",
         on_delete=models.PROTECT,

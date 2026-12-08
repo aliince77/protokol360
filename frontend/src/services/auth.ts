@@ -58,3 +58,25 @@ export async function resendEmailOtp(
   );
   return response.data;
 }
+
+export async function requestPasswordReset(
+  email: string
+): Promise<{ status: string; detail: string }> {
+  const response = await api.post<{ status: string; detail: string }>(
+    "/accounts/password-reset/request/",
+    { email }
+  );
+  return response.data;
+}
+
+export async function confirmPasswordReset(
+  email: string,
+  code: string,
+  new_password: string
+): Promise<{ status: string }> {
+  const response = await api.post<{ status: string }>(
+    "/accounts/password-reset/confirm/",
+    { email, code, new_password }
+  );
+  return response.data;
+}

@@ -6,10 +6,10 @@ from .models import Contact, ContactCategory
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
-    list_display = ("first_name", "last_name", "title", "institution", "email",
+    list_display = ("first_name", "last_name", "title", "institution_name", "email",
                     "phone", "mobile_phone", "is_favorite", "is_active", "category")
-    list_filter = ("is_favorite", "is_active", "category", "institution")
-    search_fields = ("first_name", "last_name", "mobile_phone", "email")
+    list_filter = ("is_favorite", "is_active", "category")
+    search_fields = ("first_name", "last_name", "institution_name", "mobile_phone", "email")
     ordering = ("last_name", "first_name")
 
 

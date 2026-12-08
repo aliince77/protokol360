@@ -26,10 +26,10 @@ interface ContactFormDialogProps {
   errorMessage: string;
   isOpen: boolean;
   isSaving: boolean;
-  canCreateInstitution: boolean;
   canAssignOwnerInstitution: boolean;
   options: ContactOptions;
   titleOptions: string[];
+  institutionSuggestions?: string[];
   onOpenChange: (open: boolean) => void;
   onCreateOption: (
     type: ContactOptionType,
@@ -49,7 +49,7 @@ interface ContactFormState {
   is_favorite: boolean;
   is_active: boolean;
   category: string;
-  institution: string;
+  institution_name: string;
   owner_institution: string;
 }
 
@@ -65,7 +65,7 @@ function getInitialValues(contact: Contact | null): ContactFormState {
     is_favorite: contact?.is_favorite ?? false,
     is_active: contact?.is_active ?? true,
     category: contact?.category?.toString() ?? "",
-    institution: contact?.institution?.toString() ?? "",
+    institution_name: normalizeTurkishTitle(contact?.institution_name ?? ""),
     owner_institution: contact?.owner_institution?.toString() ?? "",
   };
 }
@@ -79,10 +79,10 @@ export function ContactFormDialog({
   errorMessage,
   isOpen,
   isSaving,
-  canCreateInstitution,
   canAssignOwnerInstitution,
   options,
   titleOptions,
+  institutionSuggestions = [],
   onOpenChange,
   onCreateOption,
   onSave,
@@ -120,7 +120,9 @@ export function ContactFormDialog({
       is_favorite: values.is_favorite,
       is_active: values.is_active,
       category: values.category ? Number(values.category) : null,
-      institution: values.institution ? Number(values.institution) : null,
+      institution_name: getNullableValue(
+        normalizeTurkishTitle(values.institution_name)
+      ),
       ...(canAssignOwnerInstitution
         ? {
             owner_institution: values.owner_institution
@@ -409,32 +411,35 @@ export function ContactFormDialog({
                 />
               </label>
 
-              <div className="space-y-2">
-                <label
-                  className="block space-y-2 text-sm font-medium text-slate-700"
-                  htmlFor="contact-institution"
-                >
-                  <span>Kurum</span>
-                  <select
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    id="contact-institution"
-                    onChange={(event) =>
-                      updateTextField("institution", event.target.value)
-                    }
-                    value={values.institution}
-                  >
-                    <option value="">Kurum seçin</option>
-                    {options.institutions.map((institution) => (
-                      <option key={institution.id} value={institution.id}>
-                        {institution.name}
-                        {institution.is_active === false ? " (Pasif)" : ""}
-                      </option>
+              <label
+                className="space-y-2 text-sm font-medium text-slate-700"
+                htmlFor="contact-institution-name"
+              >
+                <span>Çalıştığı Kurum / Kuruluş</span>
+                <Input
+                  id="contact-institution-name"
+                  list="contact-institution-suggestions"
+                  maxLength={255}
+                  onBlur={(event) =>
+                    updateTextField(
+                      "institution_name",
+                      normalizeTurkishTitle(event.target.value)
+                    )
+                  }
+                  onChange={(event) =>
+                    updateTextField("institution_name", event.target.value)
+                  }
+                  placeholder="Örn: Ankara Valiliği, ABC A.Ş."
+                  value={values.institution_name}
+                />
+                {institutionSuggestions.length > 0 && (
+                  <datalist id="contact-institution-suggestions">
+                    {institutionSuggestions.map((name) => (
+                      <option key={name} value={name} />
                     ))}
-                  </select>
-                </label>
-                {canCreateInstitution &&
-                  renderOptionCreator("institution", "Kurum")}
-              </div>
+                  </datalist>
+                )}
+              </label>
 
               {canAssignOwnerInstitution && (
                 <label

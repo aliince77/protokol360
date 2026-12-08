@@ -1,13 +1,17 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 import { setAuthTokens } from "@/lib/auth";
 import {
+  confirmPasswordReset,
   isTwoFactorChallenge,
   login,
+  requestPasswordReset,
   resendEmailOtp,
   verifyTwoFactor,
   type AuthTokens,
@@ -19,8 +23,15 @@ export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const [otpCode, setOtpCode] = useState("");
+  const [resetStep, setResetStep] = useState<"request" | "confirm" | null>(null);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [infoMessage, setInfoMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -136,6 +147,84 @@ export default function LoginPage() {
     }
   }
 
+  function exitResetFlow(successMsg = "") {
+    setResetStep(null);
+    setResetCode("");
+    setNewPassword("");
+    setConfirmNewPassword("");
+    setShowNewPassword(false);
+    setErrorMessage("");
+    setInfoMessage(successMsg);
+  }
+
+  async function handleRequestPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = resetEmail.trim();
+    if (!email) return;
+    setErrorMessage("");
+    setInfoMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const res = await requestPasswordReset(email);
+      setResetStep("confirm");
+      setResetCode("");
+      setInfoMessage(res.detail);
+    } catch (error: unknown) {
+      if (axios.isAxiosError<{ email?: string[]; detail?: string }>(error)) {
+        const msg =
+          error.response?.data?.email?.[0] ??
+          error.response?.data?.detail ??
+          "Şifre sıfırlama kodu gönderilemedi.";
+        setErrorMessage(msg);
+      } else {
+        setErrorMessage("Şifre sıfırlama kodu gönderilemedi.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleConfirmPasswordReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErrorMessage("");
+    setInfoMessage("");
+
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage("Yeni şifreler eşleşmiyor.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await confirmPasswordReset(resetEmail.trim(), resetCode.trim(), newPassword);
+      setUsername(resetEmail.trim());
+      setPassword("");
+      exitResetFlow("Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz.");
+    } catch (error: unknown) {
+      if (
+        axios.isAxiosError<{
+          code?: string[] | string;
+          new_password?: string[] | string;
+          email?: string[] | string;
+          detail?: string;
+        }>(error)
+      ) {
+        const data = error.response?.data;
+        const firstFieldMsg = [data?.code, data?.new_password, data?.email]
+          .flatMap((v) => (Array.isArray(v) ? v : v ? [v] : []))
+          .find((v): v is string => typeof v === "string");
+        setErrorMessage(
+          firstFieldMsg ?? data?.detail ?? "Şifre sıfırlanamadı. Bilgileri kontrol edin."
+        );
+      } else {
+        setErrorMessage("Şifre sıfırlama sırasında bir hata oluştu.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#F7F9FC] px-6 py-10 sm:px-10">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-6xl items-center justify-center">
@@ -161,6 +250,15 @@ export default function LoginPage() {
           </div>
 
           <div className="flex min-h-[560px] flex-col justify-center px-6 py-10 sm:px-12">
+            <div className="mb-6">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#526273] transition hover:text-[#10243A]"
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+                Ana Sayfaya Dön
+              </Link>
+            </div>
             <div className="mb-10 w-fit rounded-2xl bg-[#F7F9FC] p-3 lg:hidden">
               <Image
                 src="/logo/protokol360-logo.svg"
@@ -171,14 +269,22 @@ export default function LoginPage() {
               />
             </div>
             <h2 className="text-3xl font-bold text-[#10243A]">
-              {challenge ? "İki Aşamalı Doğrulama" : "Giriş Yap"}
+              {challenge
+                ? "İki Aşamalı Doğrulama"
+                : resetStep
+                  ? "Şifre Sıfırlama"
+                  : "Giriş Yap"}
             </h2>
             <p className="mt-2 text-sm text-[#526273]">
               {challenge
                 ? challenge.method === "totp"
                   ? "Authenticator uygulamanızdaki 6 haneli kodu girin."
                   : `${challenge.masked_email || "E-posta"} adresine gönderilen 6 haneli kodu girin.`
-                : "Kurumsal hesabınızla oturum açın."}
+                : resetStep === "request"
+                  ? "Kayıtlı e-posta adresinizi girin, size 6 haneli sıfırlama kodu gönderelim."
+                  : resetStep === "confirm"
+                    ? "E-posta adresinize gelen kodu ve yeni şifrenizi girin."
+                    : "Kurumsal hesabınızla oturum açın."}
             </p>
 
             {challenge ? (
@@ -264,6 +370,150 @@ export default function LoginPage() {
                   </button>
                 </div>
               </form>
+            ) : resetStep === "request" ? (
+              <form className="mt-8 space-y-5" onSubmit={handleRequestPasswordReset}>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-[#10243A]">
+                    Kayıtlı E-posta Adresi
+                  </span>
+                  <input
+                    type="email"
+                    name="resetEmail"
+                    autoComplete="email"
+                    required
+                    value={resetEmail}
+                    onChange={(event) => setResetEmail(event.target.value)}
+                    placeholder="ornek@kurum.gov.tr"
+                    className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white px-4 text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
+                  />
+                </label>
+
+                {errorMessage && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {errorMessage}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="h-12 w-full rounded-xl bg-[#18243A] font-semibold text-white transition hover:bg-[#10243A] focus:outline-none focus:ring-4 focus:ring-[#27A99A]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? "Gönderiliyor..." : "Sıfırlama Kodu Gönder"}
+                </button>
+
+                <div className="text-right text-sm">
+                  <button
+                    type="button"
+                    onClick={() => exitResetFlow()}
+                    className="text-slate-500 hover:text-slate-800"
+                  >
+                    Giriş ekranına dön
+                  </button>
+                </div>
+              </form>
+            ) : resetStep === "confirm" ? (
+              <form className="mt-8 space-y-4" onSubmit={handleConfirmPasswordReset}>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-[#10243A]">
+                    Doğrulama Kodu
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    value={resetCode}
+                    onChange={(event) =>
+                      setResetCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                    }
+                    placeholder="6 haneli kod"
+                    className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white px-4 text-center text-lg font-semibold tracking-[0.35em] text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-[#10243A]">
+                    Yeni Şifre
+                  </span>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      required
+                      value={newPassword}
+                      onChange={(event) => setNewPassword(event.target.value)}
+                      placeholder="Yeni şifrenizi girin"
+                      className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white pr-12 pl-4 text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                      aria-pressed={showNewPassword}
+                      className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#526273] transition hover:text-[#10243A] focus:outline-none"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="size-5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-[#10243A]">
+                    Yeni Şifre (Tekrar)
+                  </span>
+                  <input
+                    type={showNewPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    required
+                    value={confirmNewPassword}
+                    onChange={(event) => setConfirmNewPassword(event.target.value)}
+                    placeholder="Yeni şifrenizi tekrar girin"
+                    className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white px-4 text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
+                  />
+                </label>
+
+                {infoMessage && (
+                  <p className="text-sm text-[#16877F]">{infoMessage}</p>
+                )}
+
+                {errorMessage && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {errorMessage}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || resetCode.length !== 6}
+                  className="h-12 w-full rounded-xl bg-[#18243A] font-semibold text-white transition hover:bg-[#10243A] focus:outline-none focus:ring-4 focus:ring-[#27A99A]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? "Güncelleniyor..." : "Şifreyi Güncelle"}
+                </button>
+
+                <div className="flex items-center justify-between pt-1 text-sm">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => setResetStep("request")}
+                    className="font-medium text-[#16877F] hover:underline disabled:opacity-50"
+                  >
+                    Kodu tekrar gönder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => exitResetFlow()}
+                    className="text-slate-500 hover:text-slate-800"
+                  >
+                    Giriş ekranına dön
+                  </button>
+                </div>
+              </form>
             ) : (
               <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
                 <label className="block">
@@ -282,21 +532,58 @@ export default function LoginPage() {
                   />
                 </label>
 
-                <label className="block">
-                  <span className="mb-2 block text-sm font-semibold text-[#10243A]">
-                    Şifre
-                  </span>
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="Şifrenizi girin"
-                    className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white px-4 text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
-                  />
-                </label>
+                <div className="block">
+                  <div className="mb-2 flex items-center justify-between">
+                    <label
+                      htmlFor="login-password"
+                      className="text-sm font-semibold text-[#10243A]"
+                    >
+                      Şifre
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetEmail(username.includes("@") ? username.trim() : "");
+                        setResetStep("request");
+                        setErrorMessage("");
+                        setInfoMessage("");
+                      }}
+                      className="text-xs font-medium text-[#16877F] hover:underline"
+                    >
+                      Şifremi unuttum
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete="current-password"
+                      required
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="Şifrenizi girin"
+                      className="h-12 w-full rounded-xl border border-[#C9D3DF] bg-white pr-12 pl-4 text-[#10243A] outline-none transition focus:border-[#27A99A] focus:ring-4 focus:ring-[#27A99A]/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 flex items-center px-3.5 text-[#526273] transition hover:text-[#10243A] focus:outline-none"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {infoMessage && (
+                  <p className="text-sm text-[#16877F]">{infoMessage}</p>
+                )}
 
                 {errorMessage && (
                   <p role="alert" className="text-sm text-red-700">

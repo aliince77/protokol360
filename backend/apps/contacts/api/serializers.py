@@ -8,12 +8,6 @@ from apps.contacts.models import Contact
 
 
 class ContactSerializer(serializers.ModelSerializer):
-    institution_name = serializers.CharField(
-        source="institution.name",
-        read_only=True,
-        allow_null=True,
-    )
-
     class Meta:
         model = Contact
         fields = '__all__'
@@ -25,6 +19,10 @@ class ContactSerializer(serializers.ModelSerializer):
             attrs["last_name"] = normalize_tr_upper(attrs["last_name"]) or None
         if "title" in attrs and attrs["title"] is not None:
             attrs["title"] = normalize_tr_title(attrs["title"]) or None
+        if "institution_name" in attrs and attrs["institution_name"] is not None:
+            attrs["institution_name"] = (
+                normalize_tr_title(attrs["institution_name"]) or None
+            )
         if "phone" in attrs and attrs["phone"] is not None:
             attrs["phone"] = format_tr_phone(attrs["phone"]) or None
         if "mobile_phone" in attrs and attrs["mobile_phone"] is not None:

@@ -74,19 +74,18 @@ def _hash_otp(code: str) -> str:
     return hashlib.sha256(code.encode("utf-8")).hexdigest()
 
 
-def issue_email_otp(user) -> str:
-    """Generate, store, and email a 6-digit one-time passcode to the user."""
+def _issue_otp(user, prefix: str, subject: str, message_template: str) -> str:
     code = f"{secrets.randbelow(1_000_000):06d}"
-    user.email_otp_code = _hash_otp(code)
+    user.email_otp_code = _hash_otp(f"{prefix}{code}")
     user.email_otp_expires_at = timezone.now() + timedelta(minutes=EMAIL_OTP_TTL_MINUTES)
     user.save(update_fields=["email_otp_code", "email_otp_expires_at"])
 
     send_mail(
-        subject="Protokol360 Giriş Doğrulama Kodu",
-        message=(
-            f"Merhaba {user.get_full_name() or user.username},\n\n"
-            f"Giriş doğrulama kodunuz: {code}\n"
-            f"Bu kod {EMAIL_OTP_TTL_MINUTES} dakika boyunca geçerlidir."
+        subject=subject,
+        message=message_template.format(
+            recipient=user.get_full_name() or user.username,
+            code=code,
+            ttl=EMAIL_OTP_TTL_MINUTES,
         ),
         from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"),
         recipient_list=[user.email],
@@ -95,8 +94,7 @@ def issue_email_otp(user) -> str:
     return code
 
 
-def verify_email_otp(user, code: str) -> bool:
-    """Verify the user's stored email OTP code and invalidate it on success."""
+def _verify_otp(user, prefix: str, code: str) -> bool:
     cleaned = (code or "").strip().replace(" ", "")
     if (
         not cleaned.isdigit()
@@ -107,12 +105,51 @@ def verify_email_otp(user, code: str) -> bool:
         return False
     if timezone.now() > user.email_otp_expires_at:
         return False
-    if not secrets.compare_digest(_hash_otp(cleaned), user.email_otp_code):
+    if not secrets.compare_digest(_hash_otp(f"{prefix}{cleaned}"), user.email_otp_code):
         return False
     user.email_otp_code = ""
     user.email_otp_expires_at = None
     user.save(update_fields=["email_otp_code", "email_otp_expires_at"])
     return True
+
+
+def issue_email_otp(user) -> str:
+    """Generate, store, and email a 6-digit one-time passcode to the user."""
+    return _issue_otp(
+        user,
+        prefix="",
+        subject="Protokol360 Giriş Doğrulama Kodu",
+        message_template=(
+            "Merhaba {recipient},\n\n"
+            "Giriş doğrulama kodunuz: {code}\n"
+            "Bu kod {ttl} dakika boyunca geçerlidir."
+        ),
+    )
+
+
+def verify_email_otp(user, code: str) -> bool:
+    """Verify the user's stored email OTP code and invalidate it on success."""
+    return _verify_otp(user, prefix="", code=code)
+
+
+def issue_password_reset_otp(user) -> str:
+    """Generate, store, and email a 6-digit password reset code to the user."""
+    return _issue_otp(
+        user,
+        prefix="reset:",
+        subject="Protokol360 Şifre Sıfırlama Kodu",
+        message_template=(
+            "Merhaba {recipient},\n\n"
+            "Şifre sıfırlama kodunuz: {code}\n"
+            "Bu kod {ttl} dakika boyunca geçerlidir.\n"
+            "Bu talebi siz oluşturmadıysanız bu e-postayı dikkate almayınız."
+        ),
+    )
+
+
+def verify_password_reset_otp(user, code: str) -> bool:
+    """Verify the user's stored password reset OTP code and invalidate it on success."""
+    return _verify_otp(user, prefix="reset:", code=code)
 
 
 def mask_email(email: str) -> str:

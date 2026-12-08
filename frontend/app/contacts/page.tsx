@@ -276,6 +276,18 @@ export default function ContactsPage() {
     }
   }
 
+  const institutionSuggestions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          contacts
+            .map((contact) => contact.institution_name?.trim() ?? "")
+            .filter(Boolean)
+        )
+      ).sort((a, b) => a.localeCompare(b, "tr-TR")),
+    [contacts]
+  );
+
   const filteredContacts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("tr-TR");
     if (!query) {
@@ -544,8 +556,8 @@ export default function ContactsPage() {
         errorMessage={formError}
         isOpen={isFormOpen}
         isSaving={isSaving}
-        canCreateInstitution={user?.role === "Sistem Yöneticisi"}
         canAssignOwnerInstitution={user?.role === "Sistem Yöneticisi"}
+        institutionSuggestions={institutionSuggestions}
         onOpenChange={handleFormOpenChange}
         onSave={handleSaveContact}
         onCreateOption={handleCreateContactOption}

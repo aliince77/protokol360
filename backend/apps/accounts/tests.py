@@ -386,3 +386,59 @@ class AccountApiTests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         self.assertIn("email_warnings", res.data)
         self.assertTrue(len(res.data["email_warnings"]) >= 1)
+
+    def test_password_reset_flow_via_email_otp(self):
+        target = User.objects.create_user(
+            username="reset.user@kurum.gov.tr",
+            email="reset.user@kurum.gov.tr",
+            password="OldPassword123!",
+            institution=self.institution,
+            must_change_password=True,
+        )
+        assign_application_role(target, VIEWER)
+        self.client.force_authenticate(user=None)
+        mail.outbox.clear()
+
+        unknown_res = self.client.post(
+            "/api/v1/accounts/password-reset/request/",
+            {"email": "nonexistent@kurum.gov.tr"},
+            format="json",
+        )
+        self.assertEqual(unknown_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+        req_res = self.client.post(
+            "/api/v1/accounts/password-reset/request/",
+            {"email": "RESET.USER@kurum.gov.tr"},
+            format="json",
+        )
+        self.assertEqual(req_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        otp_match = re.search(r"\b(\d{6})\b", mail.outbox[0].body)
+        self.assertIsNotNone(otp_match)
+        code = otp_match.group(1)
+
+        bad_confirm = self.client.post(
+            "/api/v1/accounts/password-reset/confirm/",
+            {
+                "email": "reset.user@kurum.gov.tr",
+                "code": "000000",
+                "new_password": "NewStrongPassword123!",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_confirm.status_code, status.HTTP_400_BAD_REQUEST)
+
+        confirm_res = self.client.post(
+            "/api/v1/accounts/password-reset/confirm/",
+            {
+                "email": "reset.user@kurum.gov.tr",
+                "code": code,
+                "new_password": "NewStrongPassword123!",
+            },
+            format="json",
+        )
+        self.assertEqual(confirm_res.status_code, status.HTTP_200_OK)
+        target.refresh_from_db()
+        self.assertTrue(target.check_password("NewStrongPassword123!"))
+        self.assertFalse(target.must_change_password)

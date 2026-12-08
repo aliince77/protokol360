@@ -88,7 +88,7 @@ class ContactOptionsAPIView(APIView):
 
 class ContactViewSet(viewsets.ModelViewSet):
     queryset = Contact.objects.select_related(
-        "institution", "owner_institution"
+        "owner_institution", "category"
     ).all()
     serializer_class = ContactSerializer
 
