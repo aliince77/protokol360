@@ -315,32 +315,6 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
         return attrs
 
-    def _sync_user_to_institution(self, user: User, role: str | None) -> None:
-        if not user.institution_id or not user.is_active:
-            return
-        if role == INSTITUTION_ADMIN:
-            prefix = "manager"
-        elif role == INSTITUTION_SYSTEM_ADMIN:
-            prefix = "sysadmin"
-        else:
-            return
-        institution = user.institution
-        setattr(institution, f"{prefix}_first_name", user.first_name)
-        setattr(institution, f"{prefix}_last_name", user.last_name)
-        setattr(institution, f"{prefix}_title", user.title)
-        setattr(institution, f"{prefix}_phone", user.mobile_phone)
-        setattr(institution, f"{prefix}_email", user.email or user.username)
-        institution.save(
-            update_fields=[
-                f"{prefix}_first_name",
-                f"{prefix}_last_name",
-                f"{prefix}_title",
-                f"{prefix}_phone",
-                f"{prefix}_email",
-                "updated_at",
-            ]
-        )
-
     @transaction.atomic
     def create(self, validated_data):
         self._email_warnings = []
@@ -350,7 +324,6 @@ class UserManagementSerializer(serializers.ModelSerializer):
         user.set_password(password)
         user.save()
         assign_application_role(user, role)
-        self._sync_user_to_institution(user, role)
 
         if user.email:
             institution_label = (
@@ -392,6 +365,4 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
         if role:
             assign_application_role(instance, role)
-        effective_role = role or get_application_role(instance)
-        self._sync_user_to_institution(instance, effective_role)
         return instance

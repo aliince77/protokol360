@@ -40,7 +40,37 @@ def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256
 
 
 class InstitutionSerializer(serializers.ModelSerializer):
+    manager_first_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    manager_last_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    manager_title = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    manager_phone = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=20
+    )
+    manager_email = serializers.EmailField(
+        write_only=True, required=False, allow_blank=True
+    )
     manager_password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True
+    )
+    sysadmin_first_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    sysadmin_last_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    sysadmin_title = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    sysadmin_phone = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=20
+    )
+    sysadmin_email = serializers.EmailField(
         write_only=True, required=False, allow_blank=True
     )
     sysadmin_password = serializers.CharField(
@@ -101,24 +131,14 @@ class InstitutionSerializer(serializers.ModelSerializer):
             ("manager", INSTITUTION_ADMIN),
             ("sysadmin", INSTITUTION_SYSTEM_ADMIN),
         ):
-            if data.get(f"{prefix}_email"):
-                continue
             role_user = self._find_institution_role_user(instance, role)
-            if not role_user:
-                continue
-            data[f"{prefix}_first_name"] = (
-                data.get(f"{prefix}_first_name") or role_user.first_name
+            data[f"{prefix}_first_name"] = role_user.first_name if role_user else ""
+            data[f"{prefix}_last_name"] = role_user.last_name if role_user else ""
+            data[f"{prefix}_title"] = role_user.title if role_user else ""
+            data[f"{prefix}_phone"] = role_user.mobile_phone if role_user else ""
+            data[f"{prefix}_email"] = (
+                (role_user.email or role_user.username) if role_user else ""
             )
-            data[f"{prefix}_last_name"] = (
-                data.get(f"{prefix}_last_name") or role_user.last_name
-            )
-            data[f"{prefix}_title"] = (
-                data.get(f"{prefix}_title") or role_user.title
-            )
-            data[f"{prefix}_phone"] = (
-                data.get(f"{prefix}_phone") or role_user.mobile_phone
-            )
-            data[f"{prefix}_email"] = role_user.email or role_user.username
         email_warnings = getattr(self, "_email_warnings", None)
         if email_warnings:
             data["email_warnings"] = list(email_warnings)
@@ -166,13 +186,27 @@ class InstitutionSerializer(serializers.ModelSerializer):
                     {req_field: f"{req_label} alanı zorunludur."}
                 )
 
+        existing_manager = (
+            self._find_institution_role_user(self.instance, INSTITUTION_ADMIN)
+            if self.instance is not None
+            else None
+        )
+        existing_sysadmin = (
+            self._find_institution_role_user(self.instance, INSTITUTION_SYSTEM_ADMIN)
+            if self.instance is not None
+            else None
+        )
         effective_manager_email = attrs.get(
             "manager_email",
-            self.instance.manager_email if self.instance is not None else "",
+            (existing_manager.email or existing_manager.username)
+            if existing_manager is not None
+            else "",
         )
         effective_sysadmin_email = attrs.get(
             "sysadmin_email",
-            self.instance.sysadmin_email if self.instance is not None else "",
+            (existing_sysadmin.email or existing_sysadmin.username)
+            if existing_sysadmin is not None
+            else "",
         )
         if (
             effective_manager_email
@@ -265,34 +299,53 @@ class InstitutionSerializer(serializers.ModelSerializer):
                 f"{email} adresine bilgilendirme e-postası gönderilemedi; Kullanıcılar ekranından daveti yeniden gönderebilirsiniz."
             )
 
+    def _extract_role_payload(self, validated_data: dict) -> dict[str, str]:
+        fields = (
+            "manager_first_name",
+            "manager_last_name",
+            "manager_title",
+            "manager_phone",
+            "manager_email",
+            "manager_password",
+            "sysadmin_first_name",
+            "sysadmin_last_name",
+            "sysadmin_title",
+            "sysadmin_phone",
+            "sysadmin_email",
+            "sysadmin_password",
+        )
+        return {
+            field: (validated_data.pop(field, "") or "").strip()
+            for field in fields
+        }
+
     @transaction.atomic
     def create(self, validated_data):
         self._email_warnings = []
-        manager_password = (validated_data.pop("manager_password", "") or "").strip()
-        sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
+        role_data = self._extract_role_payload(validated_data)
         institution = super().create(validated_data)
 
-        if institution.manager_email:
+        if role_data["manager_email"]:
             self._create_institution_user(
                 institution=institution,
-                email=institution.manager_email,
-                first_name=institution.manager_first_name,
-                last_name=institution.manager_last_name,
-                title=institution.manager_title,
-                phone=institution.manager_phone,
-                raw_password=manager_password,
+                email=role_data["manager_email"],
+                first_name=role_data["manager_first_name"],
+                last_name=role_data["manager_last_name"],
+                title=role_data["manager_title"],
+                phone=role_data["manager_phone"],
+                raw_password=role_data["manager_password"],
                 role=INSTITUTION_ADMIN,
             )
 
-        if institution.sysadmin_email:
+        if role_data["sysadmin_email"]:
             self._create_institution_user(
                 institution=institution,
-                email=institution.sysadmin_email,
-                first_name=institution.sysadmin_first_name,
-                last_name=institution.sysadmin_last_name,
-                title=institution.sysadmin_title,
-                phone=institution.sysadmin_phone,
-                raw_password=sysadmin_password,
+                email=role_data["sysadmin_email"],
+                first_name=role_data["sysadmin_first_name"],
+                last_name=role_data["sysadmin_last_name"],
+                title=role_data["sysadmin_title"],
+                phone=role_data["sysadmin_phone"],
+                raw_password=role_data["sysadmin_password"],
                 role=INSTITUTION_SYSTEM_ADMIN,
             )
 
@@ -360,28 +413,29 @@ class InstitutionSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         self._email_warnings = []
-        manager_password = (validated_data.pop("manager_password", "") or "").strip()
-        sysadmin_password = (validated_data.pop("sysadmin_password", "") or "").strip()
+        role_data = self._extract_role_payload(validated_data)
         institution = super().update(instance, validated_data)
 
         self._sync_institution_user(
             institution=institution,
-            email=institution.manager_email,
-            first_name=institution.manager_first_name,
-            last_name=institution.manager_last_name,
-            title=institution.manager_title,
-            phone=institution.manager_phone,
-            raw_password=manager_password,
+            email=role_data["manager_email"],
+            first_name=role_data["manager_first_name"],
+            last_name=role_data["manager_last_name"],
+            title=role_data["manager_title"],
+            phone=role_data["manager_phone"],
+            raw_password=role_data["manager_password"],
             role=INSTITUTION_ADMIN,
         )
         self._sync_institution_user(
             institution=institution,
-            email=institution.sysadmin_email,
-            first_name=institution.sysadmin_first_name,
-            last_name=institution.sysadmin_last_name,
-            title=institution.sysadmin_title,
-            phone=institution.sysadmin_phone,
-            raw_password=sysadmin_password,
+            email=role_data["sysadmin_email"],
+            first_name=role_data["sysadmin_first_name"],
+            last_name=role_data["sysadmin_last_name"],
+            title=role_data["sysadmin_title"],
+            phone=role_data["sysadmin_phone"],
+            raw_password=role_data["sysadmin_password"],
             role=INSTITUTION_SYSTEM_ADMIN,
         )
+        if hasattr(institution, "prefetched_role_users"):
+            delattr(institution, "prefetched_role_users")
         return institution
