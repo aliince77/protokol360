@@ -39,3 +39,21 @@ export async function markNotificationRead(
 export async function markAllNotificationsRead(): Promise<void> {
   await api.post("/notifications/read-all/");
 }
+
+export interface SystemBroadcastPayload {
+  title: string;
+  message: string;
+  target_scope: "all" | "selected";
+  institution_ids?: number[];
+  link?: string;
+}
+
+export async function sendSystemBroadcastNotification(
+  payload: SystemBroadcastPayload
+): Promise<{ sent_count: number; institution_count: number }> {
+  const response = await api.post<{
+    sent_count: number;
+    institution_count: number;
+  }>("/notifications/broadcast/", payload);
+  return response.data;
+}

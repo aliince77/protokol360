@@ -3,7 +3,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Download, FileSpreadsheet, Pencil, Plus, Printer, Search } from "lucide-react";
+import { Building2, Download, FileSpreadsheet, Megaphone, Pencil, Plus, Printer, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InstitutionFormDialog } from "@/components/institutions/institution-form-dialog";
+import { SystemAnnouncementDialog } from "@/components/institutions/system-announcement-dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
@@ -60,6 +61,7 @@ export default function InstitutionsPage() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isAnnouncementOpen, setIsAnnouncementOpen] = useState(false);
   const [editingInstitution, setEditingInstitution] =
     useState<Institution | null>(null);
   const [name, setName] = useState("");
@@ -360,6 +362,15 @@ export default function InstitutionsPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => setIsAnnouncementOpen(true)}
+            className="gap-1.5"
+          >
+            <Megaphone className="size-4 text-[#16877F]" aria-hidden="true" />
+            Sistem Duyurusu
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             disabled={isExporting}
             onClick={() => void handleExport("xlsx")}
             className="gap-1.5"
@@ -590,6 +601,12 @@ export default function InstitutionsPage() {
         setSysadminPhone={setSysadminPhone}
         sysadminEmail={sysadminEmail}
         setSysadminEmail={setSysadminEmail}
+      />
+
+      <SystemAnnouncementDialog
+        open={isAnnouncementOpen}
+        onOpenChange={setIsAnnouncementOpen}
+        institutions={institutions}
       />
     </div>
   );

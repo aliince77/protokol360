@@ -71,3 +71,70 @@ class NotificationApiTests(APITestCase):
             ],
             0,
         )
+
+    def test_system_admin_can_broadcast_to_all_or_selected_institutions(self):
+        from apps.accounts.rbac import SYSTEM_ADMIN, assign_application_role
+        from apps.institutions.models import Institution
+        from django.contrib.auth import get_user_model
+
+        User = get_user_model()
+        inst_b = Institution.objects.create(name="Kurum B")
+        user_b = User.objects.create_user(
+            username="notif-user-b",
+            password="Str0ng-password!",
+            institution=inst_b,
+        )
+        sys_admin = User.objects.create_user(
+            username="notif-sysadmin",
+            password="Str0ng-password!",
+        )
+        assign_application_role(sys_admin, SYSTEM_ADMIN)
+
+        # Non-system-admin cannot broadcast
+        self.client.force_authenticate(user=self.user)
+        forbidden = self.client.post(
+            "/api/v1/notifications/broadcast/",
+            {"title": "Test", "message": "Yetkisiz", "target_scope": "all"},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # System admin broadcasts to selected institution B only
+        self.client.force_authenticate(user=sys_admin)
+        selected_res = self.client.post(
+            "/api/v1/notifications/broadcast/",
+            {
+                "title": "Sorun Çözüldü",
+                "message": "Kurum B için rapor dışa aktarım sorunu giderildi.",
+                "target_scope": "selected",
+                "institution_ids": [inst_b.pk],
+            },
+            format="json",
+        )
+        self.assertEqual(selected_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(selected_res.data["institution_count"], 1)
+        self.assertEqual(selected_res.data["sent_count"], 1)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=user_b, title="Sorun Çözüldü"
+            ).exists()
+        )
+        self.assertFalse(
+            Notification.objects.filter(
+                recipient=self.user, title="Sorun Çözüldü"
+            ).exists()
+        )
+
+        # System admin broadcasts to all active institutions
+        all_res = self.client.post(
+            "/api/v1/notifications/broadcast/",
+            {
+                "title": "Yeni Versiyon Yayında",
+                "message": "Kurum içi mesajlaşma ve tema seçenekleri eklendi.",
+                "target_scope": "all",
+            },
+            format="json",
+        )
+        self.assertEqual(all_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(all_res.data["institution_count"], 2)
+        self.assertEqual(all_res.data["sent_count"], 3)

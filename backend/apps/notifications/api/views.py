@@ -3,9 +3,12 @@ from datetime import timedelta
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.accounts.rbac import IsApplicationUser, scope_to_institution
+from apps.accounts.models import User
+from apps.accounts.rbac import IsApplicationUser, is_system_admin, scope_to_institution
+from apps.institutions.models import Institution
 from apps.meetings.models import Meeting
 from apps.notifications.api.serializers import NotificationSerializer
 from apps.notifications.models import Notification
@@ -80,3 +83,77 @@ class NotificationViewSet(
     def read_all(self, request):
         self.get_queryset().filter(is_read=False).update(is_read=True)
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["post"], url_path="broadcast")
+    def broadcast(self, request):
+        if not is_system_admin(request.user):
+            raise PermissionDenied(
+                "Sistem duyurusu yalnızca Sistem Yöneticisi tarafından gönderilebilir."
+            )
+
+        title = (request.data.get("title") or "").strip()
+        message = (request.data.get("message") or "").strip()
+        target_scope = (request.data.get("target_scope") or "all").strip().lower()
+        link = (request.data.get("link") or "/dashboard").strip() or "/dashboard"
+        institution_ids = request.data.get("institution_ids") or []
+
+        if not title:
+            raise ValidationError({"title": "Duyuru başlığı zorunludur."})
+        if not message:
+            raise ValidationError({"message": "Duyuru mesajı zorunludur."})
+
+        institutions_qs = Institution.objects.filter(is_active=True)
+        if target_scope == "selected":
+            if not isinstance(institution_ids, list) or not institution_ids:
+                raise ValidationError(
+                    {"institution_ids": "En az bir kurum seçilmelidir."}
+                )
+            valid_ids = [
+                int(item)
+                for item in institution_ids
+                if str(item).isdigit()
+            ]
+            if not valid_ids:
+                raise ValidationError(
+                    {"institution_ids": "Geçerli kurum seçimi yapılmadı."}
+                )
+            institutions_qs = institutions_qs.filter(pk__in=valid_ids)
+        elif target_scope != "all":
+            raise ValidationError(
+                {"target_scope": "Hedef kapsam 'all' veya 'selected' olmalıdır."}
+            )
+
+        target_inst_ids = list(institutions_qs.values_list("id", flat=True))
+        if not target_inst_ids:
+            raise ValidationError(
+                {"institution_ids": "Seçilen kapsamda aktif kurum bulunamadı."}
+            )
+
+        recipients = list(
+            User.objects.filter(
+                institution_id__in=target_inst_ids,
+                is_active=True,
+            )
+            .exclude(pk=request.user.pk)
+            .values_list("id", "institution_id")
+        )
+        Notification.objects.bulk_create(
+            [
+                Notification(
+                    recipient_id=user_id,
+                    institution_id=inst_id,
+                    title=title,
+                    message=message,
+                    link=link,
+                )
+                for user_id, inst_id in recipients
+            ]
+        )
+
+        return Response(
+            {
+                "sent_count": len(recipients),
+                "institution_count": len(target_inst_ids),
+            },
+            status=status.HTTP_201_CREATED,
+        )
