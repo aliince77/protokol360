@@ -153,10 +153,23 @@ export function TaskCommentsDialog({
               Henüz durum açıklaması veya yanıt eklenmemiş.
             </p>
           ) : (
-            comments.map((item) => (
+            comments.map((item) => {
+              const isManagerCard =
+                item.author_role === "Sistem Yöneticisi" ||
+                item.author_role === "Kurum Yöneticisi" ||
+                item.author_role === "Kurum Sistem Admini" ||
+                (task !== null &&
+                  item.author === task.created_by &&
+                  item.author !== task.assigned_to);
+
+              return (
               <div
                 key={item.id}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"
+                className={`rounded-lg border border-l-4 p-3 text-sm ${
+                  isManagerCard
+                    ? "border-indigo-200 border-l-indigo-500 bg-indigo-50/60 dark:border-indigo-800 dark:bg-indigo-950/35"
+                    : "border-teal-200/80 border-l-[#16877F] bg-teal-50/40 dark:border-teal-900 dark:bg-teal-950/30"
+                }`}
               >
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -164,7 +177,13 @@ export function TaskCommentsDialog({
                       {item.author_name ?? "Kullanıcı"}
                     </span>
                     {item.author_role && (
-                      <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          isManagerCard
+                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200"
+                            : "bg-teal-100/80 text-teal-900 dark:bg-teal-900/50 dark:text-teal-200"
+                        }`}
+                      >
                         {item.author_role}
                       </span>
                     )}
@@ -208,7 +227,8 @@ export function TaskCommentsDialog({
                   </div>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
 
