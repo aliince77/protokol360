@@ -5,6 +5,8 @@ from xml.sax.saxutils import escape
 
 from django.http import HttpResponse
 
+MAX_EXPORT_ROWS = 5000
+
 
 def _col_letter(index: int) -> str:
     """Convert 1-based column index to Excel column letters (1 -> A, 27 -> AA)."""
@@ -127,23 +129,30 @@ def build_tabular_export_response(
     sheet_title: str,
     headers: list[str],
     rows: list[list[str]],
+    max_rows: int = MAX_EXPORT_ROWS,
 ) -> HttpResponse:
     """Return an XLSX or UTF-8 BOM CSV HttpResponse based on ?export_format=."""
+    truncated = len(rows) > max_rows
+    export_rows = rows[:max_rows] if truncated else rows
     export_format = (request.query_params.get("export_format") or "csv").lower()
     if export_format == "xlsx":
-        xlsx_bytes = build_xlsx_bytes(sheet_title, headers, rows)
+        xlsx_bytes = build_xlsx_bytes(sheet_title, headers, export_rows)
         response = HttpResponse(
             xlsx_bytes,
             content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
         response["Content-Disposition"] = f'attachment; filename="{filename_stem}.xlsx"'
-        return response
+    else:
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="{filename_stem}.csv"'
+        response.write("\ufeff")
+        writer = csv.writer(response, delimiter=";")
+        writer.writerow(headers)
+        for row in export_rows:
+            writer.writerow(row)
 
-    response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{filename_stem}.csv"'
-    response.write("\ufeff")
-    writer = csv.writer(response, delimiter=";")
-    writer.writerow(headers)
-    for row in rows:
-        writer.writerow(row)
+    if truncated:
+        response["X-Export-Truncated"] = "true"
+        response["X-Export-Total-Rows"] = str(len(rows))
+        response["X-Export-Limit"] = str(max_rows)
     return response

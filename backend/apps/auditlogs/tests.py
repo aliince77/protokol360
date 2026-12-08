@@ -156,3 +156,26 @@ class AuditLogApiTests(APITestCase):
         sys_insts = {item["institution"] for item in list_sys.data["results"]}
         self.assertIn(self.inst_a.pk, sys_insts)
         self.assertIn(self.inst_b.pk, sys_insts)
+
+    def test_tabular_export_truncates_rows_above_max_limit(self):
+        from rest_framework.test import APIRequestFactory
+        from rest_framework.request import Request
+        from apps.auditlogs.exporters import build_tabular_export_response
+
+        factory = APIRequestFactory()
+        drf_req = Request(factory.get("/api/v1/auditlogs/export/?export_format=csv"))
+        response = build_tabular_export_response(
+            drf_req,
+            filename_stem="test",
+            sheet_title="Test",
+            headers=["Col1"],
+            rows=[["r1"], ["r2"], ["r3"]],
+            max_rows=2,
+        )
+        self.assertEqual(response["X-Export-Truncated"], "true")
+        self.assertEqual(response["X-Export-Total-Rows"], "3")
+        self.assertEqual(response["X-Export-Limit"], "2")
+        content = response.content.decode("utf-8")
+        self.assertIn("r1", content)
+        self.assertIn("r2", content)
+        self.assertNotIn("r3", content)

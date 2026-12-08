@@ -54,6 +54,7 @@ export interface ManagedUser {
   groups: string[];
   is_active: boolean;
   must_change_password?: boolean;
+  email_warnings?: string[];
 }
 
 export interface ManagedUserPayload {

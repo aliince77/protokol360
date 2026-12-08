@@ -1,8 +1,12 @@
+import logging
+
 from rest_framework import serializers
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.mail import send_mail
 from django.db import transaction
+
+logger = logging.getLogger(__name__)
 
 from apps.accounts.formatting import (
     normalize_tr_title,
@@ -198,6 +202,13 @@ class UserManagementSerializer(serializers.ModelSerializer):
         url = user.institution.logo.url
         return request.build_absolute_uri(url) if request is not None else url
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        email_warnings = getattr(self, "_email_warnings", None)
+        if email_warnings:
+            data["email_warnings"] = list(email_warnings)
+        return data
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance is not None:
@@ -332,6 +343,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def create(self, validated_data):
+        self._email_warnings = []
         password = validated_data.pop("password")
         role = validated_data.pop("role_assignment")
         user = User(**validated_data, must_change_password=True)
@@ -344,21 +356,27 @@ class UserManagementSerializer(serializers.ModelSerializer):
             institution_label = (
                 user.institution.name if user.institution else "Protokol360"
             )
-            send_mail(
-                subject="Protokol360 Hesap Bilgileriniz",
-                message=(
-                    f"Merhaba {user.get_full_name() or user.email},\n\n"
-                    f"{institution_label} için {role} hesabınız oluşturuldu.\n"
-                    f"Kullanıcı adı (E-posta): {user.username}\n"
-                    f"Geçici şifre: {password}\n\n"
-                    "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
-                ),
-                from_email=getattr(
-                    settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-                ),
-                recipient_list=[user.email],
-                fail_silently=True,
-            )
+            try:
+                send_mail(
+                    subject="Protokol360 Hesap Bilgileriniz",
+                    message=(
+                        f"Merhaba {user.get_full_name() or user.email},\n\n"
+                        f"{institution_label} için {role} hesabınız oluşturuldu.\n"
+                        f"Kullanıcı adı (E-posta): {user.username}\n"
+                        f"Geçici şifre: {password}\n\n"
+                        "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                    ),
+                    from_email=getattr(
+                        settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+                    ),
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception as exc:
+                logger.warning("Failed to send onboarding email to %s: %s", user.email, exc)
+                self._email_warnings.append(
+                    f"{user.email} adresine bilgilendirme e-postası gönderilemedi; listedeki zarf simgesiyle daveti yeniden gönderebilirsiniz."
+                )
         return user
 
     @transaction.atomic

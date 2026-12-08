@@ -1,6 +1,8 @@
 import re
 from django.core import mail
 from django.test import TestCase
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -363,3 +365,24 @@ class AccountApiTests(APITestCase):
         self.assertFalse(target.check_password("OldPassword123!"))
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn("davet@kurum.gov.tr", mail.outbox[0].to)
+
+    @patch(
+        "apps.accounts.api.serializers.send_mail",
+        side_effect=RuntimeError("SMTP down"),
+    )
+    def test_create_user_returns_email_warnings_when_smtp_fails(self, _mock_mail):
+        self.client.force_authenticate(user=self.admin)
+        res = self.client.post(
+            "/api/v1/accounts/users/",
+            {
+                "email": "mailhata@kurum.gov.tr",
+                "first_name": "Mehmet",
+                "last_name": "Kaya",
+                "password": "TempPass123!",
+                "role_assignment": VIEWER,
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertIn("email_warnings", res.data)
+        self.assertTrue(len(res.data["email_warnings"]) >= 1)
