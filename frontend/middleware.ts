@@ -1,20 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/auth/login"];
+const LOGIN_PATHS = ["/login", "/auth/login"];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isPublicPath = PUBLIC_PATHS.some(
+  const isLoginPath = LOGIN_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
+  const isLandingPath = pathname === "/";
   const accessToken = request.cookies.get("access")?.value;
 
-  if (!accessToken && !isPublicPath) {
+  if (!accessToken && !isLoginPath && !isLandingPath) {
     const loginUrl = new URL("/auth/login", request.url);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (accessToken && isPublicPath) {
+  if (accessToken && isLoginPath) {
     const dashboardUrl = new URL("/dashboard", request.url);
     return NextResponse.redirect(dashboardUrl);
   }
@@ -24,6 +25,6 @@ export function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|logo/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|manifest\\.webmanifest|sw\\.js|icons/|logo/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest|js)$).*)",
   ],
 };
