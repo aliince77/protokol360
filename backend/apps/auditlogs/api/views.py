@@ -261,21 +261,18 @@ def _build_operational_report_data(request):
     notes_qs = OfficialNote.objects.select_related("created_by").all()
     calls_qs = CallLog.objects.all()
 
-    if is_sys_admin:
-        inst_id = request.query_params.get("institution")
-        if inst_id and inst_id.isdigit():
-            iid = int(inst_id)
-            meetings_qs = meetings_qs.filter(institution_id=iid)
-            tasks_qs = tasks_qs.filter(institution_id=iid)
-            notes_qs = notes_qs.filter(institution_id=iid)
-            calls_qs = calls_qs.filter(contact__owner_institution_id=iid)
+    if is_sys_admin and not actor.institution_id:
+        meetings_qs = meetings_qs.none()
+        tasks_qs = tasks_qs.none()
+        notes_qs = notes_qs.none()
+        calls_qs = calls_qs.none()
     else:
         iid = actor.institution_id
         meetings_qs = meetings_qs.filter(institution_id=iid)
         tasks_qs = tasks_qs.filter(institution_id=iid)
         notes_qs = notes_qs.filter(institution_id=iid)
         calls_qs = calls_qs.filter(contact__owner_institution_id=iid)
-        if not is_inst_admin:
+        if not is_inst_admin and not is_sys_admin:
             tasks_qs = tasks_qs.filter(Q(assigned_to=actor) | Q(created_by=actor))
             notes_qs = notes_qs.filter(created_by=actor)
             calls_qs = calls_qs.filter(created_by=actor)

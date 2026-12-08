@@ -183,12 +183,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         className="flex-1 space-y-6 overflow-y-auto px-4 py-6"
       >
         {sections.map((section) => {
+          const isPureSystemAdmin = isSystemAdmin && !user?.institution_id;
           const items = navigation.filter(
             (item) =>
               item.section === section &&
               (item.title !== "Kullanıcılar" || canManageUsers) &&
-              (item.title !== "Kurumlar" || isSystemAdmin)
+              (item.title !== "Kurumlar" || isSystemAdmin) &&
+              (!isPureSystemAdmin ||
+                item.section === "Ana Sayfa" ||
+                item.section === "Analiz" ||
+                item.section === "Sistem")
           );
+
+          if (items.length === 0) return null;
 
           return (
             <section key={section} aria-label={section}>

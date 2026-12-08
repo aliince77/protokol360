@@ -32,18 +32,17 @@ class AgendaItemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         user = self.request.user
-        if not is_system_admin(user):
-            role = get_application_role(user)
-            if role is None or not user.institution_id:
-                return queryset.none()
-            institution_id = user.institution_id
-            queryset = queryset.filter(
-                Q(owner_institution_id=institution_id)
-                | Q(
-                    owner_institution__isnull=True,
-                    meeting__institution_id=institution_id,
-                )
+        role = get_application_role(user)
+        if role is None or not user.institution_id:
+            return queryset.none()
+        institution_id = user.institution_id
+        queryset = queryset.filter(
+            Q(owner_institution_id=institution_id)
+            | Q(
+                owner_institution__isnull=True,
+                meeting__institution_id=institution_id,
             )
+        )
 
         start_date = self.request.query_params.get("start_date")
         if start_date:

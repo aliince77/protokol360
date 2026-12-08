@@ -76,25 +76,42 @@ class DashboardAPIView(APIView):
         )
         official_notes = OfficialNote.objects.filter(is_resolved=False)
 
-        if not is_system_admin(request.user):
-            institution_id = request.user.institution_id
-            today_meetings = today_meetings.filter(institution_id=institution_id)
-            scoped_meetings = scoped_meetings.filter(institution_id=institution_id)
-            base_tasks = base_tasks.filter(institution_id=institution_id)
-            scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
-            today_due_tasks = today_due_tasks.filter(institution_id=institution_id)
-            if not can_manage_tasks(request.user):
-                own_task_q = Q(assigned_to=request.user) | Q(created_by=request.user)
-                base_tasks = base_tasks.filter(own_task_q)
-                scoped_tasks = scoped_tasks.filter(own_task_q)
-                today_due_tasks = today_due_tasks.filter(own_task_q)
-            today_remind_notes = today_remind_notes.filter(
-                institution_id=institution_id
+        institution_id = request.user.institution_id
+        if not institution_id:
+            return Response(
+                {
+                    "today_meetings": 0,
+                    "meetings_range_count": 0,
+                    "today_meetings_list": [],
+                    "pending_tasks": 0,
+                    "tasks_range_count": 0,
+                    "pending_tasks_list": [],
+                    "callback_calls": 0,
+                    "today_agenda_items": 0,
+                    "unresolved_official_notes": 0,
+                    "official_notes_list": [],
+                    "next_upcoming": None,
+                    "today_reminders": [],
+                }
             )
-            official_notes = official_notes.filter(institution_id=institution_id)
-            callback_calls = callback_calls.filter(
-                contact__owner_institution_id=institution_id
-            )
+
+        today_meetings = today_meetings.filter(institution_id=institution_id)
+        scoped_meetings = scoped_meetings.filter(institution_id=institution_id)
+        base_tasks = base_tasks.filter(institution_id=institution_id)
+        scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
+        today_due_tasks = today_due_tasks.filter(institution_id=institution_id)
+        if not can_manage_tasks(request.user) and not is_system_admin(request.user):
+            own_task_q = Q(assigned_to=request.user) | Q(created_by=request.user)
+            base_tasks = base_tasks.filter(own_task_q)
+            scoped_tasks = scoped_tasks.filter(own_task_q)
+            today_due_tasks = today_due_tasks.filter(own_task_q)
+        today_remind_notes = today_remind_notes.filter(
+            institution_id=institution_id
+        )
+        official_notes = official_notes.filter(institution_id=institution_id)
+        callback_calls = callback_calls.filter(
+            contact__owner_institution_id=institution_id
+        )
 
         scoped_meetings = scoped_meetings.order_by("meeting_date", "start_time")
         today_meetings_list = scoped_meetings.values(
@@ -240,15 +257,17 @@ class DashboardCalendarAPIView(APIView):
             .order_by("due_date", "-created_at")
         )
 
-        if not is_system_admin(request.user):
-            institution_id = request.user.institution_id
-            meetings = meetings.filter(institution_id=institution_id)
-            official_notes = official_notes.filter(institution_id=institution_id)
-            tasks = tasks.filter(institution_id=institution_id)
-            if not can_manage_tasks(request.user):
-                tasks = tasks.filter(
-                    Q(assigned_to=request.user) | Q(created_by=request.user)
-                )
+        institution_id = request.user.institution_id
+        if not institution_id:
+            return Response([])
+
+        meetings = meetings.filter(institution_id=institution_id)
+        official_notes = official_notes.filter(institution_id=institution_id)
+        tasks = tasks.filter(institution_id=institution_id)
+        if not can_manage_tasks(request.user) and not is_system_admin(request.user):
+            tasks = tasks.filter(
+                Q(assigned_to=request.user) | Q(created_by=request.user)
+            )
 
         items = []
         for meeting in meetings:

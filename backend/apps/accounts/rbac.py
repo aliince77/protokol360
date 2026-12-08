@@ -102,8 +102,6 @@ def can_manage_users(user):
 
 
 def scope_to_institution(queryset, user, lookup):
-    if is_system_admin(user):
-        return queryset
     role = get_application_role(user)
     if role is None or not user.institution_id:
         return queryset.none()
