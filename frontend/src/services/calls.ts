@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { downloadReportBlob, type ExportFormat } from "./auditlogs";
 import type { PaginatedResponse } from "@/lib/pagination";
 
 export type CallType = "incoming" | "outgoing";
@@ -35,6 +36,7 @@ export async function getCallsPage(params?: {
   search?: string;
   call_type?: CallType;
   status?: CallStatus;
+  ordering?: string;
 }): Promise<PaginatedResponse<CallLog>> {
   const response = await api.get<PaginatedResponse<CallLog>>("/calls/", {
     params,
@@ -62,4 +64,16 @@ export async function completeCallLog(id: number): Promise<CallLog> {
 
 export async function deleteCallLog(id: number): Promise<void> {
   await api.delete(`/calls/${id}/`);
+}
+
+export async function downloadCallsReport(
+  params: {
+    search?: string;
+    call_type?: CallType;
+    status?: CallStatus;
+    ordering?: string;
+  } = {},
+  format: ExportFormat = "xlsx"
+): Promise<void> {
+  return downloadReportBlob("/calls/export/", params, "aramalar", format);
 }

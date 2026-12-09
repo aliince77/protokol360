@@ -5,12 +5,18 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { canManageOperationsRole } from "@/services/users";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CheckCircle2,
+  Download,
+  FileSpreadsheet,
   Pencil,
   Phone,
   PhoneIncoming,
   PhoneOutgoing,
   Plus,
+  Printer,
   Search,
   Trash2,
 } from "lucide-react";
@@ -42,10 +48,14 @@ import {
 } from "@/components/ui/table";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
+import { formatPhoneNumber } from "@/lib/phone";
+import { openPrintableReportTab } from "@/lib/print-report";
+import { type ExportFormat } from "@/services/auditlogs";
 import {
   completeCallLog,
   createCallLog,
   deleteCallLog,
+  downloadCallsReport,
   getCallsPage,
   updateCallLog,
   type CallLog,
@@ -85,6 +95,21 @@ function getStatusClass(status: CallStatus) {
   }
 }
 
+type CallSortField =
+  | "contact__first_name"
+  | "call_type"
+  | "subject"
+  | "created_at"
+  | "status";
+type SortDirection = "asc" | "desc";
+
+function getCallOrderingParam(
+  field: CallSortField,
+  direction: SortDirection
+): string {
+  return `${direction === "desc" ? "-" : ""}${field}`;
+}
+
 export default function CallsPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
@@ -92,10 +117,18 @@ export default function CallsPage() {
   const [calls, setCalls] = useState<CallLog[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortField, setSortField] = useState<CallSortField>("created_at");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportFeedback, setExportFeedback] = useState<{
+    text: string;
+    tone: "success" | "error";
+  } | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -117,13 +150,15 @@ export default function CallsPage() {
   const refreshCalls = useCallback(async () => {
     const res = await getCallsPage({
       page,
+      page_size: pageSize,
       search: search.trim() || undefined,
       call_type: typeFilter !== "all" ? (typeFilter as CallType) : undefined,
       status: statusFilter !== "all" ? (statusFilter as CallStatus) : undefined,
+      ordering: getCallOrderingParam(sortField, sortDirection),
     });
     setCalls(res.results);
     setTotalCount(res.count);
-  }, [page, search, typeFilter, statusFilter]);
+  }, [page, pageSize, search, typeFilter, statusFilter, sortField, sortDirection]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -135,10 +170,12 @@ export default function CallsPage() {
     Promise.all([
       getCallsPage({
         page,
+        page_size: pageSize,
         search: search.trim() || undefined,
         call_type: typeFilter !== "all" ? (typeFilter as CallType) : undefined,
         status:
           statusFilter !== "all" ? (statusFilter as CallStatus) : undefined,
+        ordering: getCallOrderingParam(sortField, sortDirection),
       }),
       getContacts(),
     ])
@@ -165,7 +202,7 @@ export default function CallsPage() {
     return () => {
       isMounted = false;
     };
-  }, [page, search, typeFilter, statusFilter, router]);
+  }, [page, pageSize, search, typeFilter, statusFilter, sortField, sortDirection, router]);
 
   function openCreate() {
     setEditingCall(null);
@@ -247,25 +284,203 @@ export default function CallsPage() {
     }
   }
 
+  function handleSort(field: CallSortField) {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDirection(field === "created_at" ? "desc" : "asc");
+    }
+    setPage(1);
+  }
+
+  function renderSortIcon(field: CallSortField) {
+    if (sortField !== field) {
+      return <ArrowUpDown aria-hidden="true" className="size-3.5 text-slate-400" />;
+    }
+    return sortDirection === "asc" ? (
+      <ArrowUp aria-hidden="true" className="size-3.5 text-[#16877F]" />
+    ) : (
+      <ArrowDown aria-hidden="true" className="size-3.5 text-[#16877F]" />
+    );
+  }
+
+  const callFilterParams = {
+    search: search.trim() || undefined,
+    call_type: typeFilter !== "all" ? (typeFilter as CallType) : undefined,
+    status: statusFilter !== "all" ? (statusFilter as CallStatus) : undefined,
+    ordering: getCallOrderingParam(sortField, sortDirection),
+  };
+
+  async function handleExport(format: ExportFormat) {
+    setIsExporting(true);
+    setExportFeedback(null);
+    try {
+      await downloadCallsReport(callFilterParams, format);
+      setExportFeedback({
+        text: `Arama kayıtları ${format === "xlsx" ? "Excel (.xlsx)" : "CSV"} olarak indirildi.`,
+        tone: "success",
+      });
+    } catch {
+      setExportFeedback({
+        text: "Arama raporu indirilemedi.",
+        tone: "error",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  async function handlePrintCalls() {
+    setExportFeedback(null);
+    try {
+      const records = await getCallsPage({
+        page: 1,
+        page_size: 200,
+        ...callFilterParams,
+      });
+      const preparedBy =
+        [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
+        user?.username ||
+        "Kullanıcı";
+      const typeLabel =
+        typeFilter === "incoming"
+          ? "Gelen Aramalar"
+          : typeFilter === "outgoing"
+            ? "Giden Aramalar"
+            : "Tüm Aramalar";
+      const statusLabel =
+        statusFilter !== "all"
+          ? `Durum: ${getStatusLabel(statusFilter as CallStatus)}`
+          : "";
+      const opened = openPrintableReportTab({
+        title: "Arama Kayıtları Raporu",
+        institutionName: user?.institution_name ?? "Protokol360",
+        institutionLogoUrl: user?.institution_logo ?? null,
+        preparedBy,
+        dateRangeLabel: [
+          typeLabel,
+          statusLabel,
+          search.trim() ? `Arama: ${search.trim()}` : "",
+        ]
+          .filter(Boolean)
+          .join(" • "),
+        sections: [
+          {
+            heading: `Çağrı Geçmişi (${records.count} kayıt)`,
+            headers: [
+              "Kişi",
+              "Telefon",
+              "Tür",
+              "Konu",
+              "Not",
+              "Tarih",
+              "Geri Arama",
+              "Durum",
+            ],
+            rows: records.results.map((call) => [
+              call.contact_name ?? "Kişi",
+              formatPhoneNumber(call.contact_phone) || "—",
+              call.call_type === "incoming" ? "Gelen" : "Giden",
+              call.subject || "—",
+              call.note || "—",
+              new Date(call.created_at).toLocaleString("tr-TR", {
+                dateStyle: "short",
+                timeStyle: "short",
+              }),
+              call.callback_at
+                ? new Date(call.callback_at).toLocaleString("tr-TR", {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })
+                : "—",
+              getStatusLabel(call.status),
+            ]),
+          },
+        ],
+      });
+      if (!opened) {
+        setExportFeedback({
+          text: "Açılır pencere engellendi; lütfen tarayıcı izinlerini kontrol edin.",
+          tone: "error",
+        });
+      }
+    } catch {
+      setExportFeedback({
+        text: "Yazdırılabilir arama raporu hazırlanamadı.",
+        tone: "error",
+      });
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <p className="text-sm font-semibold text-[#16877F]">İletişim Trafiği</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#10243A]">
             Arama Kayıtları
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="mt-2 text-sm text-slate-500">
             Gelen/giden telefon trafiği, arama notları ve geri arama takibi.
           </p>
         </div>
 
-        {canManage && (
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 size-4" />
-            Yeni Arama Kaydı
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
+            <Phone aria-hidden="true" className="size-4 text-[#16877F]" />
+            {totalCount.toLocaleString("tr-TR")} kayıt
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isExporting}
+            onClick={() => void handleExport("xlsx")}
+            className="gap-1.5"
+          >
+            <FileSpreadsheet className="size-4 text-emerald-700" aria-hidden="true" />
+            Excel İndir
           </Button>
-        )}
-      </div>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isExporting}
+            onClick={() => void handleExport("csv")}
+            className="gap-1.5"
+          >
+            <Download className="size-4" aria-hidden="true" />
+            CSV İndir
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handlePrintCalls()}
+            className="gap-1.5"
+          >
+            <Printer className="size-4" aria-hidden="true" />
+            PDF / Yazdır
+          </Button>
+          {canManage && (
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 size-4" />
+              Yeni Arama Kaydı
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {exportFeedback && (
+        <p
+          role="status"
+          className={`rounded-xl border px-4 py-2.5 text-sm ${
+            exportFeedback.tone === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          {exportFeedback.text}
+        </p>
+      )}
 
       <Card>
         <CardHeader className="pb-3">
@@ -345,34 +560,97 @@ export default function CallsPage() {
               Kriterlere uygun arama kaydı bulunamadı.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="px-6">Kişi</TableHead>
-                  <TableHead>Tür</TableHead>
-                  <TableHead>Konu / Not</TableHead>
-                  <TableHead>Tarih / Geri Arama</TableHead>
-                  <TableHead>Durum</TableHead>
+            <Table className="min-w-[860px] text-left">
+              <TableHeader className="border-y border-slate-200 bg-slate-100/90">
+                <TableRow className="divide-x divide-slate-200/70 hover:bg-transparent">
+                  <TableHead className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("contact__first_name")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-900"
+                    >
+                      Kişi / Telefon
+                      {renderSortIcon("contact__first_name")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("call_type")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-900"
+                    >
+                      Tür
+                      {renderSortIcon("call_type")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("subject")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-900"
+                    >
+                      Konu / Not
+                      {renderSortIcon("subject")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("created_at")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-900"
+                    >
+                      Tarih / Geri Arama
+                      {renderSortIcon("created_at")}
+                    </button>
+                  </TableHead>
+                  <TableHead className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                    <button
+                      type="button"
+                      onClick={() => handleSort("status")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 hover:text-slate-900"
+                    >
+                      Durum
+                      {renderSortIcon("status")}
+                    </button>
+                  </TableHead>
                   {canManage && (
-                    <TableHead className="px-6 text-right">İşlemler</TableHead>
+                    <TableHead className="px-4 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-600" scope="col">
+                      İşlemler
+                    </TableHead>
                   )}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {calls.map((call) => (
-                  <TableRow key={call.id}>
-                    <TableCell className="px-6">
-                      <div className="font-medium text-slate-900">
-                        {call.contact_name ?? "Kişi"}
-                      </div>
+                  <TableRow
+                    key={call.id}
+                    className="divide-x divide-slate-100 border-b border-slate-100 transition-colors even:bg-slate-50/60 hover:bg-teal-50/40"
+                  >
+                    <TableCell className="px-4 py-1.5 leading-tight">
+                      {canManage ? (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(call)}
+                          className="cursor-pointer text-left text-[13px] font-semibold text-slate-800 transition-colors hover:text-[#16877F] hover:underline focus-visible:outline-none focus-visible:underline"
+                        >
+                          {call.contact_name ?? "Kişi"}
+                        </button>
+                      ) : (
+                        <div className="text-[13px] font-semibold text-slate-800">
+                          {call.contact_name ?? "Kişi"}
+                        </div>
+                      )}
                       {call.contact_phone && (
-                        <p className="text-xs text-slate-500">
-                          {call.contact_phone}
-                        </p>
+                        <a
+                          href={`tel:${call.contact_phone.replace(/\s+/g, "")}`}
+                          className="block text-[11px] tabular-nums text-slate-500 hover:text-[#16877F] hover:underline"
+                        >
+                          {formatPhoneNumber(call.contact_phone)}
+                        </a>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                    <TableCell className="whitespace-nowrap px-3 py-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
                         {call.call_type === "incoming" ? (
                           <>
                             <PhoneIncoming className="size-3.5 text-[#16877F]" />
@@ -386,17 +664,23 @@ export default function CallsPage() {
                         )}
                       </span>
                     </TableCell>
-                    <TableCell className="max-w-xs">
-                      <div className="font-medium text-slate-800">
+                    <TableCell
+                      className="max-w-xs px-3 py-1.5 leading-tight"
+                      title={
+                        [call.subject, call.note].filter(Boolean).join(" — ") ||
+                        undefined
+                      }
+                    >
+                      <div className="truncate text-xs font-medium text-slate-800">
                         {call.subject || "—"}
                       </div>
                       {call.note && (
-                        <p className="line-clamp-1 text-xs text-slate-500">
+                        <p className="truncate text-[11px] text-slate-500">
                           {call.note}
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="text-xs text-slate-600">
+                    <TableCell className="whitespace-nowrap px-3 py-1.5 text-xs tabular-nums text-slate-600 leading-tight">
                       <div>
                         {new Date(call.created_at).toLocaleString("tr-TR", {
                           dateStyle: "short",
@@ -404,7 +688,7 @@ export default function CallsPage() {
                         })}
                       </div>
                       {call.callback_at && (
-                        <div className="mt-0.5 font-medium text-amber-700">
+                        <div className="text-[11px] font-medium text-amber-700">
                           Geri ara:{" "}
                           {new Date(call.callback_at).toLocaleString("tr-TR", {
                             dateStyle: "short",
@@ -413,9 +697,9 @@ export default function CallsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap px-3 py-1.5">
                       <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${getStatusClass(
+                        className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium ${getStatusClass(
                           call.status
                         )}`}
                       >
@@ -423,37 +707,39 @@ export default function CallsPage() {
                       </span>
                     </TableCell>
                     {canManage && (
-                      <TableCell className="px-6 text-right">
-                        <div className="inline-flex items-center gap-1">
+                      <TableCell className="px-4 py-1.5 text-right">
+                        <div className="inline-flex items-center gap-0.5">
                           {call.status !== "completed" && (
                             <Button
-                              size="sm"
+                              size="icon-sm"
                               variant="ghost"
+                              className="size-7"
                               disabled={actionId === call.id}
                               onClick={() => void handleComplete(call)}
                               title="Tamamlandı olarak işaretle"
                             >
-                              <CheckCircle2 className="size-4 text-emerald-700" />
+                              <CheckCircle2 className="size-3.5 text-emerald-700" />
                             </Button>
                           )}
                           <Button
-                            size="sm"
+                            size="icon-sm"
                             variant="ghost"
+                            className="size-7"
                             disabled={actionId === call.id}
                             onClick={() => openEdit(call)}
                             title="Düzenle"
                           >
-                            <Pencil className="size-4" />
+                            <Pencil className="size-3.5" />
                           </Button>
                           <Button
-                            size="sm"
+                            size="icon-sm"
                             variant="ghost"
-                            className="text-red-600 hover:text-red-700"
+                            className="size-7 text-red-600 hover:text-red-700"
                             disabled={actionId === call.id}
                             onClick={() => void handleDelete(call)}
                             title="Sil"
                           >
-                            <Trash2 className="size-4" />
+                            <Trash2 className="size-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -464,9 +750,31 @@ export default function CallsPage() {
             </Table>
           )}
 
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3">
+            <p className="text-xs text-slate-500">
+              {totalCount.toLocaleString("tr-TR")} kayıt
+            </p>
+            <label className="flex items-center gap-2 text-xs text-slate-600">
+              <span>Sayfa başına:</span>
+              <select
+                aria-label="Sayfa başına gösterilecek kayıt sayısı"
+                className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                <option value={10}>10 kayıt</option>
+                <option value={20}>20 kayıt</option>
+                <option value={50}>50 kayıt</option>
+                <option value={100}>100 kayıt</option>
+              </select>
+            </label>
+          </div>
           <PaginationControls
             page={page}
-            pageSize={20}
+            pageSize={pageSize}
             totalCount={totalCount}
             onPageChange={setPage}
           />
