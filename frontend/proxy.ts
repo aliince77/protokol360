@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const LOGIN_PATHS = ["/login", "/auth/login"];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLoginPath = LOGIN_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
