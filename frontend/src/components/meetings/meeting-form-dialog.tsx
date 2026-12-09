@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, Plus, Search, Sparkles } from "lucide-react";
+import { CalendarDays, Plus, Search, Sparkles, Users } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,7 @@ import {
 interface MeetingFormDialogProps {
   meeting: Meeting | null;
   contacts: Contact[];
+  categories?: ContactOption[];
   institutions: ContactOption[];
   locations?: string[];
   isSystemAdmin: boolean;
@@ -127,6 +128,7 @@ function isMeetingStatus(value: string): value is MeetingStatus {
 export function MeetingFormDialog({
   meeting,
   contacts,
+  categories = [],
   institutions,
   locations = [],
   isSystemAdmin,
@@ -147,6 +149,7 @@ export function MeetingFormDialog({
   });
   const [addedContacts, setAddedContacts] = useState<Contact[]>([]);
   const [participantSearch, setParticipantSearch] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickFirstName, setQuickFirstName] = useState("");
   const [quickLastName, setQuickLastName] = useState("");
@@ -170,24 +173,89 @@ export function MeetingFormDialog({
     return [...addedContacts.filter((c) => !seen.has(c.id)), ...contacts];
   }, [addedContacts, contacts]);
 
+  const categoryNameById = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const cat of categories) {
+      map.set(cat.id, cat.name);
+    }
+    return map;
+  }, [categories]);
+
+  const scopedContacts = useMemo(() => {
+    return !isSystemAdmin || !values.institution
+      ? mergedContacts
+      : mergedContacts.filter(
+          (contact) =>
+            contact.owner_institution === Number(values.institution)
+        );
+  }, [mergedContacts, isSystemAdmin, values.institution]);
+
+  const categoryBulkOptions = useMemo(() => {
+    const selectedSet = new Set(values.participants);
+    const grouped = new Map<
+      number,
+      { id: number; name: string; contactIds: string[]; selectedCount: number }
+    >();
+
+    for (const contact of scopedContacts) {
+      if (!contact.category || contact.is_active === false) {
+        continue;
+      }
+      const catName = categoryNameById.get(contact.category);
+      if (!catName) {
+        continue;
+      }
+      let entry = grouped.get(contact.category);
+      if (!entry) {
+        entry = {
+          id: contact.category,
+          name: catName,
+          contactIds: [],
+          selectedCount: 0,
+        };
+        grouped.set(contact.category, entry);
+      }
+      const contactId = contact.id.toString();
+      entry.contactIds.push(contactId);
+      if (selectedSet.has(contactId)) {
+        entry.selectedCount += 1;
+      }
+    }
+
+    return Array.from(grouped.values()).sort((a, b) =>
+      a.name.localeCompare(b.name, "tr")
+    );
+  }, [scopedContacts, categoryNameById, values.participants]);
+
+  const selectedCategoryGroup = useMemo(() => {
+    if (!selectedCategoryId) {
+      return null;
+    }
+    return (
+      categoryBulkOptions.find(
+        (group) => group.id.toString() === selectedCategoryId
+      ) ?? null
+    );
+  }, [categoryBulkOptions, selectedCategoryId]);
+
   const availableContacts = useMemo(() => {
-    const scoped =
-      !isSystemAdmin || !values.institution
-        ? mergedContacts
-        : mergedContacts.filter(
-            (contact) =>
-              contact.owner_institution === Number(values.institution)
-          );
     const query = participantSearch.trim().toLowerCase();
     if (!query) {
-      return scoped;
+      return scopedContacts;
     }
-    return scoped.filter((contact) => {
+    return scopedContacts.filter((contact) => {
       const fullName = getParticipantName(contact).toLowerCase();
       const title = (contact.title ?? "").toLowerCase();
-      return fullName.includes(query) || title.includes(query);
+      const catName = contact.category
+        ? (categoryNameById.get(contact.category) ?? "").toLowerCase()
+        : "";
+      return (
+        fullName.includes(query) ||
+        title.includes(query) ||
+        catName.includes(query)
+      );
     });
-  }, [mergedContacts, isSystemAdmin, values.institution, participantSearch]);
+  }, [scopedContacts, participantSearch, categoryNameById]);
 
   const institutionOptions = institutions.filter(
     (institution) =>
@@ -201,6 +269,28 @@ export function MeetingFormDialog({
   ) {
     setValues((current) => ({ ...current, [field]: value }));
     setValidationMessage("");
+  }
+
+  function handleApplyCategory(mode: "add" | "remove") {
+    if (!selectedCategoryGroup) {
+      return;
+    }
+    const targetIds = new Set(selectedCategoryGroup.contactIds);
+    setValues((current) => {
+      if (mode === "add") {
+        const nextSet = new Set(current.participants);
+        for (const id of targetIds) {
+          nextSet.add(id);
+        }
+        return { ...current, participants: Array.from(nextSet) };
+      }
+      return {
+        ...current,
+        participants: current.participants.filter((id) => !targetIds.has(id)),
+      };
+    });
+    setValidationMessage("");
+    setParticipantsChanged(true);
   }
 
   async function handleQuickCreateContact() {
@@ -408,7 +498,8 @@ export function MeetingFormDialog({
                       institution: event.target.value,
                       participants: [],
                     }));
-                      setValidationMessage("");
+                    setSelectedCategoryId("");
+                    setValidationMessage("");
                     setParticipantsChanged(true);
                   }}
                   required
@@ -543,6 +634,11 @@ export function MeetingFormDialog({
               <div className="flex items-center justify-between gap-2">
                 <legend className="text-sm font-medium text-slate-700">
                   Katılımcılar
+                  {values.participants.length > 0 && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
+                      {values.participants.length} seçili
+                    </span>
+                  )}
                 </legend>
                 <Button
                   type="button"
@@ -625,6 +721,61 @@ export function MeetingFormDialog({
                 </div>
               )}
 
+              {categoryBulkOptions.length > 0 && (
+                <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 sm:flex-row sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <Users className="size-4 shrink-0 text-teal-700" />
+                    <select
+                      aria-label="Kategoriye göre toplu katılımcı ekle"
+                      className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                      value={selectedCategoryId}
+                      onChange={(e) => setSelectedCategoryId(e.target.value)}
+                    >
+                      <option value="">
+                        Kategoriden toplu ekle (örn. Mütevelli Heyeti)...
+                      </option>
+                      {categoryBulkOptions.map((group) => (
+                        <option key={group.id} value={group.id}>
+                          {group.name} ({group.contactIds.length} kişi
+                          {group.selectedCount > 0
+                            ? ` · ${group.selectedCount} seçili`
+                            : ""}
+                          )
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 px-2.5 text-xs"
+                      disabled={
+                        !selectedCategoryGroup ||
+                        selectedCategoryGroup.selectedCount ===
+                          selectedCategoryGroup.contactIds.length
+                      }
+                      onClick={() => handleApplyCategory("add")}
+                    >
+                      Kategoriyi Ekle
+                    </Button>
+                    {selectedCategoryGroup &&
+                      selectedCategoryGroup.selectedCount > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                          onClick={() => handleApplyCategory("remove")}
+                        >
+                          Çıkar
+                        </Button>
+                      )}
+                  </div>
+                </div>
+              )}
+
               <div className="relative">
                 <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
                 <Input
@@ -670,6 +821,10 @@ export function MeetingFormDialog({
                             </span>
                             <span className="mt-0.5 block text-xs text-slate-500">
                               {contact.title || "Ünvan belirtilmemiş"}
+                              {contact.category &&
+                              categoryNameById.get(contact.category)
+                                ? ` · ${categoryNameById.get(contact.category)}`
+                                : ""}
                               {!contact.is_active ? " · Pasif kayıt" : ""}
                             </span>
                           </span>

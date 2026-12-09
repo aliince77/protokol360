@@ -123,6 +123,7 @@ export default function MeetingsPage() {
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [categories, setCategories] = useState<ContactOption[]>([]);
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
   const [entryTypeFilter, setEntryTypeFilter] = useState<"all" | MeetingEntryType>("all");
@@ -168,6 +169,7 @@ export default function MeetingsPage() {
           setMeetings(meetingPage.results);
           setTotalCount(meetingPage.count);
           setContacts(contactList);
+          setCategories(contactOptions.categories);
           setInstitutions(contactOptions.institutions);
           setLocations(locationList);
         }
@@ -475,9 +477,19 @@ export default function MeetingsPage() {
                           ? "Etkinlik"
                           : "Toplantı"}
                       </span>
-                      <p className="font-semibold text-slate-800">
-                        {meeting.title}
-                      </p>
+                      {canManageMeetings ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(meeting)}
+                          className="cursor-pointer text-left font-semibold text-slate-800 transition-colors hover:text-[#16877F] hover:underline focus-visible:outline-none focus-visible:underline"
+                        >
+                          {meeting.title}
+                        </button>
+                      ) : (
+                        <p className="font-semibold text-slate-800">
+                          {meeting.title}
+                        </p>
+                      )}
                     </div>
                     {meeting.location && (
                       <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -500,12 +512,17 @@ export default function MeetingsPage() {
                   </TableCell>
                   <TableCell className="py-4">
                     {meeting.participant_contacts.length > 0 ? (
-                      <div className="flex items-start gap-2">
-                        <UsersRound
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-slate-400"
-                        />
-                        <span className="text-sm text-slate-600">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <UsersRound
+                            aria-hidden="true"
+                            className="size-4 shrink-0 text-teal-700"
+                          />
+                          <span className="inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">
+                            {meeting.participant_contacts.length} kişi
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600">
                           {meeting.participant_contacts
                             .slice(0, 2)
                             .map((contact) =>
@@ -517,7 +534,7 @@ export default function MeetingsPage() {
                             .join(", ")}
                           {meeting.participant_contacts.length > 2 &&
                             ` +${meeting.participant_contacts.length - 2}`}
-                        </span>
+                        </p>
                       </div>
                     ) : (
                       <span className="text-sm text-slate-400">Katılımcı yok</span>
@@ -608,6 +625,7 @@ export default function MeetingsPage() {
 
       <MeetingFormDialog
         key={formInstance}
+        categories={categories}
         contacts={contacts}
         errorMessage={formError}
         institutions={institutions}
