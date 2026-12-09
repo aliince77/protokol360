@@ -220,11 +220,29 @@ class AccountApiTests(APITestCase):
         self.assertTrue(created_user.check_password("NewStrongPass99!"))
 
     def test_email_otp_login_and_optional_totp_setup(self):
+        standard_user = User.objects.create_user(
+            username="plain.user@kurum.gov.tr",
+            email="plain.user@kurum.gov.tr",
+            password="Str0ng-password!",
+            institution=self.institution,
+        )
+        assign_application_role(standard_user, VIEWER)
+        self.client.force_authenticate(user=None)
+        plain_login = self.client.post(
+            "/api/token/",
+            {"username": "plain.user@kurum.gov.tr", "password": "Str0ng-password!"},
+            format="json",
+        )
+        self.assertEqual(plain_login.status_code, status.HTTP_200_OK)
+        self.assertIn("access", plain_login.data)
+        self.assertNotIn("requires_2fa", plain_login.data)
+
         user = User.objects.create_user(
             username="otp.user@kurum.gov.tr",
             email="otp.user@kurum.gov.tr",
             password="Str0ng-password!",
             institution=self.institution,
+            email_otp_enabled=True,
         )
         assign_application_role(user, VIEWER)
         self.client.force_authenticate(user=None)
