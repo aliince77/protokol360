@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, Plus, Search, Sparkles, Users } from "lucide-react";
+import { CalendarDays, Plus, Search, Sparkles, Users, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -150,6 +150,7 @@ export function MeetingFormDialog({
   const [addedContacts, setAddedContacts] = useState<Contact[]>([]);
   const [participantSearch, setParticipantSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [removalSelection, setRemovalSelection] = useState<string[]>([]);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickFirstName, setQuickFirstName] = useState("");
   const [quickLastName, setQuickLastName] = useState("");
@@ -238,6 +239,39 @@ export function MeetingFormDialog({
     );
   }, [categoryBulkOptions, selectedCategoryId]);
 
+  const selectedParticipantItems = useMemo(() => {
+    const byId = new Map<string, { id: string; name: string; title: string }>();
+    for (const contact of mergedContacts) {
+      byId.set(contact.id.toString(), {
+        id: contact.id.toString(),
+        name: getParticipantName(contact),
+        title: contact.title ?? "",
+      });
+    }
+    for (const participant of meeting?.participant_contacts ?? []) {
+      const key = participant.id.toString();
+      if (!byId.has(key)) {
+        byId.set(key, {
+          id: key,
+          name: [participant.first_name, participant.last_name]
+            .filter(Boolean)
+            .join(" "),
+          title: participant.title ?? "",
+        });
+      }
+    }
+    return values.participants
+      .map((id) => byId.get(id))
+      .filter((item): item is { id: string; name: string; title: string } =>
+        Boolean(item)
+      );
+  }, [mergedContacts, meeting, values.participants]);
+
+  const activeRemovalSelection = useMemo(() => {
+    const participantSet = new Set(values.participants);
+    return removalSelection.filter((id) => participantSet.has(id));
+  }, [removalSelection, values.participants]);
+
   const availableContacts = useMemo(() => {
     const query = participantSearch.trim().toLowerCase();
     if (!query) {
@@ -269,6 +303,30 @@ export function MeetingFormDialog({
   ) {
     setValues((current) => ({ ...current, [field]: value }));
     setValidationMessage("");
+  }
+
+  function removeParticipantsByIds(idsToRemove: string[]) {
+    if (idsToRemove.length === 0) {
+      return;
+    }
+    const removeSet = new Set(idsToRemove);
+    setValues((current) => ({
+      ...current,
+      participants: current.participants.filter((id) => !removeSet.has(id)),
+    }));
+    setRemovalSelection((current) =>
+      current.filter((id) => !removeSet.has(id))
+    );
+    setValidationMessage("");
+    setParticipantsChanged(true);
+  }
+
+  function toggleRemovalSelection(contactId: string) {
+    setRemovalSelection((current) =>
+      current.includes(contactId)
+        ? current.filter((id) => id !== contactId)
+        : [...current, contactId]
+    );
   }
 
   function handleApplyCategory(mode: "add" | "remove") {
@@ -634,11 +692,15 @@ export function MeetingFormDialog({
               <div className="flex items-center justify-between gap-2">
                 <legend className="text-sm font-medium text-slate-700">
                   Katılımcılar
-                  {values.participants.length > 0 && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
-                      {values.participants.length} seçili
-                    </span>
-                  )}
+                  <span
+                    className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                      values.participants.length > 0
+                        ? "bg-teal-50 text-teal-700"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {values.participants.length} kişi seçili
+                  </span>
                 </legend>
                 <Button
                   type="button"
@@ -776,6 +838,73 @@ export function MeetingFormDialog({
                 </div>
               )}
 
+              {selectedParticipantItems.length > 0 && (
+                <div className="space-y-2 rounded-xl border border-teal-200/80 bg-teal-50/40 p-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Seçili Katılımcılar ({selectedParticipantItems.length} kişi)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {activeRemovalSelection.length > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          className="h-7 px-2.5 text-xs"
+                          onClick={() =>
+                            removeParticipantsByIds(activeRemovalSelection)
+                          }
+                        >
+                          Seçilenleri Çıkar ({activeRemovalSelection.length})
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeParticipantsByIds(values.participants)}
+                        className="cursor-pointer text-xs font-medium text-rose-600 hover:underline"
+                      >
+                        Tümünü Çıkar
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+                    {selectedParticipantItems.map((item) => {
+                      const isMarked = activeRemovalSelection.includes(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          title={item.title || item.name}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors ${
+                            isMarked
+                              ? "border-rose-300 bg-rose-50 text-rose-800"
+                              : "border-teal-200 bg-white text-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`${item.name} çıkarılmak üzere seç`}
+                            checked={isMarked}
+                            onChange={() => toggleRemovalSelection(item.id)}
+                            className="size-3.5 accent-rose-600"
+                          />
+                          <span className="max-w-[180px] truncate font-medium">
+                            {item.name}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`${item.name} katılımcısını çıkar`}
+                            onClick={() => removeParticipantsByIds([item.id])}
+                            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-700"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="relative">
                 <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
                 <Input
@@ -836,6 +965,30 @@ export function MeetingFormDialog({
                   <p className="px-3 py-4 text-sm text-slate-500">
                     Bu kurumda toplantıya eklenebilecek rehber kişisi bulunmuyor.
                   </p>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+                <span className="font-medium text-slate-700">
+                  Toplam Katılımcı:{" "}
+                  <span className="font-semibold text-teal-700">
+                    {values.participants.length} kişi
+                  </span>
+                </span>
+                {values.participants.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setValues((current) => ({
+                        ...current,
+                        participants: [],
+                      }));
+                      setValidationMessage("");
+                      setParticipantsChanged(true);
+                    }}
+                    className="cursor-pointer font-medium text-rose-600 hover:underline"
+                  >
+                    Tümünü Temizle
+                  </button>
                 )}
               </div>
               <p className="text-xs text-slate-500">
