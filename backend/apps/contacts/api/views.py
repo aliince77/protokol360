@@ -1,3 +1,4 @@
+from django.db.models import Count, Q
 from .serializers import ContactSerializer
 from apps.accounts.rbac import (
     CanManageContacts,
@@ -86,6 +87,86 @@ class ContactOptionsAPIView(APIView):
             data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
+
+
+class ContactCategorySerializer(serializers.ModelSerializer):
+    contact_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = ContactCategory
+        fields = ["id", "name", "contact_count"]
+
+    def validate_name(self, value):
+        cleaned = " ".join((value or "").strip().split())
+        if not cleaned:
+            raise serializers.ValidationError("Kategori adı boş olamaz.")
+        qs = ContactCategory.objects.filter(name__iexact=cleaned)
+        if self.instance is not None:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError("Bu kategori adı zaten mevcut.")
+        return cleaned
+
+
+class ContactCategoryViewSet(viewsets.ModelViewSet):
+    serializer_class = ContactCategorySerializer
+    pagination_class = None
+
+    def get_permissions(self):
+        permissions = [IsApplicationUser()]
+        if self.request.method not in SAFE_METHODS:
+            permissions.append(CanManageContacts())
+        return permissions
+
+    def get_queryset(self):
+        user = self.request.user
+        if is_system_admin(user):
+            return ContactCategory.objects.annotate(
+                contact_count=Count("contact", distinct=True)
+            ).order_by("name")
+        return ContactCategory.objects.annotate(
+            contact_count=Count(
+                "contact",
+                filter=Q(contact__owner_institution_id=user.institution_id),
+                distinct=True,
+            )
+        ).order_by("name")
+
+    def _ensure_safe_mutation(self, instance):
+        user = self.request.user
+        if is_system_admin(user):
+            return None
+        used_by_others = (
+            Contact.objects.filter(category=instance)
+            .exclude(owner_institution_id=user.institution_id)
+            .exists()
+        )
+        if used_by_others:
+            return Response(
+                {
+                    "detail": (
+                        "Bu kategori başka kurumların rehber kayıtlarında "
+                        "kullanıldığı için yalnızca Sistem Yöneticisi tarafından "
+                        "düzenlenebilir veya silinebilir."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return None
+
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        blocked = self._ensure_safe_mutation(instance)
+        if blocked is not None:
+            return blocked
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        blocked = self._ensure_safe_mutation(instance)
+        if blocked is not None:
+            return blocked
+        return super().destroy(request, *args, **kwargs)
 
 
 class ContactViewSet(viewsets.ModelViewSet):

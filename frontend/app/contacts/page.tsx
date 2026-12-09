@@ -15,6 +15,7 @@ import {
   Printer,
   Search,
   Star,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
@@ -22,6 +23,7 @@ import { formatPhoneNumber } from "@/lib/phone";
 import { openPrintableReportTab } from "@/lib/print-report";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContactCategoriesDialog } from "@/components/contacts/contact-categories-dialog";
 import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog";
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
 import { useCurrentUser } from "@/components/layout/current-user-context";
@@ -130,6 +132,7 @@ export default function ContactsPage() {
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formInstance, setFormInstance] = useState(0);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
@@ -518,6 +521,36 @@ export default function ContactsPage() {
     ordering: getOrderingParam(sortField, sortDirection),
   };
 
+  async function handleCategoriesChanged() {
+    try {
+      const [contactOptions, contactPage] = await Promise.all([
+        getContactOptions(),
+        getContactsPage({
+          page,
+          page_size: pageSize,
+          search: search.trim() || undefined,
+          category: categoryFilter ? Number(categoryFilter) : undefined,
+          is_favorite: favoritesOnly ? true : undefined,
+          ordering: getOrderingParam(sortField, sortDirection),
+        }),
+      ]);
+      setOptions(contactOptions);
+      setContacts(contactPage.results);
+      setTotalCount(contactPage.count);
+      if (
+        categoryFilter &&
+        !contactOptions.categories.some(
+          (cat) => cat.id === Number(categoryFilter)
+        )
+      ) {
+        setCategoryFilter("");
+        setPage(1);
+      }
+    } catch {
+      // ignore background refresh error
+    }
+  }
+
   async function handleExport(format: ExportFormat) {
     setIsExporting(true);
     setExportFeedback(null);
@@ -651,14 +684,25 @@ export default function ContactsPage() {
             PDF / Yazdır
           </Button>
           {canManageContacts && (
-            <Button
-              className="gap-2"
-              onClick={openCreateForm}
-              type="button"
-            >
-              <Plus aria-hidden="true" />
-              Yeni kişi
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsCategoriesOpen(true)}
+                className="gap-1.5"
+              >
+                <Tag className="size-4 text-[#16877F]" aria-hidden="true" />
+                Kategoriler
+              </Button>
+              <Button
+                className="gap-2"
+                onClick={openCreateForm}
+                type="button"
+              >
+                <Plus aria-hidden="true" />
+                Yeni kişi
+              </Button>
+            </>
           )}
         </div>
       </header>
@@ -1050,6 +1094,11 @@ export default function ContactsPage() {
         isOpen={contactToDelete !== null}
         onConfirm={handleDeleteContact}
         onOpenChange={handleDeleteOpenChange}
+      />
+      <ContactCategoriesDialog
+        isOpen={isCategoriesOpen}
+        onOpenChange={setIsCategoriesOpen}
+        onChanged={handleCategoriesChanged}
       />
     </div>
   );

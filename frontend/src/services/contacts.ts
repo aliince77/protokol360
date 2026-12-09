@@ -138,3 +138,44 @@ export async function downloadContactsReport(
     format
   );
 }
+
+export interface ContactCategoryItem {
+  id: number;
+  name: string;
+  contact_count: number;
+}
+
+export async function getContactCategories(): Promise<ContactCategoryItem[]> {
+  const response = await api.get<
+    PaginatedResponse<ContactCategoryItem> | ContactCategoryItem[]
+  >("/contacts/categories/");
+
+  return unwrapPaginatedResults(response.data);
+}
+
+export async function createContactCategory(
+  name: string
+): Promise<ContactCategoryItem> {
+  const response = await api.post<ContactCategoryItem>(
+    "/contacts/categories/",
+    { name }
+  );
+
+  return response.data;
+}
+
+export async function updateContactCategory(
+  id: number,
+  name: string
+): Promise<ContactCategoryItem> {
+  const response = await api.patch<ContactCategoryItem>(
+    `/contacts/categories/${id}/`,
+    { name }
+  );
+
+  return response.data;
+}
+
+export async function deleteContactCategory(id: number): Promise<void> {
+  await api.delete(`/contacts/categories/${id}/`);
+}
