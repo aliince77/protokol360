@@ -24,9 +24,9 @@ const FEATURES = [
   },
   {
     icon: MessageCircle,
-    title: "Kurum İçi Gizli Mesajlaşma",
+    title: "Kurum İçi Mesajlaşma",
     description:
-      "Özel kalem, makam şoförü, koruma ve tüm personel arasında gizli birebir sohbet, acil işareti ve toplu duyurular.",
+      "Özel kalem, makam şoförü, koruma ve tüm personel arasında birebir sohbet, acil işareti ve toplu duyurular.",
   },
   {
     icon: CalendarDays,
@@ -117,8 +117,8 @@ export default function LandingPage() {
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-slate-200">
               Kaymakamlıklar, belediyeler, kamu kurumları, şirketler ve yöneticiler
-              için görev takibi, toplantı ajandası, çağrı yönetimi ve gizli kurum
-              içi mesajlaşma tek güvenli platformda.
+              için görev takibi, toplantı ajandası, çağrı yönetimi ve kurum içi
+              mesajlaşma tek güvenli platformda.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
