@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, FileSpreadsheet, Mail, Pencil, Printer, Search, UserPlus, UsersRound } from "lucide-react";
+import { Download, FileSpreadsheet, Mail, Pencil, Printer, Search, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
   UserCreateDialog,
   UserEditDialog,
 } from "@/components/users/user-dialogs";
+import { RoleGuideDialog } from "@/components/users/role-guide";
 import {
   Table,
   TableBody,
@@ -82,6 +83,7 @@ export default function UsersPage() {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isRoleGuideOpen, setIsRoleGuideOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -485,6 +487,15 @@ export default function UsersPage() {
           <Button
             type="button"
             variant="outline"
+            onClick={() => setIsRoleGuideOpen(true)}
+            className="gap-1.5"
+          >
+            <ShieldCheck className="size-4 text-[#16877F]" aria-hidden="true" />
+            Rol Yetkileri
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
             disabled={isExporting}
             onClick={() => void handleExport("xlsx")}
             className="gap-1.5"
@@ -828,6 +839,12 @@ export default function UsersPage() {
           )
         }
         isApplicationRole={isApplicationRole}
+      />
+
+      <RoleGuideDialog
+        open={isRoleGuideOpen}
+        onOpenChange={setIsRoleGuideOpen}
+        currentRole={user?.role}
       />
     </div>
   );

@@ -16,6 +16,7 @@ import {
   PasswordInputWithGenerator,
 } from "@/components/users/credentials-checklist";
 import { InstitutionPicker } from "@/components/users/institution-picker";
+import { ROLE_DETAILS } from "@/lib/rbac";
 import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
 import type { ContactOption } from "@/services/contacts";
 import type { ApplicationRole, ManagedUser } from "@/services/users";
@@ -124,6 +125,9 @@ export function UserEditDialog({
                   </option>
                 ))}
               </select>
+              <p className="text-xs text-slate-500">
+                {ROLE_DETAILS[role].summary}
+              </p>
             </div>
 
             <div className="space-y-1.5">
@@ -350,6 +354,9 @@ export function UserCreateDialog({
                 ekleyebilir.
               </p>
             )}
+            <p className="text-xs font-normal text-slate-500">
+              {ROLE_DETAILS[effectiveRole].summary}
+            </p>
           </div>
 
           {isSystemAdmin && (

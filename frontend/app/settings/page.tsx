@@ -7,6 +7,7 @@ import { Building2, Check, Copy, ImagePlus, KeyRound, Mail, Palette, ShieldCheck
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { useTheme } from "@/components/layout/theme-context";
+import { RoleGuideSection } from "@/components/users/role-guide";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -616,6 +617,8 @@ export default function SettingsPage() {
           </CardHeader>
         </Card>
       )}
+
+      <RoleGuideSection currentRole={user?.role} />
     </div>
   );
 }
