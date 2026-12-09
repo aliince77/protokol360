@@ -7,10 +7,12 @@ from apps.accounts.rbac import (
 )
 from apps.contacts.models import Contact, ContactCategory
 from apps.institutions.models import Institution
-from rest_framework import serializers, status, viewsets
+from rest_framework import filters, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from apps.auditlogs.exporters import build_tabular_export_response
 
 
 class ContactOptionCreateSerializer(serializers.Serializer):
@@ -91,6 +93,27 @@ class ContactViewSet(viewsets.ModelViewSet):
         "owner_institution", "category"
     ).all()
     serializer_class = ContactSerializer
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = [
+        "first_name",
+        "last_name",
+        "title",
+        "institution_name",
+        "category__name",
+        "email",
+        "phone",
+        "mobile_phone",
+    ]
+    ordering_fields = [
+        "first_name",
+        "last_name",
+        "title",
+        "institution_name",
+        "category__name",
+        "phone",
+        "mobile_phone",
+    ]
+    ordering = ["first_name", "last_name"]
 
     def get_permissions(self):
         permissions = [IsApplicationUser()]
@@ -99,11 +122,20 @@ class ContactViewSet(viewsets.ModelViewSet):
         return permissions
 
     def get_queryset(self):
-        return scope_to_institution(
+        queryset = scope_to_institution(
             super().get_queryset(),
             self.request.user,
             "owner_institution_id",
         )
+        category_id = (self.request.query_params.get("category") or "").strip()
+        if category_id.isdigit():
+            queryset = queryset.filter(category_id=int(category_id))
+        is_favorite = (self.request.query_params.get("is_favorite") or "").strip().lower()
+        if is_favorite == "true":
+            queryset = queryset.filter(is_favorite=True)
+        elif is_favorite == "false":
+            queryset = queryset.filter(is_favorite=False)
+        return queryset
 
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):
@@ -116,3 +148,37 @@ class ContactViewSet(viewsets.ModelViewSet):
             serializer.save()
         else:
             serializer.save(owner_institution=self.request.user.institution)
+
+    @action(detail=False, methods=["get"], url_path="export")
+    def export(self, request):
+        contacts = self.filter_queryset(self.get_queryset())
+        headers = [
+            "Ad Soyad",
+            "Ünvan",
+            "Kurum",
+            "Kategori",
+            "E-posta",
+            "Telefon",
+            "Cep Telefonu",
+            "Durum",
+        ]
+        rows = [
+            [
+                " ".join(filter(None, [c.first_name, c.last_name])) or "-",
+                c.title or "",
+                c.institution_name or "",
+                c.category.name if c.category else "",
+                c.email or "",
+                c.phone or "",
+                c.mobile_phone or "",
+                "Aktif" if c.is_active else "Pasif",
+            ]
+            for c in contacts
+        ]
+        return build_tabular_export_response(
+            request,
+            filename_stem="rehber",
+            sheet_title="Rehber",
+            headers=headers,
+            rows=rows,
+        )

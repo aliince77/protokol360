@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { downloadReportBlob, type ExportFormat } from "./auditlogs";
 import {
   unwrapPaginatedResults,
   type PaginatedResponse,
@@ -16,6 +17,7 @@ export interface Contact {
   is_favorite: boolean;
   is_active: boolean;
   category: number | null;
+  category_name?: string | null;
   owner_institution: number | null;
   institution_name: string | null;
 }
@@ -61,6 +63,9 @@ export async function getContactsPage(params?: {
   page?: number;
   page_size?: number;
   search?: string;
+  category?: number;
+  is_favorite?: boolean;
+  ordering?: string;
 }): Promise<PaginatedResponse<Contact>> {
   const response = await api.get<PaginatedResponse<Contact>>("/contacts/", {
     params,
@@ -104,4 +109,32 @@ export async function updateContact(
 
 export async function deleteContact(id: number): Promise<void> {
   await api.delete(`/contacts/${id}/`);
+}
+
+export async function toggleContactFavorite(
+  id: number,
+  isFavorite: boolean
+): Promise<Contact> {
+  const response = await api.patch<Contact>(`/contacts/${id}/`, {
+    is_favorite: isFavorite,
+  });
+
+  return response.data;
+}
+
+export async function downloadContactsReport(
+  params: {
+    search?: string;
+    category?: number;
+    is_favorite?: boolean;
+    ordering?: string;
+  } = {},
+  format: ExportFormat = "xlsx"
+): Promise<void> {
+  return downloadReportBlob(
+    "/contacts/export/",
+    params,
+    "rehber",
+    format
+  );
 }

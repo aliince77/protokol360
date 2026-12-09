@@ -8,6 +8,12 @@ from apps.contacts.models import Contact
 
 
 class ContactSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True,
+        default=None,
+    )
+
     class Meta:
         model = Contact
         fields = '__all__'
