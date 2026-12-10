@@ -88,6 +88,12 @@ class UserSerializer(serializers.ModelSerializer):
         eligible, _ = check_user_permanent_delete_eligibility(actor, user)
         return eligible
 
+    def get_permanent_delete_reason(self, user):
+        request = self.context.get("request")
+        actor = request.user if request is not None else None
+        _, reason = check_user_permanent_delete_eligibility(actor, user)
+        return reason
+
     def get_institution_logo(self, user):
         if not user.institution or not user.institution.logo:
             return None
@@ -147,24 +153,32 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
 
 def check_user_permanent_delete_eligibility(actor, target_user):
-    """Allow permanent deletion only for inactive users with no login or activity."""
+    """Allow permanent deletion for inactive users with no operational records.
+
+    Institution admins can delete inactive users who never logged in and have
+    no records. System admins can also delete inactive users who only logged in
+    once (no operational records such as tasks, meetings, calls, notes, chat).
+    """
     if actor is not None and target_user.pk == actor.pk:
         return False, "Kendi kullanıcı hesabınızı silemezsiniz."
     if target_user.is_superuser or is_system_admin(target_user):
         return False, "Sistem yöneticisi hesabı kalıcı olarak silinemez."
     if target_user.is_active:
         return False, "Yalnızca pasif durumdaki kullanıcılar kalıcı olarak silinebilir."
-    if target_user.last_login is not None or target_user.last_seen_at is not None:
+
+    actor_is_sysadmin = actor is not None and is_system_admin(actor)
+    if not actor_is_sysadmin and (
+        target_user.last_login is not None or target_user.last_seen_at is not None
+    ):
         return (
             False,
-            "Sisteme en az bir kez giriş yapmış kullanıcılar kalıcı olarak silinemez.",
+            "Sisteme giriş yapmış kullanıcılar yalnızca Sistem Yöneticisi tarafından silinebilir.",
         )
 
     from django.apps import apps
     from django.db.models import Q
 
     checks = [
-        ("auditlogs", "AuditLog", Q(user=target_user)),
         ("calls", "CallLog", Q(created_by=target_user)),
         ("meetings", "Meeting", Q(created_by=target_user)),
         ("tasks", "Task", Q(created_by=target_user) | Q(assigned_to=target_user)),
@@ -173,12 +187,15 @@ def check_user_permanent_delete_eligibility(actor, target_user):
         ("chat", "ChatMessage", Q(sender=target_user) | Q(recipient=target_user)),
         ("institutions", "InstitutionRequest", Q(reviewed_by=target_user)),
     ]
+    if not actor_is_sysadmin:
+        checks.insert(0, ("auditlogs", "AuditLog", Q(user=target_user)))
+
     for app_label, model_name, query in checks:
         model = apps.get_model(app_label, model_name)
         if model.objects.filter(query).exists():
             return (
                 False,
-                "Üzerinde işlem veya kayıt bulunan kullanıcılar kalıcı olarak silinemez.",
+                "Üzerinde görev, toplantı, çağrı, not veya mesaj kaydı bulunan kullanıcılar kalıcı olarak silinemez.",
             )
 
     return True, None
@@ -203,6 +220,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
     )
     role = serializers.SerializerMethodField()
     can_permanently_delete = serializers.SerializerMethodField()
+    permanent_delete_reason = serializers.SerializerMethodField()
     role_assignment = serializers.ChoiceField(
         choices=[(role, role) for role in APPLICATION_ROLES],
         write_only=True,
@@ -231,6 +249,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
             "is_active",
             "must_change_password",
             "can_permanently_delete",
+            "permanent_delete_reason",
             "password",
         )
         read_only_fields = ("must_change_password",)
@@ -246,6 +265,12 @@ class UserManagementSerializer(serializers.ModelSerializer):
         actor = request.user if request is not None else None
         eligible, _ = check_user_permanent_delete_eligibility(actor, user)
         return eligible
+
+    def get_permanent_delete_reason(self, user):
+        request = self.context.get("request")
+        actor = request.user if request is not None else None
+        _, reason = check_user_permanent_delete_eligibility(actor, user)
+        return reason
 
     def get_institution_logo(self, user):
         if not user.institution or not user.institution.logo:

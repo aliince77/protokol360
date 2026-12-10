@@ -55,6 +55,7 @@ export interface ManagedUser {
   is_active: boolean;
   must_change_password?: boolean;
   can_permanently_delete?: boolean;
+  permanent_delete_reason?: string | null;
   email_warnings?: string[];
 }
 

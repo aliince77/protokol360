@@ -800,25 +800,35 @@ export default function UsersPage() {
                         >
                           {managedUser.is_active ? "Devre dışı bırak" : "Etkinleştir"}
                         </Button>
-                        {!isSelf &&
-                          !managedUser.is_active &&
-                          managedUser.can_permanently_delete && (
-                            <Button
-                              disabled={updatingId === managedUser.id}
-                              onClick={() => {
-                                setDeleteUserError("");
-                                setUserToDelete(managedUser);
-                              }}
-                              size="sm"
-                              type="button"
-                              variant="ghost"
-                              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                              title="Hiç giriş yapmamış pasif kullanıcıyı kalıcı olarak sil"
-                            >
-                              <Trash2 className="mr-1 size-4" aria-hidden="true" />
-                              Kalıcı Sil
-                            </Button>
-                          )}
+                        {!isSelf && !managedUser.is_active && (
+                          <Button
+                            disabled={
+                              updatingId === managedUser.id ||
+                              !managedUser.can_permanently_delete
+                            }
+                            onClick={() => {
+                              setDeleteUserError("");
+                              setUserToDelete(managedUser);
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="ghost"
+                            className={
+                              managedUser.can_permanently_delete
+                                ? "text-red-600 hover:bg-red-50 hover:text-red-700"
+                                : "text-slate-400"
+                            }
+                            title={
+                              managedUser.can_permanently_delete
+                                ? "Pasif ve kaydı olmayan kullanıcıyı kalıcı olarak sil"
+                                : (managedUser.permanent_delete_reason ??
+                                  "Bu kullanıcı kalıcı olarak silinemez")
+                            }
+                          >
+                            <Trash2 className="mr-1 size-4" aria-hidden="true" />
+                            Kalıcı Sil
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>
