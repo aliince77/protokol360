@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDown,
@@ -361,15 +361,18 @@ export default function ContactsPage() {
     [options.categories]
   );
 
-  function getCategoryName(contact: Contact): string {
-    if (contact.category_name) {
-      return contact.category_name;
-    }
-    if (contact.category) {
-      return categoryNameById.get(contact.category) ?? "";
-    }
-    return "";
-  }
+  const getCategoryName = useCallback(
+    (contact: Contact): string => {
+      if (contact.category_name) {
+        return contact.category_name;
+      }
+      if (contact.category) {
+        return categoryNameById.get(contact.category) ?? "";
+      }
+      return "";
+    },
+    [categoryNameById]
+  );
 
   function handleSort(field: ContactSortField) {
     if (sortField === field) {
@@ -470,7 +473,7 @@ export default function ContactsPage() {
       }
       return valA.localeCompare(valB, "tr-TR") * dir;
     });
-  }, [contacts, categoryNameById, search, categoryFilter, favoritesOnly, sortField, sortDirection]);
+  }, [contacts, getCategoryName, search, categoryFilter, favoritesOnly, sortField, sortDirection]);
 
   const titleOptions = useMemo(
     () =>
