@@ -1,9 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, Star, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +24,7 @@ import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
 import { useTheme } from "./theme-context";
 import { clearAuthTokens } from "@/lib/auth";
+import { createPlatformReview } from "@/services/institutions";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -34,6 +43,14 @@ export default function Header() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [isReviewSaving, setIsReviewSaving] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{
+    text: string;
+    tone: "success" | "error";
+  } | null>(null);
   const lastSeenNotifIdRef = useRef<number | null>(null);
   const baseTitleRef = useRef<string>("Protokol360");
 
@@ -132,6 +149,38 @@ export default function Header() {
     await markAllNotificationsRead();
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     setUnreadCount(0);
+  }
+
+  async function handleReviewSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = reviewComment.trim();
+    if (cleaned.length < 10) {
+      setReviewFeedback({
+        text: "Lütfen en az 10 karakterlik bir değerlendirme yazın.",
+        tone: "error",
+      });
+      return;
+    }
+    setIsReviewSaving(true);
+    setReviewFeedback(null);
+    try {
+      await createPlatformReview({
+        rating: reviewRating,
+        comment: cleaned,
+      });
+      setReviewFeedback({
+        text: "Değerlendirmeniz için teşekkür ederiz! Yönetici onayından sonra tanıtım sayfasında yayınlanabilir.",
+        tone: "success",
+      });
+      setReviewComment("");
+    } catch {
+      setReviewFeedback({
+        text: "Değerlendirme gönderilemedi. Lütfen tekrar deneyin.",
+        tone: "error",
+      });
+    } finally {
+      setIsReviewSaving(false);
+    }
   }
   const name =
     [user?.first_name, user?.last_name].filter(Boolean).join(" ") ||
@@ -370,6 +419,16 @@ export default function Header() {
               <Settings aria-hidden="true" />
               Ayarlar ve Güvenlik
             </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                setReviewFeedback(null);
+                setReviewRating(5);
+                setIsReviewOpen(true);
+              }}
+            >
+              <Star aria-hidden="true" className="text-amber-500" />
+              Bizi Değerlendirin (5★)
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-red-700 focus:text-red-700"
@@ -384,6 +443,93 @@ export default function Header() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      <Dialog
+        open={isReviewOpen}
+        onOpenChange={(open) => {
+          if (!isReviewSaving) setIsReviewOpen(open);
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton={!isReviewSaving}>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Star className="size-5 fill-amber-400 text-amber-500" />
+              Protokol360’ı Değerlendirin
+            </DialogTitle>
+            <DialogDescription>
+              Görüşleriniz bizim için çok değerli. Seçilen değerlendirmeler
+              tanıtım ön sayfamızda referans olarak yayınlanır.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={(e) => void handleReviewSubmit(e)} className="space-y-4">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-slate-700">
+                Puanınız ({reviewRating} / 5)
+              </span>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    aria-label={`${star} yıldız`}
+                    onClick={() => setReviewRating(star)}
+                    className="cursor-pointer rounded-md p-1 hover:bg-amber-50"
+                  >
+                    <Star
+                      className={`size-6 ${
+                        star <= reviewRating
+                          ? "fill-amber-400 text-amber-500"
+                          : "text-slate-300"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+              Yorumunuz *
+              <textarea
+                rows={4}
+                required
+                maxLength={600}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Platform hakkındaki deneyiminizi ve görüşlerinizi yazın..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-[#16877F]"
+              />
+            </label>
+
+            {reviewFeedback && (
+              <p
+                role="status"
+                className={`rounded-lg border px-3 py-2 text-xs ${
+                  reviewFeedback.tone === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-red-200 bg-red-50 text-red-700"
+                }`}
+              >
+                {reviewFeedback.text}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isReviewSaving}
+                onClick={() => setIsReviewOpen(false)}
+              >
+                Kapat
+              </Button>
+              <Button type="submit" disabled={isReviewSaving}>
+                {isReviewSaving ? "Gönderiliyor..." : "Değerlendirmeyi Gönder"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

@@ -6,6 +6,8 @@ export interface Institution {
   id: number;
   name: string;
   short_name: string;
+  institution_type?: ApplicantType;
+  institution_type_label?: string;
   phone: string;
   landline_1: string;
   landline_2: string;
@@ -30,6 +32,7 @@ export interface Institution {
 export interface InstitutionPayload {
   name: string;
   short_name?: string;
+  institution_type?: ApplicantType;
   phone?: string;
   landline_1?: string;
   landline_2?: string;
@@ -189,4 +192,94 @@ export async function rejectInstitutionRequest(
     { rejection_reason }
   );
   return response.data;
+}
+
+export interface InstitutionStats {
+  total_institutions: number;
+  active_institutions: number;
+  inactive_institutions: number;
+  public_count: number;
+  private_count: number;
+  personal_count: number;
+  pending_requests: number;
+  total_users: number;
+  total_reviews: number;
+  published_reviews: number;
+}
+
+export interface PlatformReviewItem {
+  id: number;
+  author: number;
+  author_name: string;
+  author_role: string | null;
+  author_title: string;
+  institution: number | null;
+  institution_name: string | null;
+  rating: number;
+  comment: string;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicShowcaseResponse {
+  stats: {
+    active_institutions: number;
+    public_count: number;
+    private_count: number;
+    personal_count: number;
+    total_users: number;
+    average_rating: number;
+    review_count: number;
+  };
+  reviews: PlatformReviewItem[];
+  reference_institutions: {
+    id: number;
+    name: string;
+    short_name: string;
+    institution_type: ApplicantType;
+  }[];
+}
+
+export async function getInstitutionStats(): Promise<InstitutionStats> {
+  const response = await api.get<InstitutionStats>("/institutions/stats/");
+  return response.data;
+}
+
+export async function getPublicShowcase(): Promise<PublicShowcaseResponse> {
+  const response = await api.get<PublicShowcaseResponse>(
+    "/institutions/public-showcase/"
+  );
+  return response.data;
+}
+
+export async function getPlatformReviews(): Promise<PlatformReviewItem[]> {
+  const response = await api.get<PlatformReviewItem[]>("/institutions/reviews/");
+  return response.data;
+}
+
+export async function createPlatformReview(payload: {
+  rating: number;
+  comment: string;
+}): Promise<PlatformReviewItem> {
+  const response = await api.post<PlatformReviewItem>(
+    "/institutions/reviews/",
+    payload
+  );
+  return response.data;
+}
+
+export async function togglePublishPlatformReview(
+  id: number,
+  is_published: boolean
+): Promise<PlatformReviewItem> {
+  const response = await api.patch<PlatformReviewItem>(
+    `/institutions/reviews/${id}/`,
+    { is_published }
+  );
+  return response.data;
+}
+
+export async function deletePlatformReview(id: number): Promise<void> {
+  await api.delete(`/institutions/reviews/${id}/`);
 }

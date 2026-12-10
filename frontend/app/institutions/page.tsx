@@ -14,6 +14,10 @@ import {
 } from "@/components/ui/card";
 import { InstitutionFormDialog } from "@/components/institutions/institution-form-dialog";
 import { InstitutionRequestsPanel } from "@/components/institutions/institution-requests-panel";
+import {
+  InstitutionStatsCards,
+  PlatformReviewsPanel,
+} from "@/components/institutions/platform-reviews-panel";
 import { SystemAnnouncementDialog } from "@/components/institutions/system-announcement-dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
@@ -38,6 +42,7 @@ import {
   downloadInstitutionsReport,
   getInstitutionsPage,
   updateInstitution,
+  type ApplicantType,
   type Institution,
   type InstitutionPayload,
 } from "@/services/institutions";
@@ -67,6 +72,9 @@ export default function InstitutionsPage() {
     useState<Institution | null>(null);
   const [name, setName] = useState("");
   const [shortName, setShortName] = useState("");
+  const [institutionType, setInstitutionType] =
+    useState<ApplicantType>("institution");
+  const [statsRefreshKey, setStatsRefreshKey] = useState(0);
   const [phone, setPhone] = useState("");
   const [landline1, setLandline1] = useState("");
   const [landline2, setLandline2] = useState("");
@@ -138,6 +146,7 @@ export default function InstitutionsPage() {
     setEditingInstitution(null);
     setName("");
     setShortName("");
+    setInstitutionType("institution");
     setPhone("");
     setLandline1("");
     setLandline2("");
@@ -162,6 +171,7 @@ export default function InstitutionsPage() {
     setEditingInstitution(item);
     setName(item.name);
     setShortName(item.short_name);
+    setInstitutionType(item.institution_type ?? "institution");
     setPhone(formatPhoneNumber(item.phone));
     setLandline1(formatPhoneNumber(item.landline_1));
     setLandline2(formatPhoneNumber(item.landline_2));
@@ -205,6 +215,7 @@ export default function InstitutionsPage() {
     const payload: InstitutionPayload = {
       name: normalizeTurkishUpper(name),
       short_name: shortName.trim(),
+      institution_type: institutionType,
       phone: formatPhoneNumber(phone),
       landline_1: formatPhoneNumber(landline1),
       landline_2: formatPhoneNumber(landline2),
@@ -408,8 +419,15 @@ export default function InstitutionsPage() {
       </div>
 
       {isSystemAdmin && (
+        <InstitutionStatsCards refreshKey={statsRefreshKey} />
+      )}
+
+      {isSystemAdmin && (
         <InstitutionRequestsPanel
-          onApproved={() => void refreshInstitutions()}
+          onApproved={() => {
+            setStatsRefreshKey((k) => k + 1);
+            void refreshInstitutions();
+          }}
         />
       )}
 
@@ -492,6 +510,7 @@ export default function InstitutionsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="px-6">Kurum Adı</TableHead>
+                  <TableHead>Tür</TableHead>
                   <TableHead>Kısa Ad</TableHead>
                   <TableHead>Telefon</TableHead>
                   <TableHead>E-posta</TableHead>
@@ -506,6 +525,9 @@ export default function InstitutionsPage() {
                   <TableRow key={item.id}>
                     <TableCell className="px-6 font-medium text-slate-900">
                       {item.name}
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-600">
+                      {item.institution_type_label || "Kamu Kurumu / Kuruluş"}
                     </TableCell>
                     <TableCell className="text-sm text-slate-600">
                       {item.short_name || "—"}
@@ -565,6 +587,8 @@ export default function InstitutionsPage() {
         </CardContent>
       </Card>
 
+      {isSystemAdmin && <PlatformReviewsPanel />}
+
       <InstitutionFormDialog
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -576,6 +600,8 @@ export default function InstitutionsPage() {
         setName={setName}
         shortName={shortName}
         setShortName={setShortName}
+        institutionType={institutionType}
+        setInstitutionType={setInstitutionType}
         email={email}
         setEmail={setEmail}
         phone={phone}

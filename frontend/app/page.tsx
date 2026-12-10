@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import { PublicShowcaseSection } from "@/components/landing/public-showcase-section";
 import { RegistrationRequestForm } from "@/components/landing/registration-request-form";
 
 const FEATURES = [
@@ -229,6 +230,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Live Platform Stats, References & Published Reviews */}
+      <PublicShowcaseSection />
 
       {/* Registration / Membership Application Section */}
       <section id="basvuru" className="mx-auto max-w-4xl px-4 py-16 sm:px-6">

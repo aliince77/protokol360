@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInputWithGenerator } from "@/components/users/credentials-checklist";
 import { formatPhoneInput, formatPhoneNumber } from "@/lib/phone";
 import { normalizeTurkishTitle, normalizeTurkishUpper } from "@/lib/text";
-import type { Institution } from "@/services/institutions";
+import type { ApplicantType, Institution } from "@/services/institutions";
 
 interface InstitutionFormDialogProps {
   open: boolean;
@@ -27,6 +27,8 @@ interface InstitutionFormDialogProps {
   setName: (value: string) => void;
   shortName: string;
   setShortName: (value: string) => void;
+  institutionType?: ApplicantType;
+  setInstitutionType?: (value: ApplicantType) => void;
   email: string;
   setEmail: (value: string) => void;
   phone: string;
@@ -72,6 +74,8 @@ export function InstitutionFormDialog({
   setName,
   shortName,
   setShortName,
+  institutionType = "institution",
+  setInstitutionType,
   email,
   setEmail,
   phone,
@@ -138,6 +142,27 @@ export function InstitutionFormDialog({
                 onBlur={(e) => setName(normalizeTurkishUpper(e.target.value))}
                 placeholder="Örn: MENTEŞE KAYMAKAMLIĞI"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="inst-type"
+                className="text-sm font-medium text-slate-800"
+              >
+                Kurum / Üyelik Türü
+              </label>
+              <select
+                id="inst-type"
+                value={institutionType}
+                onChange={(e) =>
+                  setInstitutionType?.(e.target.value as ApplicantType)
+                }
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="institution">Kamu Kurumu / Kuruluş</option>
+                <option value="company">Şirket / Özel Kuruluş</option>
+                <option value="individual">Şahıs / Bireysel</option>
+              </select>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -252,6 +277,27 @@ export function InstitutionFormDialog({
                   : "Kurum oluşturulduğunda bu kişi için Kurum Yöneticisi hesabı otomatik açılır ve geçici şifre e-posta ile gönderilir."}
               </p>
             </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="inst-type"
+                className="text-sm font-medium text-slate-800"
+              >
+                Kurum / Üyelik Türü
+              </label>
+              <select
+                id="inst-type"
+                value={institutionType}
+                onChange={(e) =>
+                  setInstitutionType?.(e.target.value as ApplicantType)
+                }
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="institution">Kamu Kurumu / Kuruluş</option>
+                <option value="company">Şirket / Özel Kuruluş</option>
+                <option value="individual">Şahıs / Bireysel</option>
+              </select>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 required
@@ -327,6 +373,27 @@ export function InstitutionFormDialog({
                   : "Bilgileri girildiğinde bu kişi için de Kurum Sistem Admini hesabı otomatik açılır ve geçici şifre e-posta ile gönderilir."}
               </p>
             </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="inst-type"
+                className="text-sm font-medium text-slate-800"
+              >
+                Kurum / Üyelik Türü
+              </label>
+              <select
+                id="inst-type"
+                value={institutionType}
+                onChange={(e) =>
+                  setInstitutionType?.(e.target.value as ApplicantType)
+                }
+                className="h-10 w-full rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-900"
+              >
+                <option value="institution">Kamu Kurumu / Kuruluş</option>
+                <option value="company">Şirket / Özel Kuruluş</option>
+                <option value="individual">Şahıs / Bireysel</option>
+              </select>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 placeholder="Ad"

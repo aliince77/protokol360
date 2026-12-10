@@ -21,8 +21,9 @@ from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
     INSTITUTION_SYSTEM_ADMIN,
     assign_application_role,
+    get_application_role,
 )
-from apps.institutions.models import Institution, InstitutionRequest
+from apps.institutions.models import Institution, InstitutionRequest, PlatformReview
 
 
 def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256)) -> ContentFile:
@@ -40,6 +41,9 @@ def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256
 
 
 class InstitutionSerializer(serializers.ModelSerializer):
+    institution_type_label = serializers.CharField(
+        source="get_institution_type_display", read_only=True
+    )
     manager_first_name = serializers.CharField(
         write_only=True, required=False, allow_blank=True, max_length=150
     )
@@ -83,6 +87,8 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "id",
             "name",
             "short_name",
+            "institution_type",
+            "institution_type_label",
             "phone",
             "landline_1",
             "landline_2",
@@ -601,3 +607,56 @@ class InstitutionRequestSerializer(serializers.ModelSerializer):
             return None
         full = f"{obj.reviewed_by.first_name} {obj.reviewed_by.last_name}".strip()
         return full or obj.reviewed_by.username
+
+
+class PlatformReviewSerializer(serializers.ModelSerializer):
+    author_name = serializers.SerializerMethodField()
+    author_role = serializers.SerializerMethodField()
+    author_title = serializers.CharField(source="author.title", read_only=True)
+    institution_name = serializers.CharField(
+        source="institution.name", read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = PlatformReview
+        fields = (
+            "id",
+            "author",
+            "author_name",
+            "author_role",
+            "author_title",
+            "institution",
+            "institution_name",
+            "rating",
+            "comment",
+            "is_published",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "author",
+            "institution",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_author_name(self, obj):
+        full = f"{obj.author.first_name} {obj.author.last_name}".strip()
+        return full or obj.author.username
+
+    def get_author_role(self, obj):
+        return get_application_role(obj.author)
+
+    def validate_rating(self, value):
+        if value < 1 or value > 5:
+            raise serializers.ValidationError("Puan 1 ile 5 arasında olmalıdır.")
+        return value
+
+    def validate_comment(self, value):
+        cleaned = " ".join((value or "").strip().split())
+        if len(cleaned) < 10:
+            raise serializers.ValidationError(
+                "Değerlendirme yorumu en az 10 karakter olmalıdır."
+            )
+        return cleaned

@@ -2,8 +2,20 @@ from django.db import models
 
 
 class Institution(models.Model):
+    INSTITUTION_TYPES = (
+        ("institution", "Kamu Kurumu / Kuruluş"),
+        ("company", "Şirket / Özel Kuruluş"),
+        ("individual", "Şahıs / Bireysel"),
+    )
+
     name = models.CharField(max_length=255, unique=True)
     short_name = models.CharField(max_length=100, blank=True)
+    institution_type = models.CharField(
+        max_length=20,
+        choices=INSTITUTION_TYPES,
+        default="institution",
+        db_index=True,
+    )
     phone = models.CharField(max_length=20, blank=True)
     landline_1 = models.CharField(max_length=20, blank=True)
     landline_2 = models.CharField(max_length=20, blank=True)
@@ -79,3 +91,30 @@ class InstitutionRequest(models.Model):
 
     def __str__(self):
         return f"{self.organization_name} ({self.get_status_display()})"
+
+
+class PlatformReview(models.Model):
+    author = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="platform_reviews",
+    )
+    institution = models.ForeignKey(
+        Institution,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="platform_reviews",
+    )
+    rating = models.PositiveSmallIntegerField(default=5)
+    comment = models.TextField(max_length=600)
+    is_published = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "platform_reviews"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.author} ({self.rating}/5)"

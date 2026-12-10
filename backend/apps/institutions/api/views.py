@@ -1,5 +1,9 @@
+import logging
+
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import Avg, Count, Prefetch, Q
 from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
@@ -24,12 +28,16 @@ from apps.auditlogs.exporters import build_tabular_export_response
 from apps.institutions.api.serializers import (
     InstitutionRequestSerializer,
     InstitutionSerializer,
+    PlatformReviewSerializer,
     PublicInstitutionRequestSerializer,
     provision_institution_user,
     resize_institution_logo,
 )
-from apps.institutions.models import Institution, InstitutionRequest
+from apps.institutions.models import Institution, InstitutionRequest, PlatformReview
 from apps.notifications.models import Notification
+from apps.notifications.push import send_web_push_to_users
+
+logger = logging.getLogger(__name__)
 
 
 class InstitutionViewSet(viewsets.ModelViewSet):
@@ -121,6 +129,40 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
 
+    @action(detail=False, methods=["get"], url_path="stats")
+    def stats(self, request):
+        inst_qs = Institution.objects.all()
+        counts = inst_qs.aggregate(
+            total_institutions=Count("id"),
+            active_institutions=Count("id", filter=Q(is_active=True)),
+            inactive_institutions=Count("id", filter=Q(is_active=False)),
+            public_count=Count(
+                "id", filter=Q(is_active=True, institution_type="institution")
+            ),
+            private_count=Count(
+                "id", filter=Q(is_active=True, institution_type="company")
+            ),
+            personal_count=Count(
+                "id", filter=Q(is_active=True, institution_type="individual")
+            ),
+        )
+        pending_requests = InstitutionRequest.objects.filter(status="pending").count()
+        total_users = (
+            User.objects.filter(is_active=True).exclude(is_superuser=True).count()
+        )
+        review_counts = PlatformReview.objects.aggregate(
+            total_reviews=Count("id"),
+            published_reviews=Count("id", filter=Q(is_published=True)),
+        )
+        return Response(
+            {
+                **counts,
+                "pending_requests": pending_requests,
+                "total_users": total_users,
+                **review_counts,
+            }
+        )
+
     @action(
         detail=False,
         methods=["get"],
@@ -163,10 +205,11 @@ class PublicInstitutionRequestCreateView(APIView):
 
         sys_admins = list(
             User.objects.filter(groups__name=SYSTEM_ADMIN, is_active=True)
-            .values_list("id", flat=True)
+            .values_list("id", "email")
             .distinct()
         )
-        if sys_admins:
+        sys_admin_ids = [uid for uid, _ in sys_admins]
+        if sys_admin_ids:
             Notification.objects.bulk_create(
                 [
                     Notification(
@@ -178,9 +221,84 @@ class PublicInstitutionRequestCreateView(APIView):
                         ),
                         link="/institutions",
                     )
-                    for uid in sys_admins
+                    for uid in sys_admin_ids
                 ]
             )
+            send_web_push_to_users(
+                sys_admin_ids,
+                title="Yeni Kurum / Üyelik Talebi",
+                body=(
+                    f"{req_obj.organization_name} ({req_obj.contact_first_name} "
+                    f"{req_obj.contact_last_name}) kullanım başvurusu yaptı."
+                ),
+                url="/institutions",
+            )
+
+        from_email = getattr(
+            settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
+        )
+        applicant_recipients = [req_obj.contact_email]
+        if (
+            req_obj.organization_email
+            and req_obj.organization_email.lower() != req_obj.contact_email.lower()
+        ):
+            applicant_recipients.append(req_obj.organization_email)
+
+        try:
+            send_mail(
+                subject="Protokol360 Kullanım Başvurunuz Alındı",
+                message=(
+                    f"Sayın {req_obj.contact_first_name} {req_obj.contact_last_name},\n\n"
+                    f"{req_obj.organization_name} adına Protokol360 Kurumsal Yönetim Platformu "
+                    "üyelik başvurunuz başarıyla alınmıştır.\n\n"
+                    "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenip "
+                    "onaylanarak kullanıma açılacak ve giriş bilgileriniz yine bu e-posta "
+                    "adresi üzerinden tarafınıza iletilecektir.\n\n"
+                    "İlginiz ve güveniniz için teşekkür eder, iyi çalışmalar dileriz.\n\n"
+                    "Protokol360 Destek Ekibi"
+                ),
+                from_email=from_email,
+                recipient_list=applicant_recipients,
+                fail_silently=False,
+            )
+        except Exception as exc:
+            logger.warning("Başvuru teşekkür e-postası gönderilemedi: %s", exc)
+
+        admin_emails = sorted(
+            {
+                email.strip()
+                for _, email in sys_admins
+                if email and email.strip()
+            }
+        )
+        fallback_admin_email = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
+        if fallback_admin_email and fallback_admin_email not in admin_emails:
+            admin_emails.append(fallback_admin_email)
+
+        if admin_emails:
+            try:
+                send_mail(
+                    subject=f"Yeni Başvuru: {req_obj.organization_name}",
+                    message=(
+                        "Protokol360 sistemine yeni bir üyelik / kullanım başvurusu geldi.\n\n"
+                        f"Kurum / Başvuran: {req_obj.organization_name}\n"
+                        f"Başvuru Türü: {req_obj.get_applicant_type_display()}\n"
+                        f"Yetkili: {req_obj.contact_first_name} {req_obj.contact_last_name}"
+                        f"{f' ({req_obj.contact_title})' if req_obj.contact_title else ''}\n"
+                        f"Yetkili Telefon: {req_obj.contact_phone}\n"
+                        f"Yetkili E-posta: {req_obj.contact_email}\n"
+                        f"Kurum Telefon: {req_obj.phone or '-'}\n"
+                        f"Kurum E-posta: {req_obj.organization_email or '-'}\n"
+                        f"Notlar: {req_obj.notes or '-'}\n\n"
+                        "Başvuruyu incelemek ve onaylamak için Sistem Yönetimi → Kurumlar "
+                        "ekranını açabilirsiniz."
+                    ),
+                    from_email=from_email,
+                    recipient_list=admin_emails,
+                    fail_silently=False,
+                )
+            except Exception as exc:
+                logger.warning("Sistem admin başvuru e-postası gönderilemedi: %s", exc)
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -225,6 +343,7 @@ class InstitutionRequestViewSet(
         institution = Institution.objects.create(
             name=req_obj.organization_name,
             short_name=req_obj.short_name,
+            institution_type=req_obj.applicant_type,
             phone=req_obj.phone,
             landline_1=req_obj.landline,
             email=req_obj.organization_email,
@@ -282,3 +401,111 @@ class InstitutionRequestViewSet(
             ]
         )
         return Response(self.get_serializer(req_obj).data, status=status.HTTP_200_OK)
+
+
+class PublicShowcaseAPIView(APIView):
+    authentication_classes = []
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        inst_counts = Institution.objects.aggregate(
+            active_institutions=Count("id", filter=Q(is_active=True)),
+            public_count=Count(
+                "id", filter=Q(is_active=True, institution_type="institution")
+            ),
+            private_count=Count(
+                "id", filter=Q(is_active=True, institution_type="company")
+            ),
+            personal_count=Count(
+                "id", filter=Q(is_active=True, institution_type="individual")
+            ),
+        )
+        total_users = (
+            User.objects.filter(is_active=True).exclude(is_superuser=True).count()
+        )
+        published_qs = PlatformReview.objects.select_related(
+            "author", "institution"
+        ).filter(is_published=True)
+        rating_agg = published_qs.aggregate(
+            average_rating=Avg("rating"),
+            review_count=Count("id"),
+        )
+        reference_institutions = list(
+            Institution.objects.filter(is_active=True)
+            .order_by("name")
+            .values("id", "name", "short_name", "institution_type")[:12]
+        )
+        reviews_data = PlatformReviewSerializer(published_qs[:9], many=True).data
+
+        return Response(
+            {
+                "stats": {
+                    **inst_counts,
+                    "total_users": total_users,
+                    "average_rating": round(rating_agg["average_rating"] or 0, 1),
+                    "review_count": rating_agg["review_count"] or 0,
+                },
+                "reviews": reviews_data,
+                "reference_institutions": reference_institutions,
+            }
+        )
+
+
+class PlatformReviewViewSet(viewsets.ModelViewSet):
+    serializer_class = PlatformReviewSerializer
+    permission_classes = [IsApplicationUser]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = PlatformReview.objects.select_related("author", "institution").all()
+        if is_system_admin(self.request.user):
+            return qs
+        return qs.filter(Q(is_published=True) | Q(author=self.request.user))
+
+    def perform_create(self, serializer):
+        review = serializer.save(
+            author=self.request.user,
+            institution=self.request.user.institution,
+            is_published=False,
+        )
+        sys_admin_ids = list(
+            User.objects.filter(groups__name=SYSTEM_ADMIN, is_active=True)
+            .exclude(pk=self.request.user.pk)
+            .values_list("id", flat=True)
+            .distinct()
+        )
+        if sys_admin_ids:
+            author_name = (
+                self.request.user.get_full_name() or self.request.user.username
+            )
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient_id=uid,
+                        title=f"Yeni Değerlendirme ({review.rating}★)",
+                        message=f"{author_name}: {review.comment[:120]}",
+                        link="/institutions",
+                    )
+                    for uid in sys_admin_ids
+                ]
+            )
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        if is_system_admin(self.request.user):
+            serializer.save()
+            return
+        if instance.author_id != self.request.user.pk:
+            raise PermissionDenied(
+                "Yalnızca kendi değerlendirmenizi düzenleyebilirsiniz."
+            )
+        serializer.save(is_published=False)
+
+    def perform_destroy(self, instance):
+        if (
+            is_system_admin(self.request.user)
+            or instance.author_id == self.request.user.pk
+        ):
+            instance.delete()
+            return
+        raise PermissionDenied("Bu değerlendirmeyi silme yetkiniz yok.")

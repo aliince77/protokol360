@@ -174,8 +174,9 @@ class InstitutionApiTests(APITestCase):
         created_user = User.objects.get(email="murat.ozdemir@example.gov.tr")
         self.assertEqual(get_application_role(created_user), INSTITUTION_ADMIN)
         self.assertTrue(created_user.must_change_password)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)
+        self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[1].to)
 
         self.institution_a.refresh_from_db()
         with Image.open(self.institution_a.logo.path) as saved_img:
@@ -421,5 +422,6 @@ class InstitutionApiTests(APITestCase):
         created_user = User.objects.get(email="murat.ozdemir@example.gov.tr")
         self.assertEqual(get_application_role(created_user), INSTITUTION_ADMIN)
         self.assertTrue(created_user.must_change_password)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)
+        self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[1].to)
