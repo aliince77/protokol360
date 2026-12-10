@@ -10,8 +10,10 @@ from apps.accounts.models import User
 from apps.accounts.rbac import IsApplicationUser, is_system_admin, scope_to_institution
 from apps.institutions.models import Institution
 from apps.meetings.models import Meeting
+from django.conf import settings
 from apps.notifications.api.serializers import NotificationSerializer
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, PushSubscription
+from apps.notifications.push import is_web_push_enabled, send_web_push_to_users
 
 
 def _sync_upcoming_meeting_notifications(user):
@@ -84,6 +86,48 @@ class NotificationViewSet(
         self.get_queryset().filter(is_read=False).update(is_read=True)
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=["get"], url_path="push-public-key")
+    def push_public_key(self, request):
+        return Response(
+            {
+                "enabled": is_web_push_enabled(),
+                "public_key": getattr(settings, "VAPID_PUBLIC_KEY", "") or "",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=False, methods=["post"], url_path="push-subscribe")
+    def push_subscribe(self, request):
+        endpoint = (request.data.get("endpoint") or "").strip()
+        keys = request.data.get("keys") or {}
+        p256dh = (keys.get("p256dh") or "").strip() if isinstance(keys, dict) else ""
+        auth = (keys.get("auth") or "").strip() if isinstance(keys, dict) else ""
+
+        if not endpoint or not p256dh or not auth:
+            raise ValidationError(
+                {"detail": "Geçerli bir push abonelik bilgisi (endpoint, keys) gereklidir."}
+            )
+
+        PushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                "user": request.user,
+                "p256dh": p256dh,
+                "auth": auth,
+                "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:255],
+            },
+        )
+        return Response({"status": "subscribed"}, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="push-unsubscribe")
+    def push_unsubscribe(self, request):
+        endpoint = (request.data.get("endpoint") or "").strip()
+        if endpoint:
+            PushSubscription.objects.filter(
+                user=request.user, endpoint=endpoint
+            ).delete()
+        return Response({"status": "unsubscribed"}, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["post"], url_path="broadcast")
     def broadcast(self, request):
         if not is_system_admin(request.user):
@@ -148,6 +192,12 @@ class NotificationViewSet(
                 )
                 for user_id, inst_id in recipients
             ]
+        )
+        send_web_push_to_users(
+            [user_id for user_id, _ in recipients],
+            title=title,
+            body=message,
+            url=link,
         )
 
         return Response(

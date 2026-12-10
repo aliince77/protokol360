@@ -14,6 +14,7 @@ from apps.chat.api.serializers import (
 )
 from apps.chat.models import ChatMessage
 from apps.notifications.models import Notification
+from apps.notifications.push import send_web_push_to_users
 
 
 def _require_institution(user: User):
@@ -212,6 +213,12 @@ class ChatMessagesView(APIView):
                     for uid in peers
                 ]
             )
+            send_web_push_to_users(
+                peers,
+                title=notif_title,
+                body=f"{sender_name}: {body[:140]}",
+                url="/chat",
+            )
             return Response(
                 ChatMessageSerializer(msg).data,
                 status=status.HTTP_201_CREATED,
@@ -270,6 +277,12 @@ class ChatMessagesView(APIView):
                 )
                 for rec in valid_recipients
             ]
+        )
+        send_web_push_to_users(
+            [rec.pk for rec in valid_recipients],
+            title=notif_title,
+            body=f"{sender_name}: {body[:140]}",
+            url="/chat",
         )
 
         if len(created_messages) == 1 and not recipient_ids:

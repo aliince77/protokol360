@@ -49,6 +49,23 @@ const QUICK_TEMPLATES = [
 
 const CHAT_EMOJIS = ["👍", "👏", "✅", "🙏", "👌", "🚀", "⏳", "⚠️", "📌", "😊"] as const;
 
+function formatDateDivider(isoString: string): string {
+  const date = new Date(isoString);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfMsg = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round(
+    (startOfToday.getTime() - startOfMsg.getTime()) / 86_400_000
+  );
+  if (diffDays === 0) return "Bugün";
+  if (diffDays === 1) return "Dün";
+  return date.toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function ChatPage() {
   const router = useRouter();
   const { user } = useCurrentUser();
@@ -395,59 +412,90 @@ export default function ChatPage() {
             <MessageCircle className="size-4 text-slate-400" />
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2]/65 p-4">
             {messages.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-sm text-slate-500">
-                Henüz mesaj yok. İlk mesajı gönderebilirsiniz.
+              <div className="flex h-full items-center justify-center">
+                <span className="rounded-xl bg-white/90 px-4 py-2 text-xs text-slate-600 shadow-xs">
+                  Henüz mesaj yok. İlk mesajı gönderebilirsiniz.
+                </span>
               </div>
             ) : (
-              messages.map((msg) => {
+              messages.map((msg, idx) => {
                 const isMine = msg.sender === user?.id;
+                const currentDay = new Date(msg.created_at).toDateString();
+                const prevDay =
+                  idx > 0
+                    ? new Date(messages[idx - 1].created_at).toDateString()
+                    : null;
+                const showDateDivider = currentDay !== prevDay;
+                const showSenderHeader =
+                  (activeTarget.type === "broadcast" && !isMine) || msg.is_urgent;
+
                 return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${isMine ? "justify-end" : "justify-start"}`}
-                  >
-                    <div
-                      className={`max-w-[82%] rounded-2xl border px-3.5 py-2.5 text-sm shadow-xs ${
-                        msg.is_urgent
-                          ? "border-red-300 bg-red-50/90 text-slate-900"
-                          : isMine
-                            ? "border-[#16877F]/30 bg-teal-50/80 text-slate-900"
-                            : "border-slate-200 bg-white text-slate-900"
-                      }`}
-                    >
-                      <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                        <span className="font-semibold text-slate-800">
-                          {isMine ? "Siz" : msg.sender_name || "Kullanıcı"}
+                  <div key={msg.id} className="space-y-2">
+                    {showDateDivider && (
+                      <div className="my-2 flex justify-center">
+                        <span className="rounded-lg bg-white/90 px-3 py-1 text-[11px] font-medium text-slate-600 shadow-xs">
+                          {formatDateDivider(msg.created_at)}
                         </span>
-                        {!isMine && msg.sender_role && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px]">
-                            {msg.sender_role}
-                          </span>
-                        )}
-                        {msg.is_urgent && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
-                            <AlertTriangle className="size-3" />
-                            Acil
-                          </span>
-                        )}
                       </div>
-                      <p className="whitespace-pre-wrap">{msg.body}</p>
-                      <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-400">
-                        <span>
-                          {new Date(msg.created_at).toLocaleTimeString("tr-TR", {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </span>
-                        {isMine && !msg.is_broadcast && (
-                          msg.is_read ? (
-                            <CheckCheck className="size-3 text-[#16877F]" />
-                          ) : (
-                            <Check className="size-3" />
-                          )
+                    )}
+                    <div
+                      className={`flex ${isMine ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`min-w-[140px] max-w-[82%] border px-3.5 py-2 text-sm shadow-xs sm:min-w-[180px] sm:max-w-[68%] ${
+                          isMine
+                            ? "rounded-2xl rounded-tr-sm"
+                            : "rounded-2xl rounded-tl-sm"
+                        } ${
+                          msg.is_urgent
+                            ? "border-red-300 bg-red-50 text-slate-900"
+                            : isMine
+                              ? "border-emerald-200/80 bg-[#d9fdd3] text-slate-900"
+                              : "border-slate-200/80 bg-white text-slate-900"
+                        }`}
+                      >
+                        {showSenderHeader && (
+                          <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+                            {!isMine && activeTarget.type === "broadcast" && (
+                              <span className="font-semibold text-[#16877F]">
+                                {msg.sender_name || "Kullanıcı"}
+                              </span>
+                            )}
+                            {!isMine &&
+                              activeTarget.type === "broadcast" &&
+                              msg.sender_role && (
+                                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-500">
+                                  {msg.sender_role}
+                                </span>
+                              )}
+                            {msg.is_urgent && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">
+                                <AlertTriangle className="size-3" />
+                                Acil
+                              </span>
+                            )}
+                          </div>
                         )}
+                        <p className="whitespace-pre-wrap leading-relaxed">
+                          {msg.body}
+                        </p>
+                        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-slate-500">
+                          <span>
+                            {new Date(msg.created_at).toLocaleTimeString("tr-TR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                          {isMine &&
+                            !msg.is_broadcast &&
+                            (msg.is_read ? (
+                              <CheckCheck className="size-3.5 text-sky-600" />
+                            ) : (
+                              <Check className="size-3.5 text-slate-400" />
+                            ))}
+                        </div>
                       </div>
                     </div>
                   </div>

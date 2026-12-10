@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   Building2,
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canManageUsersRole, isSystemAdminRole } from "@/services/users";
+import { getChatPeers } from "@/services/chat";
 import { useCurrentUser } from "./current-user-context";
 import {
   Sheet,
@@ -134,6 +135,31 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, isLoading } = useCurrentUser();
   const isSystemAdmin = isSystemAdminRole(user?.role);
   const canManageUsers = canManageUsersRole(user?.role);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user || (isSystemAdmin && !user.institution_id)) {
+      return;
+    }
+    let isMounted = true;
+    function fetchChatUnread() {
+      getChatPeers()
+        .then((res) => {
+          if (isMounted) {
+            setChatUnreadCount(res.total_unread ?? 0);
+          }
+        })
+        .catch(() => {
+          // Ignore silent chat unread polling errors
+        });
+    }
+    fetchChatUnread();
+    const timer = window.setInterval(fetchChatUnread, 10_000);
+    return () => {
+      isMounted = false;
+      window.clearInterval(timer);
+    };
+  }, [user, isSystemAdmin]);
 
   return (
     <div className="flex h-full flex-col bg-white">
@@ -267,6 +293,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                           strokeWidth={1.8}
                         />
                         <span className="flex-1">{item.title}</span>
+                        {item.href === "/chat" && chatUnreadCount > 0 && (
+                          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
+                            {chatUnreadCount > 99 ? "99+" : chatUnreadCount}
+                          </span>
+                        )}
                         {isActive && (
                           <span
                             aria-hidden="true"

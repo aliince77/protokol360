@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Bell, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,6 +21,9 @@ import {
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
+  playNotificationChime,
+  showBrowserNotification,
+  syncWebPushSubscription,
   type AppNotification,
 } from "@/services/notifications";
 
@@ -30,6 +33,27 @@ export default function Header() {
   const { theme, setTheme, themes } = useTheme();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const lastSeenNotifIdRef = useRef<number | null>(null);
+  const baseTitleRef = useRef<string>("Protokol360");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      setPushPermission(Notification.permission);
+      if (Notification.permission === "granted") {
+        void syncWebPushSubscription();
+      }
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (!baseTitleRef.current) {
+      baseTitleRef.current = document.title.replace(/^\(\d+\)\s*/, "") || "Protokol360";
+    }
+    document.title =
+      unreadCount > 0 ? `(${unreadCount}) ${baseTitleRef.current}` : baseTitleRef.current;
+  }, [unreadCount]);
 
   useEffect(() => {
     if (!user) return;
@@ -39,6 +63,29 @@ export default function Header() {
       Promise.all([getNotifications(), getUnreadNotificationCount()])
         .then(([list, count]) => {
           if (!isMounted) return;
+          const newestUnread = list.find((item) => !item.is_read);
+          if (
+            lastSeenNotifIdRef.current !== null &&
+            newestUnread &&
+            newestUnread.id > lastSeenNotifIdRef.current
+          ) {
+            playNotificationChime();
+            void showBrowserNotification(
+              newestUnread.title,
+              newestUnread.message || "Yeni bildiriminiz var.",
+              newestUnread.link || "/chat",
+              `p360-${newestUnread.id}`
+            );
+          }
+          if (list.length > 0) {
+            const maxId = Math.max(...list.map((item) => item.id));
+            lastSeenNotifIdRef.current =
+              lastSeenNotifIdRef.current === null
+                ? maxId
+                : Math.max(lastSeenNotifIdRef.current, maxId);
+          } else if (lastSeenNotifIdRef.current === null) {
+            lastSeenNotifIdRef.current = 0;
+          }
           setNotifications(list);
           setUnreadCount(count);
         })
@@ -49,9 +96,7 @@ export default function Header() {
 
     fetchNotifications();
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") {
-        fetchNotifications();
-      }
+      fetchNotifications();
     }, 8_000);
 
     function handleWake() {
@@ -178,16 +223,37 @@ export default function Header() {
               <DropdownMenuLabel className="p-0 text-sm font-semibold text-slate-900">
                 Bildirimler
               </DropdownMenuLabel>
-              {unreadCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void handleMarkAllRead()}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
-                >
-                  <CheckCheck className="size-3.5" />
-                  Tümünü okundu yap
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {pushPermission === "default" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if ("Notification" in window) {
+                        void Notification.requestPermission().then((perm) => {
+                          setPushPermission(perm);
+                          if (perm === "granted") {
+                            void syncWebPushSubscription();
+                          }
+                        });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-[#16877F] hover:bg-teal-100"
+                  >
+                    <BellRing className="size-3" />
+                    Bildirimleri Aç
+                  </button>
+                )}
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleMarkAllRead()}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
+                  >
+                    <CheckCheck className="size-3.5" />
+                    Tümünü okundu yap
+                  </button>
+                )}
+              </div>
             </div>
             <DropdownMenuSeparator />
             {notifications.length === 0 ? (
