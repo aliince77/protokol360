@@ -20,6 +20,7 @@ class Institution(models.Model):
     landline_1 = models.CharField(max_length=20, blank=True)
     landline_2 = models.CharField(max_length=20, blank=True)
     email = models.EmailField(blank=True)
+    website = models.CharField(max_length=255, blank=True)
     address = models.TextField(blank=True)
     logo = models.ImageField(upload_to="institutions/", blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -54,6 +55,7 @@ class InstitutionRequest(models.Model):
     phone = models.CharField(max_length=20, blank=True)
     landline = models.CharField(max_length=20, blank=True)
     organization_email = models.EmailField(blank=True)
+    website = models.CharField(max_length=255, blank=True)
     address = models.TextField(blank=True)
 
     contact_first_name = models.CharField(max_length=150)

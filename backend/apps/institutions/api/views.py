@@ -391,6 +391,7 @@ class InstitutionRequestViewSet(
             phone=req_obj.phone,
             landline_1=req_obj.landline,
             email=req_obj.organization_email,
+            website=req_obj.website,
             address=req_obj.address,
             is_active=True,
         )

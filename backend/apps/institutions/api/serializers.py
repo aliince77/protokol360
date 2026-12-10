@@ -94,6 +94,7 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "landline_1",
             "landline_2",
             "email",
+            "website",
             "address",
             "logo",
             "manager_first_name",
@@ -539,6 +540,7 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
             "phone",
             "landline",
             "organization_email",
+            "website",
             "address",
             "contact_first_name",
             "contact_last_name",
@@ -550,9 +552,23 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = ("id", "status", "created_at")
+        extra_kwargs = {
+            "organization_name": {"required": False, "allow_blank": True},
+        }
 
     def validate(self, attrs):
-        attrs["organization_name"] = normalize_tr_upper(attrs["organization_name"])
+        raw_org_name = (attrs.get("organization_name") or "").strip()
+        if not raw_org_name:
+            if attrs.get("applicant_type") == "individual":
+                raw_org_name = (
+                    f"{attrs.get('contact_first_name', '')} "
+                    f"{attrs.get('contact_last_name', '')}"
+                ).strip()
+            else:
+                raise serializers.ValidationError(
+                    {"organization_name": "Kurum / kuruluş adı zorunludur."}
+                )
+        attrs["organization_name"] = normalize_tr_upper(raw_org_name)
         if attrs.get("short_name"):
             attrs["short_name"] = attrs["short_name"].strip()
         for phone_field in ("phone", "landline", "contact_phone"):
@@ -564,6 +580,11 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
             attrs["contact_title"] = normalize_tr_title(attrs["contact_title"])
         if attrs.get("organization_email"):
             attrs["organization_email"] = attrs["organization_email"].strip().lower()
+        if attrs.get("website"):
+            raw_web = attrs["website"].strip()
+            if raw_web and not raw_web.startswith(("http://", "https://")):
+                raw_web = f"https://{raw_web}"
+            attrs["website"] = raw_web
         attrs["contact_email"] = attrs["contact_email"].strip().lower()
 
         if Institution.objects.filter(name=attrs["organization_name"]).exists():
@@ -613,6 +634,7 @@ class InstitutionRequestSerializer(serializers.ModelSerializer):
             "phone",
             "landline",
             "organization_email",
+            "website",
             "address",
             "contact_first_name",
             "contact_last_name",

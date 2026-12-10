@@ -12,6 +12,7 @@ export interface Institution {
   landline_1: string;
   landline_2: string;
   email: string;
+  website?: string;
   address: string;
   manager_first_name: string;
   manager_last_name: string;
@@ -37,6 +38,7 @@ export interface InstitutionPayload {
   landline_1?: string;
   landline_2?: string;
   email?: string;
+  website?: string;
   address?: string;
   manager_first_name?: string;
   manager_last_name?: string;
@@ -110,6 +112,7 @@ export interface PublicInstitutionRequestPayload {
   phone?: string;
   landline?: string;
   organization_email?: string;
+  website?: string;
   address?: string;
   contact_first_name: string;
   contact_last_name: string;
@@ -128,6 +131,7 @@ export interface InstitutionRequest {
   phone: string;
   landline: string;
   organization_email: string;
+  website?: string;
   address: string;
   contact_first_name: string;
   contact_last_name: string;

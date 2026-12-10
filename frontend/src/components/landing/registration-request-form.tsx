@@ -26,6 +26,7 @@ export function RegistrationRequestForm() {
   const [phone, setPhone] = useState("");
   const [landline, setLandline] = useState("");
   const [organizationEmail, setOrganizationEmail] = useState("");
+  const [website, setWebsite] = useState("");
   const [address, setAddress] = useState("");
 
   const [contactFirstName, setContactFirstName] = useState("");
@@ -39,10 +40,13 @@ export function RegistrationRequestForm() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
 
+  const isIndividual = applicantType === "individual";
+  const isCompany = applicantType === "company";
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
-      !organizationName.trim() ||
+      (!isIndividual && !organizationName.trim()) ||
       !contactFirstName.trim() ||
       !contactLastName.trim() ||
       !contactPhone.trim() ||
@@ -55,13 +59,23 @@ export function RegistrationRequestForm() {
     setIsSubmitting(true);
     setErrorMessage("");
     try {
+      const derivedIndividualName = normalizeTurkishUpper(
+        `${contactFirstName} ${contactLastName}`
+      );
       await submitPublicInstitutionRequest({
         applicant_type: applicantType,
-        organization_name: normalizeTurkishUpper(organizationName),
-        short_name: shortName.trim(),
-        phone: formatPhoneNumber(phone),
-        landline: formatPhoneNumber(landline),
-        organization_email: organizationEmail.trim().toLowerCase(),
+        organization_name: isIndividual
+          ? derivedIndividualName
+          : normalizeTurkishUpper(organizationName),
+        short_name: isIndividual ? "" : shortName.trim(),
+        phone: isIndividual
+          ? formatPhoneNumber(contactPhone)
+          : formatPhoneNumber(phone),
+        landline: isIndividual ? "" : formatPhoneNumber(landline),
+        organization_email: isIndividual
+          ? ""
+          : organizationEmail.trim().toLowerCase(),
+        website: website.trim(),
         address: address.trim(),
         contact_first_name: normalizeTurkishTitle(contactFirstName),
         contact_last_name: normalizeTurkishUpper(contactLastName),
@@ -113,6 +127,7 @@ export function RegistrationRequestForm() {
             setPhone("");
             setLandline("");
             setOrganizationEmail("");
+            setWebsite("");
             setAddress("");
             setContactFirstName("");
             setContactLastName("");
@@ -139,7 +154,10 @@ export function RegistrationRequestForm() {
             <button
               key={opt.value}
               type="button"
-              onClick={() => setApplicantType(opt.value)}
+              onClick={() => {
+                setApplicantType(opt.value);
+                setErrorMessage("");
+              }}
               className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
                 applicantType === opt.value
                   ? "border-[#16877F] bg-teal-50 text-[#16877F] ring-2 ring-[#16877F]/20"
@@ -152,62 +170,104 @@ export function RegistrationRequestForm() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Input
-            required
-            placeholder={
-              applicantType === "individual"
-                ? "Ad Soyad / Unvan *"
-                : "Kurum / Kuruluş Adı *"
-            }
-            value={organizationName}
-            onChange={(e) => setOrganizationName(e.target.value)}
-            onBlur={(e) =>
-              setOrganizationName(normalizeTurkishUpper(e.target.value))
-            }
-          />
+      {!isIndividual && (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
+            {isCompany ? "İşletme / Şirket Bilgileri" : "Kurum / Kuruluş Bilgileri"}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Input
+                required
+                placeholder={
+                  isCompany
+                    ? "Firma / Şirket Ünvanı * (Örn: ABC Teknoloji A.Ş.)"
+                    : "Kurum / Kuruluş Adı * (Örn: Menteşe Kaymakamlığı)"
+                }
+                value={organizationName}
+                onChange={(e) => setOrganizationName(e.target.value)}
+                onBlur={(e) =>
+                  setOrganizationName(normalizeTurkishUpper(e.target.value))
+                }
+              />
+            </div>
+            <Input
+              placeholder={
+                isCompany
+                  ? "Kısa Ad / Marka (İsteğe bağlı)"
+                  : "Kısa Ad (İsteğe bağlı)"
+              }
+              value={shortName}
+              onChange={(e) => setShortName(e.target.value)}
+              onBlur={(e) => setShortName(e.target.value.trim())}
+            />
+            <Input
+              type="email"
+              placeholder={
+                isCompany
+                  ? "Şirket E-posta (İsteğe bağlı)"
+                  : "Kurum E-posta (İsteğe bağlı)"
+              }
+              value={organizationEmail}
+              onChange={(e) => setOrganizationEmail(e.target.value)}
+              onBlur={(e) =>
+                setOrganizationEmail(e.target.value.trim().toLowerCase())
+              }
+            />
+            <Input
+              placeholder={
+                isCompany
+                  ? "Şirket GSM: 0 (5XX) XXX XX XX"
+                  : "Kurum GSM: 0 (5XX) XXX XX XX"
+              }
+              value={phone}
+              onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
+              onBlur={(e) => setPhone(formatPhoneNumber(e.target.value))}
+            />
+            <Input
+              placeholder={
+                isCompany
+                  ? "Şirket Sabit Hat: 0 (XXX) XXX XX XX"
+                  : "Santral / Sabit Hat: 0 (XXX) XXX XX XX"
+              }
+              value={landline}
+              onChange={(e) => setLandline(formatPhoneInput(e.target.value))}
+              onBlur={(e) => setLandline(formatPhoneNumber(e.target.value))}
+            />
+            <Input
+              type="text"
+              inputMode="url"
+              placeholder={
+                isCompany
+                  ? "Web Adresi (İsteğe bağlı, Örn: www.sirket.com)"
+                  : "Web Adresi (İsteğe bağlı, Örn: www.kurum.gov.tr)"
+              }
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              onBlur={(e) => setWebsite(e.target.value.trim())}
+              className="sm:col-span-2"
+            />
+            <textarea
+              rows={2}
+              placeholder={
+                isCompany
+                  ? "İşletme Adresi (İsteğe bağlı)"
+                  : "Kurum Adresi (İsteğe bağlı)"
+              }
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              onBlur={(e) => setAddress(e.target.value.trim())}
+              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 sm:col-span-2"
+            />
+          </div>
         </div>
-        <Input
-          placeholder="Kısa Ad (İsteğe bağlı)"
-          value={shortName}
-          onChange={(e) => setShortName(e.target.value)}
-          onBlur={(e) => setShortName(e.target.value.trim())}
-        />
-        <Input
-          type="email"
-          placeholder="Kurum E-posta (İsteğe bağlı)"
-          value={organizationEmail}
-          onChange={(e) => setOrganizationEmail(e.target.value)}
-          onBlur={(e) =>
-            setOrganizationEmail(e.target.value.trim().toLowerCase())
-          }
-        />
-        <Input
-          placeholder="GSM: 0 (5XX) XXX XX XX"
-          value={phone}
-          onChange={(e) => setPhone(formatPhoneInput(e.target.value))}
-          onBlur={(e) => setPhone(formatPhoneNumber(e.target.value))}
-        />
-        <Input
-          placeholder="Sabit Hat: 0 (XXX) XXX XX XX"
-          value={landline}
-          onChange={(e) => setLandline(formatPhoneInput(e.target.value))}
-          onBlur={(e) => setLandline(formatPhoneNumber(e.target.value))}
-        />
-        <textarea
-          rows={2}
-          placeholder="Adres (İsteğe bağlı)"
-          value={address}
-          onChange={(e) => setAddress(e.target.value)}
-          onBlur={(e) => setAddress(e.target.value.trim())}
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 sm:col-span-2"
-        />
-      </div>
+      )}
 
       <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-          Yetkili / Yönetici Bilgileri *
+          {isIndividual
+            ? "Bireysel Başvuru Bilgileri *"
+            : "Yetkili / Yönetici Bilgileri *"}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Input
@@ -229,7 +289,13 @@ export function RegistrationRequestForm() {
             }
           />
           <Input
-            placeholder="Ünvan (Örn: Kaymakam, Müdür)"
+            placeholder={
+              isIndividual
+                ? "Meslek / Ünvan (Örn: Avukat, Danışman)"
+                : isCompany
+                  ? "Görevi / Ünvanı (Örn: Genel Müdür, Yönetici Asistanı)"
+                  : "Ünvan (Örn: Kaymakam, Özel Kalem, Müdür)"
+            }
             value={contactTitle}
             onChange={(e) => setContactTitle(e.target.value)}
             onBlur={(e) =>
@@ -256,6 +322,27 @@ export function RegistrationRequestForm() {
             }
             className="sm:col-span-2"
           />
+          {isIndividual && (
+            <>
+              <Input
+                type="text"
+                inputMode="url"
+                placeholder="Web Adresi / Profil Linki (İsteğe bağlı)"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                onBlur={(e) => setWebsite(e.target.value.trim())}
+                className="sm:col-span-2"
+              />
+              <textarea
+                rows={2}
+                placeholder="Adres (İsteğe bağlı)"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                onBlur={(e) => setAddress(e.target.value.trim())}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400 sm:col-span-2"
+              />
+            </>
+          )}
         </div>
       </div>
 
