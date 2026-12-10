@@ -21,7 +21,7 @@ export default function Footer() {
           <span>
             Protokol360, bir{" "}
             <strong className="font-semibold text-slate-700">
-              İNCE Yazılım Teknolojileri
+              Sistemia Yazılım Teknolojileri
             </strong>{" "}
             ürünüdür.
           </span>
@@ -54,15 +54,15 @@ export default function Footer() {
           </span>
 
           <a
-            href="mailto:destek@inceyazilim.com.tr"
+            href="mailto:destek@sistemia.com.tr"
             className="inline-flex items-center gap-1.5 text-slate-600 transition-colors hover:text-[#16877F]"
           >
             <Mail className="size-3.5" aria-hidden="true" />
-            <span>destek@inceyazilim.com.tr</span>
+            <span>destek@sistemia.com.tr</span>
           </a>
 
           <span className="text-slate-400">
-            © 2026 İNCE Yazılım Teknolojileri
+            © 2026 Sistemia Yazılım Teknolojileri
           </span>
         </div>
       </div>

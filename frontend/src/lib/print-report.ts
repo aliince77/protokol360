@@ -268,7 +268,7 @@ export function openPrintableReportTab(options: PrintReportOptions): boolean {
   ${summaryHtml}
   ${sectionsHtml}
   <div class="footer">
-    <span>Protokol360, bir İNCE Yazılım Teknolojileri ürünüdür.</span>
+    <span>Protokol360, bir Sistemia Yazılım Teknolojileri ürünüdür.</span>
     <span>${escapeHtml(options.institutionName)}</span>
   </div>
   <script>

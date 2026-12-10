@@ -258,12 +258,12 @@ export default function LandingPage() {
             Protokol360 — Kurumsal Yönetim Platformu
           </p>
           <p className="mt-1">
-            İNCE Yazılım Teknolojileri •{" "}
+            Sistemia Yazılım Teknolojileri •{" "}
             <a
-              href="mailto:destek@inceyazilim.com.tr"
+              href="mailto:destek@sistemia.com.tr"
               className="text-[#16877F] hover:underline"
             >
-              destek@inceyazilim.com.tr
+              destek@sistemia.com.tr
             </a>
           </p>
         </div>
