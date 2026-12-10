@@ -17,6 +17,7 @@ import {
   Star,
   Tag,
   Trash2,
+  Upload,
 } from "lucide-react";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import { formatPhoneNumber } from "@/lib/phone";
@@ -26,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ContactCategoriesDialog } from "@/components/contacts/contact-categories-dialog";
 import { ContactDeleteDialog } from "@/components/contacts/contact-delete-dialog";
 import { ContactFormDialog } from "@/components/contacts/contact-form-dialog";
+import { ContactImportDialog } from "@/components/contacts/contact-import-dialog";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { canManageOperationsRole } from "@/services/users";
 import { Input } from "@/components/ui/input";
@@ -133,6 +135,7 @@ export default function ContactsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formInstance, setFormInstance] = useState(0);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
@@ -688,6 +691,15 @@ export default function ContactsPage() {
               <Button
                 type="button"
                 variant="outline"
+                onClick={() => setIsImportOpen(true)}
+                className="gap-1.5"
+              >
+                <Upload className="size-4 text-[#16877F]" aria-hidden="true" />
+                Excel / CSV Yükle
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
                 onClick={() => setIsCategoriesOpen(true)}
                 className="gap-1.5"
               >
@@ -1099,6 +1111,14 @@ export default function ContactsPage() {
         isOpen={isCategoriesOpen}
         onOpenChange={setIsCategoriesOpen}
         onChanged={handleCategoriesChanged}
+      />
+      <ContactImportDialog
+        isOpen={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        categories={sortedCategories}
+        institutions={options.institutions}
+        canAssignOwnerInstitution={user?.role === "Sistem Yöneticisi"}
+        onImported={handleCategoriesChanged}
       />
     </div>
   );

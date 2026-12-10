@@ -179,3 +179,100 @@ export async function updateContactCategory(
 export async function deleteContactCategory(id: number): Promise<void> {
   await api.delete(`/contacts/categories/${id}/`);
 }
+
+export type ImportColumnTarget =
+  | "ignore"
+  | "first_name"
+  | "last_name"
+  | "full_name"
+  | "title"
+  | "institution_name"
+  | "category_name"
+  | "phone"
+  | "mobile_phone"
+  | "any_phone"
+  | "email"
+  | "notes";
+
+export interface ContactImportPreviewRow {
+  row_number: number;
+  first_name: string;
+  last_name: string;
+  title: string;
+  institution_name: string;
+  category_name: string;
+  phone: string;
+  mobile_phone: string;
+  email: string;
+  notes: string;
+  status: "ready" | "duplicate" | "warning";
+  warning: string | null;
+  duplicate_contact_id: number | null;
+  selected: boolean;
+}
+
+export interface ContactImportPreviewResponse {
+  headers: string[];
+  mapping: ImportColumnTarget[];
+  rows: ContactImportPreviewRow[];
+  summary: {
+    total: number;
+    ready: number;
+    duplicates: number;
+    warnings: number;
+  };
+}
+
+export interface ContactImportCommitResponse {
+  created: number;
+  updated: number;
+  skipped: number;
+}
+
+export async function downloadContactsImportTemplate(): Promise<void> {
+  const response = await api.get<Blob>("/contacts/import-template/", {
+    responseType: "blob",
+  });
+  const blobUrl = window.URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = blobUrl;
+  link.download = "rehber_sablon.xlsx";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(blobUrl);
+}
+
+export async function previewContactsImport(
+  file: File,
+  mapping?: ImportColumnTarget[],
+  ownerInstitution?: number | null
+): Promise<ContactImportPreviewResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (mapping) {
+    formData.append("mapping", JSON.stringify(mapping));
+  }
+  if (ownerInstitution) {
+    formData.append("owner_institution", String(ownerInstitution));
+  }
+  const response = await api.post<ContactImportPreviewResponse>(
+    "/contacts/import-preview/",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } }
+  );
+  return response.data;
+}
+
+export async function commitContactsImport(payload: {
+  rows: ContactImportPreviewRow[];
+  duplicate_mode: "skip" | "update";
+  default_category: number | null;
+  owner_institution?: number | null;
+}): Promise<ContactImportCommitResponse> {
+  const response = await api.post<ContactImportCommitResponse>(
+    "/contacts/import-commit/",
+    payload
+  );
+  return response.data;
+}
