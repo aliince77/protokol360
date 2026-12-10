@@ -432,6 +432,7 @@ class PublicShowcaseAPIView(APIView):
         )
         reference_institutions = list(
             Institution.objects.filter(is_active=True)
+            .exclude(institution_type="individual")
             .order_by("name")
             .values("id", "name", "short_name", "institution_type")[:12]
         )
