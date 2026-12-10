@@ -41,14 +41,12 @@ import {
   type InstitutionRequest,
   type InstitutionStats,
 } from "@/services/institutions";
-import { getManagedUsersPage } from "@/services/users";
 
 export function SystemAdminDashboard() {
   const [pendingRequests, setPendingRequests] = useState<InstitutionRequest[]>(
     []
   );
   const [pendingCount, setPendingCount] = useState(0);
-  const [usersCount, setUsersCount] = useState(0);
   const [stats, setStats] = useState<InstitutionStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [actionId, setActionId] = useState<number | null>(null);
@@ -65,15 +63,13 @@ export function SystemAdminDashboard() {
 
   const loadData = useCallback(async () => {
     try {
-      const [reqPage, instStats, usersPage] = await Promise.all([
-        getInstitutionRequestsPage({ status: "pending", page_size: 20 }),
+      const [reqPage, instStats] = await Promise.all([
+        getInstitutionRequestsPage({ status: "pending" }),
         getInstitutionStats(),
-        getManagedUsersPage({ page_size: 1 }),
       ]);
       setPendingRequests(reqPage.results);
       setPendingCount(reqPage.count);
       setStats(instStats);
-      setUsersCount(usersPage.count);
     } catch {
       setFeedback({
         tone: "error",
@@ -216,7 +212,7 @@ export function SystemAdminDashboard() {
             <CardHeader className="pb-2">
               <CardDescription>Aktif Kurum / Üye</CardDescription>
               <CardTitle className="text-3xl font-bold text-slate-900">
-                {stats?.total ?? 0}
+                {stats?.active_institutions ?? 0}
               </CardTitle>
               <CardAction>
                 <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-[#16877F]">
@@ -226,7 +222,7 @@ export function SystemAdminDashboard() {
             </CardHeader>
             <CardContent className="text-xs text-slate-500">
               {stats
-                ? `${stats.institutions} Kamu · ${stats.companies} Şirket · ${stats.individuals} Bireysel`
+                ? `${stats.public_count} Kamu · ${stats.private_count} Şirket · ${stats.personal_count} Bireysel`
                 : "Kurumları görüntüle ve yönet"}
             </CardContent>
           </Card>
@@ -237,7 +233,7 @@ export function SystemAdminDashboard() {
             <CardHeader className="pb-2">
               <CardDescription>Kayıtlı Kullanıcılar</CardDescription>
               <CardTitle className="text-3xl font-bold text-slate-900">
-                {usersCount}
+                {stats?.total_users ?? 0}
               </CardTitle>
               <CardAction>
                 <span className="flex size-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
