@@ -208,19 +208,21 @@ export function SystemAdminDashboard() {
         </Link>
 
         <Link href="/institutions" className="block">
-          <Card className="h-full transition hover:border-teal-300 hover:shadow-md">
+          <Card className="h-full border-sky-200/80 bg-sky-50/40 transition hover:border-sky-300 hover:shadow-md">
             <CardHeader className="pb-2">
-              <CardDescription>Aktif Kurum / Üye</CardDescription>
-              <CardTitle className="text-3xl font-bold text-slate-900">
+              <CardDescription className="text-sky-900/80">
+                Onaylanan / Aktif Kurumlar
+              </CardDescription>
+              <CardTitle className="text-3xl font-bold text-sky-900">
                 {stats?.active_institutions ?? 0}
               </CardTitle>
               <CardAction>
-                <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-[#16877F]">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
                   <Building2 className="size-5" />
                 </span>
               </CardAction>
             </CardHeader>
-            <CardContent className="text-xs text-slate-500">
+            <CardContent className="text-xs text-sky-800/80">
               {stats
                 ? `${stats.public_count} Kamu · ${stats.private_count} Şirket · ${stats.personal_count} Bireysel`
                 : "Kurumları görüntüle ve yönet"}
@@ -267,20 +269,25 @@ export function SystemAdminDashboard() {
         </Link>
       </div>
 
-      <Card>
+      <Card className="border-amber-200/80 bg-amber-50/45">
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Inbox className="size-5 text-[#16877F]" />
+              <CardTitle className="flex items-center gap-2 text-lg text-amber-950">
+                <Inbox className="size-5 text-amber-600" />
                 Onay Bekleyen Başvurular ({pendingCount})
               </CardTitle>
-              <CardDescription>
+              <CardDescription className="text-amber-900/75">
                 Ön sayfadan gelen kurum, işletme ve bireysel kullanım
                 başvuruları.
               </CardDescription>
             </div>
-            <Button asChild variant="outline" size="sm">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-amber-200 bg-white text-amber-900 hover:bg-amber-50"
+            >
               <Link href="/institutions">Tüm Başvuruları Yönet</Link>
             </Button>
           </div>
@@ -288,11 +295,11 @@ export function SystemAdminDashboard() {
         <CardContent>
           {isLoading ? (
             <div className="space-y-3" aria-busy="true">
-              <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
-              <div className="h-24 animate-pulse rounded-xl bg-slate-100" />
+              <div className="h-24 animate-pulse rounded-xl bg-white/80" />
+              <div className="h-24 animate-pulse rounded-xl bg-white/80" />
             </div>
           ) : pendingRequests.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 py-12 text-center">
+            <div className="rounded-xl border border-dashed border-amber-200 bg-white/70 py-12 text-center">
               <CheckCircle2 className="mx-auto mb-3 size-9 text-emerald-500" />
               <p className="font-medium text-slate-800">
                 Onay bekleyen başvuru bulunmuyor.
@@ -306,7 +313,7 @@ export function SystemAdminDashboard() {
               {pendingRequests.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:flex-row lg:items-center"
+                  className="flex flex-col justify-between gap-4 rounded-xl border border-amber-200/70 bg-white p-4 shadow-xs lg:flex-row lg:items-center"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">

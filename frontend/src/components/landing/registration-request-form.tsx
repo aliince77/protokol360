@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, Send } from "lucide-react";
+import { Briefcase, CheckCircle2, Landmark, Send, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatPhoneInput, formatPhoneNumber } from "@/lib/phone";
@@ -12,10 +12,57 @@ import {
   type ApplicantType,
 } from "@/services/institutions";
 
-const APPLICANT_TYPE_OPTIONS: { value: ApplicantType; label: string }[] = [
-  { value: "institution", label: "Kamu Kurumu / Kuruluş" },
-  { value: "company", label: "Şirket / Özel Kuruluş" },
-  { value: "individual", label: "Şahıs / Bireysel" },
+const APPLICANT_TYPE_OPTIONS: {
+  value: ApplicantType;
+  label: string;
+  subtitle: string;
+  activeNotice: string;
+  icon: LucideIcon;
+  selectedCardClass: string;
+  selectedIconClass: string;
+  selectedBadgeClass: string;
+  bannerClass: string;
+}[] = [
+  {
+    value: "institution",
+    label: "Kamu Kurumu / Kuruluş",
+    subtitle: "Valilik, kaymakamlık, belediye ve resmi daireler",
+    activeNotice:
+      "Kamu Kurumu başvurusu dolduruyorsunuz. Kurum bilgilerini ve yetkili kişiyi girin.",
+    icon: Landmark,
+    selectedCardClass:
+      "border-[#10243A] bg-[#10243A]/[0.05] text-[#10243A] ring-2 ring-[#10243A]/20",
+    selectedIconClass: "bg-[#10243A] text-white",
+    selectedBadgeClass: "text-[#10243A]",
+    bannerClass:
+      "border-[#10243A]/20 bg-[#10243A]/[0.04] text-[#10243A]",
+  },
+  {
+    value: "company",
+    label: "Şirket / Özel Kuruluş",
+    subtitle: "A.Ş., Ltd. Şti., vakıf, dernek ve özel işletmeler",
+    activeNotice:
+      "Şirket / Özel Kuruluş başvurusu dolduruyorsunuz. İşletme ve yetkili bilgilerini girin.",
+    icon: Briefcase,
+    selectedCardClass:
+      "border-[#16877F] bg-teal-50/80 text-[#0F5E58] ring-2 ring-[#27A99A]/25",
+    selectedIconClass: "bg-[#16877F] text-white",
+    selectedBadgeClass: "text-[#16877F]",
+    bannerClass: "border-teal-200 bg-teal-50/70 text-[#0F5E58]",
+  },
+  {
+    value: "individual",
+    label: "Şahıs / Bireysel",
+    subtitle: "Kişisel kullanım, danışman, avukat ve yöneticiler",
+    activeNotice:
+      "Bireysel başvuru dolduruyorsunuz. Kurum bilgisi gerekmez, yalnızca kişisel bilgilerinizi girin.",
+    icon: UserRound,
+    selectedCardClass:
+      "border-[#C5A66A] bg-amber-50/75 text-[#6D5220] ring-2 ring-[#C5A66A]/30",
+    selectedIconClass: "bg-[#B89047] text-white",
+    selectedBadgeClass: "text-[#9A7430]",
+    bannerClass: "border-amber-200 bg-amber-50/70 text-[#6D5220]",
+  },
 ];
 
 export function RegistrationRequestForm() {
@@ -42,6 +89,9 @@ export function RegistrationRequestForm() {
 
   const isIndividual = applicantType === "individual";
   const isCompany = applicantType === "company";
+  const selectedOption =
+    APPLICANT_TYPE_OPTIONS.find((opt) => opt.value === applicantType) ??
+    APPLICANT_TYPE_OPTIONS[0];
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,28 +195,72 @@ export function RegistrationRequestForm() {
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
-      <div className="space-y-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Başvuru Türü
-        </span>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {APPLICANT_TYPE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => {
-                setApplicantType(opt.value);
-                setErrorMessage("");
-              }}
-              className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all ${
-                applicantType === opt.value
-                  ? "border-[#16877F] bg-teal-50 text-[#16877F] ring-2 ring-[#16877F]/20"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+            1. Başvuru Türünü Seçin
+          </span>
+          <span className="text-[11px] text-slate-400">
+            Form alanları seçiminize göre değişir
+          </span>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-3">
+          {APPLICANT_TYPE_OPTIONS.map((opt) => {
+            const Icon = opt.icon;
+            const isSelected = applicantType === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setApplicantType(opt.value);
+                  setErrorMessage("");
+                }}
+                className={`relative flex flex-col items-start gap-2 rounded-xl border p-3.5 text-left transition-all ${
+                  isSelected
+                    ? opt.selectedCardClass
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50/70"
+                }`}
+              >
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span
+                    className={`flex size-8 items-center justify-center rounded-lg transition-colors ${
+                      isSelected
+                        ? opt.selectedIconClass
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  {isSelected && (
+                    <CheckCircle2
+                      className={`size-4 shrink-0 ${opt.selectedBadgeClass}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="space-y-0.5">
+                  <span className="block text-xs font-bold leading-snug">
+                    {opt.label}
+                  </span>
+                  <span
+                    className={`block text-[11px] leading-snug ${
+                      isSelected ? "opacity-85" : "text-slate-400"
+                    }`}
+                  >
+                    {opt.subtitle}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div
+          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${selectedOption.bannerClass}`}
+        >
+          <selectedOption.icon className="size-4 shrink-0" aria-hidden="true" />
+          <span>{selectedOption.activeNotice}</span>
         </div>
       </div>
 

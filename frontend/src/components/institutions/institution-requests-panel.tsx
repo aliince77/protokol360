@@ -106,7 +106,15 @@ export function InstitutionRequestsPanel({
   }
 
   return (
-    <Card className="border-amber-200 bg-amber-50/30">
+    <Card
+      className={
+        statusFilter === "pending"
+          ? "border-amber-200/80 bg-amber-50/40"
+          : statusFilter === "approved"
+            ? "border-sky-200/80 bg-sky-50/40"
+            : "border-slate-200 bg-slate-50/60"
+      }
+    >
       <CardHeader className="pb-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -133,7 +141,11 @@ export function InstitutionRequestsPanel({
                 onClick={() => setStatusFilter(tab.value)}
                 className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
                   statusFilter === tab.value
-                    ? "border-[#16877F] bg-white text-[#16877F]"
+                    ? tab.value === "pending"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : tab.value === "approved"
+                        ? "border-sky-400 bg-sky-50 text-sky-800"
+                        : "border-slate-400 bg-white text-slate-800"
                     : "border-slate-200 bg-white/70 text-slate-600"
                 }`}
               >
