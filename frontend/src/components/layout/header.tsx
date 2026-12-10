@@ -237,11 +237,33 @@ export default function Header() {
                         });
                       }
                     }}
-                    className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-[#16877F] hover:bg-teal-100"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-[#16877F] hover:bg-teal-100"
                   >
                     <BellRing className="size-3" />
                     Bildirimleri Aç
                   </button>
+                )}
+                {pushPermission === "granted" && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                    <BellRing className="size-3" />
+                    Bildirimler Açık
+                  </span>
+                )}
+                {pushPermission === "denied" && (
+                  <span
+                    title="Tarayıcı adres çubuğundaki kilit simgesinden bildirim iznini açabilirsiniz."
+                    className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700"
+                  >
+                    Tarayıcıdan Engelli
+                  </span>
+                )}
+                {pushPermission === "unsupported" && (
+                  <span
+                    title="iPhone/iPad kullanıyorsanız Paylaş → Ana Ekrana Ekle ile açtığınızda bildirimler aktif olur."
+                    className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                  >
+                    PWA Gerekli
+                  </span>
                 )}
                 {unreadCount > 0 && (
                   <button
