@@ -4,7 +4,7 @@ import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { canManageOperationsRole } from "@/services/users";
+import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
   BellRing,
   CalendarDays,
@@ -39,6 +39,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { AgendaCalendarPanel } from "@/components/dashboard/agenda-calendar-panel";
+import { SystemAdminDashboard } from "@/components/dashboard/system-admin-dashboard";
 import { clearAuthTokens, isAuthenticated } from "@/lib/auth";
 import {
   getDashboard,
@@ -87,7 +88,8 @@ function formatCountdown(targetIso: string, nowMs: number) {
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user } = useCurrentUser();
+  const { user, isLoading: isUserLoading } = useCurrentUser();
+  const isPureSystemAdmin = isSystemAdminRole(user?.role) && !user?.institution_id;
   const [data, setData] = useState<DashboardData | null>(null);
   const [meetingsPeriod, setMeetingsPeriod] =
     useState<DashboardPeriod>("today");
@@ -187,6 +189,15 @@ export default function DashboardPage() {
       return;
     }
 
+    if (isUserLoading && !user) {
+      return;
+    }
+
+    if (isPureSystemAdmin) {
+      setIsLoading(false);
+      return;
+    }
+
     let isMounted = true;
 
     async function loadData() {
@@ -227,7 +238,15 @@ export default function DashboardPage() {
     return () => {
       isMounted = false;
     };
-  }, [router, meetingsPeriod, tasksPeriod]);
+  }, [router, meetingsPeriod, tasksPeriod, isPureSystemAdmin, isUserLoading, user]);
+
+  if (isUserLoading && !user) {
+    return <div>Yükleniyor...</div>;
+  }
+
+  if (isPureSystemAdmin) {
+    return <SystemAdminDashboard />;
+  }
 
   if (isLoading) {
     return <div>Yükleniyor...</div>;
