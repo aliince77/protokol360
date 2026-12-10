@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 112" width="480" height="112" role="img" aria-label="Sistemia Koyu Zemin Logosu">
+  <defs>
+    <linearGradient id="logo-dark-tile" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#1E3659" />
+      <stop offset="100%" stop-color="#0D1A2E" />
+    </linearGradient>
+    <linearGradient id="logo-dark-white" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#CBD5E1" />
+    </linearGradient>
+    <linearGradient id="logo-dark-teal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34C9B8" />
+      <stop offset="100%" stop-color="#116B64" />
+    </linearGradient>
+    <radialGradient id="logo-dark-gold" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#F1D9A0" />
+      <stop offset="60%" stop-color="#C5A66A" />
+      <stop offset="100%" stop-color="#8A6C34" />
+    </radialGradient>
+    <radialGradient id="logo-dark-teal-sphere" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#7EE8DC" />
+      <stop offset="55%" stop-color="#27A99A" />
+      <stop offset="100%" stop-color="#0E645D" />
+    </radialGradient>
+    <radialGradient id="logo-dark-white-sphere" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#E2E8F0" />
+      <stop offset="100%" stop-color="#94A3B8" />
+    </radialGradient>
+    <filter id="logo-dark-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="2.5" stdDeviation="2" flood-color="#040A14" flood-opacity="0.55" />
+    </filter>
+  </defs>
+
+  <rect width="480" height="112" rx="16" fill="#0F1E33" />
+
+  <!-- Emblem -->
+  <g transform="translate(12, 12)">
+    <rect width="88" height="88" rx="22" fill="url(#logo-dark-tile)" stroke="#27A99A" stroke-opacity="0.32" stroke-width="1.5" />
+    <g filter="url(#logo-dark-shadow)">
+      <path
+        d="M28 62 H52 C60 62 66 57 66 50 C66 43 60 39 52 39 H40"
+        fill="none"
+        stroke="url(#logo-dark-teal)"
+        stroke-width="8.5"
+        stroke-linecap="round"
+      />
+    </g>
+    <g filter="url(#logo-dark-shadow)">
+      <path
+        d="M60 26 H36 C28 26 22 31 22 38 C22 45 28 49 36 49 H48"
+        fill="none"
+        stroke="url(#logo-dark-white)"
+        stroke-width="8.5"
+        stroke-linecap="round"
+      />
+    </g>
+    <circle cx="44" cy="44" r="4.5" fill="#0D1A2E" />
+    <circle cx="44" cy="44" r="2.7" fill="url(#logo-dark-gold)" />
+    <circle cx="60" cy="26" r="3.2" fill="#0D1A2E" />
+    <circle cx="60" cy="26" r="2.1" fill="url(#logo-dark-teal-sphere)" />
+    <circle cx="28" cy="62" r="3.2" fill="#0D1A2E" />
+    <circle cx="28" cy="62" r="2.1" fill="url(#logo-dark-white-sphere)" />
+  </g>
+
+  <!-- Wordmark -->
+  <text
+    x="120"
+    y="59"
+    font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="40"
+    font-weight="800"
+    letter-spacing="-0.02em"
+    fill="#F7F9FC"
+  >
+    SISTEM<tspan fill="#27A99A">IA</tspan>
+  </text>
+
+  <!-- Subtitle -->
+  <text
+    x="122"
+    y="82"
+    font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif"
+    font-size="11.5"
+    font-weight="600"
+    letter-spacing="0.18em"
+    fill="#94A3B8"
+  >
+    YAZILIM VE BİLİŞİM TEKNOLOJİLERİ
+  </text>
+</svg>
