@@ -84,7 +84,7 @@ export async function createMeeting(
 
 export async function updateMeeting(
   id: number,
-  payload: MeetingPayload
+  payload: Partial<MeetingPayload>
 ): Promise<Meeting> {
   const response = await api.patch<Meeting>(`/meetings/${id}/`, payload);
   return response.data;

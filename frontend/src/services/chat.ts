@@ -71,3 +71,44 @@ export async function sendChatMessage(
   );
   return response.data;
 }
+
+export interface ChatTemplateItem {
+  id: number;
+  text: string;
+  created_at: string;
+}
+
+export async function getChatTemplates(): Promise<ChatTemplateItem[]> {
+  const response = await api.get<ChatTemplateItem[]>("/chat/templates/");
+  return response.data;
+}
+
+export async function createChatTemplate(
+  text: string
+): Promise<ChatTemplateItem> {
+  const response = await api.post<ChatTemplateItem>("/chat/templates/", {
+    text,
+  });
+  return response.data;
+}
+
+export async function updateChatTemplate(
+  id: number,
+  text: string
+): Promise<ChatTemplateItem> {
+  const response = await api.patch<ChatTemplateItem>(`/chat/templates/${id}/`, {
+    text,
+  });
+  return response.data;
+}
+
+export async function deleteChatTemplate(id: number): Promise<void> {
+  await api.delete(`/chat/templates/${id}/`);
+}
+
+export async function seedDefaultChatTemplates(): Promise<ChatTemplateItem[]> {
+  const response = await api.post<ChatTemplateItem[]>(
+    "/chat/templates/seed-defaults/"
+  );
+  return response.data;
+}

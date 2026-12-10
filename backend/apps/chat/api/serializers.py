@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 from apps.accounts.rbac import get_application_role
-from apps.chat.models import ChatMessage
+from apps.chat.models import ChatMessage, ChatTemplate
 
 
 def _format_user_name(user: User | None) -> str | None:
@@ -82,6 +82,19 @@ class ChatMessageSerializer(serializers.ModelSerializer):
 
     def get_recipient_name(self, obj):
         return _format_user_name(obj.recipient)
+
+
+class ChatTemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ChatTemplate
+        fields = ("id", "text", "created_at")
+        read_only_fields = ("id", "created_at")
+
+    def validate_text(self, value):
+        cleaned = " ".join((value or "").strip().split())
+        if not cleaned:
+            raise serializers.ValidationError("Hazır mesaj metni boş olamaz.")
+        return cleaned
 
 
 class ChatMessageCreateSerializer(serializers.Serializer):

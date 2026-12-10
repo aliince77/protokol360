@@ -36,3 +36,20 @@ class ChatMessage(models.Model):
 
     def __str__(self):
         return f"ChatMessage({self.id}, sender={self.sender_id})"
+
+
+class ChatTemplate(models.Model):
+    user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="chat_templates",
+    )
+    text = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "chat_templates"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"ChatTemplate({self.id}, user={self.user_id})"

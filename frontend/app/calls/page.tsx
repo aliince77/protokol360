@@ -264,6 +264,21 @@ export default function CallsPage() {
     }
   }
 
+  async function handleStatusChange(call: CallLog, nextStatus: CallStatus) {
+    if (call.status === nextStatus) {
+      return;
+    }
+    setActionId(call.id);
+    try {
+      const updated = await updateCallLog(call.id, { status: nextStatus });
+      setCalls((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+    } finally {
+      setActionId(null);
+    }
+  }
+
   async function handleComplete(call: CallLog) {
     setActionId(call.id);
     try {
@@ -698,13 +713,34 @@ export default function CallsPage() {
                       )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap px-3 py-1.5">
-                      <span
-                        className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium ${getStatusClass(
-                          call.status
-                        )}`}
-                      >
-                        {getStatusLabel(call.status)}
-                      </span>
+                      {canManage ? (
+                        <select
+                          aria-label={`${call.contact_name ?? "Kişi"} arama durumu`}
+                          disabled={actionId === call.id}
+                          value={call.status}
+                          onChange={(event) =>
+                            void handleStatusChange(
+                              call,
+                              event.target.value as CallStatus
+                            )
+                          }
+                          className={`cursor-pointer rounded-md border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 ${getStatusClass(
+                            call.status
+                          )}`}
+                        >
+                          <option value="callback">Geri Aranacak</option>
+                          <option value="pending">Bekliyor</option>
+                          <option value="completed">Tamamlandı</option>
+                        </select>
+                      ) : (
+                        <span
+                          className={`inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium ${getStatusClass(
+                            call.status
+                          )}`}
+                        >
+                          {getStatusLabel(call.status)}
+                        </span>
+                      )}
                     </TableCell>
                     {canManage && (
                       <TableCell className="px-4 py-1.5 text-right">

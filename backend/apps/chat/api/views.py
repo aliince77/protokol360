@@ -1,6 +1,7 @@
 from django.db import transaction
 from django.db.models import Count, Q
-from rest_framework import status
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,8 +12,9 @@ from apps.chat.api.serializers import (
     ChatMessageCreateSerializer,
     ChatMessageSerializer,
     ChatPeerSerializer,
+    ChatTemplateSerializer,
 )
-from apps.chat.models import ChatMessage
+from apps.chat.models import ChatMessage, ChatTemplate
 from apps.notifications.models import Notification
 from apps.notifications.push import send_web_push_to_users
 
@@ -293,4 +295,41 @@ class ChatMessagesView(APIView):
         return Response(
             ChatMessageSerializer(created_messages, many=True).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+DEFAULT_CHAT_TEMPLATES = [
+    "Şu an neredesiniz, makama ne zaman gelirsiniz? Bekleyen imzalar var.",
+    "Bu mesajı Kaymakam/Müdür beye acil iletebilir misiniz?",
+    "Anlaşıldı, teşekkürler.",
+]
+
+
+class ChatTemplateViewSet(viewsets.ModelViewSet):
+    serializer_class = ChatTemplateSerializer
+    permission_classes = [IsApplicationUser]
+    pagination_class = None
+
+    def get_queryset(self):
+        return ChatTemplate.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=False, methods=["post"], url_path="seed-defaults")
+    def seed_defaults(self, request):
+        existing = set(
+            ChatTemplate.objects.filter(user=request.user).values_list("text", flat=True)
+        )
+        to_create = [
+            ChatTemplate(user=request.user, text=tpl)
+            for tpl in DEFAULT_CHAT_TEMPLATES
+            if tpl not in existing
+        ]
+        if to_create:
+            ChatTemplate.objects.bulk_create(to_create)
+        templates = ChatTemplate.objects.filter(user=request.user)
+        return Response(
+            ChatTemplateSerializer(templates, many=True).data,
+            status=status.HTTP_200_OK,
         )

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
   CalendarDays,
+  CheckCircle2,
   Clock3,
   MapPin,
   Pencil,
@@ -134,6 +135,7 @@ export default function MeetingsPage() {
   const [cancelError, setCancelError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formInstance, setFormInstance] = useState(0);
@@ -225,6 +227,34 @@ export default function MeetingsPage() {
     if (!open) {
       setSelectedMeeting(null);
       setFormError("");
+    }
+  }
+
+  async function handleQuickStatusChange(
+    meeting: Meeting,
+    nextStatus: Exclude<MeetingStatus, "cancelled">
+  ) {
+    if (meeting.status === nextStatus || meeting.status === "cancelled") {
+      return;
+    }
+    setUpdatingStatusId(meeting.id);
+    setErrorMessage("");
+    try {
+      const updated = await updateMeeting(meeting.id, { status: nextStatus });
+      setMeetings((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        clearAuthTokens();
+        router.replace("/auth/login");
+        return;
+      }
+      setErrorMessage(
+        getErrorMessage(error, "Toplantı durumu güncellenemedi.")
+      );
+    } finally {
+      setUpdatingStatusId(null);
     }
   }
 
@@ -541,15 +571,55 @@ export default function MeetingsPage() {
                     )}
                   </TableCell>
                   <TableCell className="py-4">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusClassName(meeting.status)}`}
-                    >
-                      {getStatusLabel(meeting.status)}
-                    </span>
+                    {canManageMeetings && meeting.status !== "cancelled" ? (
+                      <select
+                        aria-label={`${meeting.title} durumu`}
+                        disabled={updatingStatusId === meeting.id}
+                        value={meeting.status}
+                        onChange={(event) =>
+                          void handleQuickStatusChange(
+                            meeting,
+                            event.target.value as Exclude<
+                              MeetingStatus,
+                              "cancelled"
+                            >
+                          )
+                        }
+                        className={`cursor-pointer rounded-full border border-transparent px-2.5 py-1 text-xs font-semibold outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 ${getStatusClassName(meeting.status)}`}
+                      >
+                        <option value="planned">Planlandı</option>
+                        <option value="in_progress">Devam ediyor</option>
+                        <option value="completed">Tamamlandı</option>
+                      </select>
+                    ) : (
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusClassName(meeting.status)}`}
+                      >
+                        {getStatusLabel(meeting.status)}
+                      </span>
+                    )}
                   </TableCell>
                   {canManageMeetings && (
                     <TableCell className="px-6 py-3">
                       <div className="flex justify-end gap-1">
+                        {!["completed", "cancelled"].includes(meeting.status) && (
+                          <Button
+                            aria-label={`${meeting.title} toplantısını tamamlandı olarak işaretle`}
+                            title="Tamamlandı olarak işaretle"
+                            disabled={updatingStatusId === meeting.id}
+                            onClick={() =>
+                              void handleQuickStatusChange(meeting, "completed")
+                            }
+                            size="icon-sm"
+                            type="button"
+                            variant="ghost"
+                          >
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="text-emerald-700"
+                            />
+                          </Button>
+                        )}
                         {meeting.status !== "cancelled" && (
                           <Button
                             aria-label={`${meeting.title} toplantısını düzenle`}

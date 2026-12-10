@@ -10,10 +10,15 @@ import {
   CheckCheck,
   Megaphone,
   MessageCircle,
+  Pencil,
+  Plus,
   Search,
   Send,
+  Settings2,
   Smile,
+  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
@@ -30,11 +35,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { isAuthenticated } from "@/lib/auth";
 import {
+  createChatTemplate,
+  deleteChatTemplate,
   getChatMessages,
   getChatPeers,
+  getChatTemplates,
+  seedDefaultChatTemplates,
   sendChatMessage,
+  updateChatTemplate,
   type ChatMessage,
   type ChatPeer,
+  type ChatTemplateItem,
 } from "@/services/chat";
 
 type ActiveTarget =
@@ -91,6 +102,14 @@ export default function ChatPage() {
   const [bulkUrgent, setBulkUrgent] = useState(false);
   const [isBulkSending, setIsBulkSending] = useState(false);
 
+  const [templates, setTemplates] = useState<ChatTemplateItem[]>([]);
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
+  const [newTemplateText, setNewTemplateText] = useState("");
+  const [editingTemplateId, setEditingTemplateId] = useState<number | null>(null);
+  const [editingTemplateText, setEditingTemplateText] = useState("");
+  const [isTemplateBusy, setIsTemplateBusy] = useState(false);
+  const [templateError, setTemplateError] = useState("");
+
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const loadPeers = useCallback(async () => {
@@ -110,6 +129,89 @@ export default function ChatPage() {
       }
     }
   }, [router]);
+
+  useEffect(() => {
+    if (!isAuthenticated()) return;
+    getChatTemplates()
+      .then((list) => setTemplates(list))
+      .catch(() => {
+        // Ignore silent template load errors
+      });
+  }, []);
+
+  const visibleQuickTemplates = useMemo(
+    () =>
+      templates.length > 0
+        ? templates.map((t) => ({ id: t.id, text: t.text }))
+        : QUICK_TEMPLATES.map((text, idx) => ({ id: -(idx + 1), text })),
+    [templates]
+  );
+
+  async function handleAddTemplate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleaned = newTemplateText.trim();
+    if (!cleaned) {
+      setTemplateError("Hazır mesaj metni boş olamaz.");
+      return;
+    }
+    setIsTemplateBusy(true);
+    setTemplateError("");
+    try {
+      const created = await createChatTemplate(cleaned);
+      setTemplates((prev) => [...prev, created]);
+      setNewTemplateText("");
+    } catch {
+      setTemplateError("Hazır mesaj eklenemedi.");
+    } finally {
+      setIsTemplateBusy(false);
+    }
+  }
+
+  async function handleSaveTemplateEdit(id: number) {
+    const cleaned = editingTemplateText.trim();
+    if (!cleaned) {
+      setTemplateError("Hazır mesaj metni boş olamaz.");
+      return;
+    }
+    setIsTemplateBusy(true);
+    setTemplateError("");
+    try {
+      const updated = await updateChatTemplate(id, cleaned);
+      setTemplates((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      setEditingTemplateId(null);
+      setEditingTemplateText("");
+    } catch {
+      setTemplateError("Hazır mesaj güncellenemedi.");
+    } finally {
+      setIsTemplateBusy(false);
+    }
+  }
+
+  async function handleDeleteTemplate(id: number) {
+    setIsTemplateBusy(true);
+    setTemplateError("");
+    try {
+      await deleteChatTemplate(id);
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+    } catch {
+      setTemplateError("Hazır mesaj silinemedi.");
+    } finally {
+      setIsTemplateBusy(false);
+    }
+  }
+
+  async function handleSeedDefaults() {
+    setIsTemplateBusy(true);
+    setTemplateError("");
+    try {
+      const list = await seedDefaultChatTemplates();
+      setTemplates(list);
+    } catch {
+      setTemplateError("Varsayılan mesajlar yüklenemedi.");
+    } finally {
+      setIsTemplateBusy(false);
+    }
+  }
 
   const loadMessages = useCallback(async (target: ActiveTarget) => {
     try {
@@ -509,17 +611,30 @@ export default function ChatPage() {
             onSubmit={(e) => void handleSend(e)}
             className="space-y-2.5 border-t border-slate-200 bg-slate-50/50 p-3"
           >
-            <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-              {QUICK_TEMPLATES.map((tpl) => (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              {visibleQuickTemplates.map((tpl) => (
                 <button
-                  key={tpl}
+                  key={tpl.id}
                   type="button"
-                  onClick={() => setMessageText(tpl)}
-                  className="shrink-0 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:border-slate-300"
+                  onClick={() => setMessageText(tpl.text)}
+                  className="shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:border-slate-300"
                 >
-                  {tpl}
+                  {tpl.text}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setTemplateError("");
+                  setEditingTemplateId(null);
+                  setIsTemplateModalOpen(true);
+                }}
+                title="Hazır mesajları ekle, düzenle veya sil"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-dashed border-teal-300 bg-teal-50/70 px-2.5 py-1 text-[11px] font-medium text-[#16877F] hover:bg-teal-100/70"
+              >
+                <Settings2 className="size-3" />
+                Hazır Mesajlarım
+              </button>
             </div>
 
             {showEmojis && (
@@ -676,6 +791,174 @@ export default function ChatPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isTemplateModalOpen} onOpenChange={setIsTemplateModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Settings2 className="size-5 text-[#16877F]" />
+              Hazır Mesajlarım
+            </DialogTitle>
+            <DialogDescription>
+              Sık kullandığınız mesajları ekleyin, düzenleyin veya silin. Bu
+              liste yalnızca sizin hesabınıza özeldir.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleAddTemplate} className="flex items-center gap-2">
+            <Input
+              aria-label="Yeni hazır mesaj"
+              maxLength={300}
+              placeholder="Yeni hazır mesaj yazın..."
+              value={newTemplateText}
+              disabled={isTemplateBusy}
+              onChange={(e) => {
+                setNewTemplateText(e.target.value);
+                setTemplateError("");
+              }}
+            />
+            <Button
+              type="submit"
+              disabled={isTemplateBusy || !newTemplateText.trim()}
+              className="shrink-0 gap-1"
+            >
+              <Plus className="size-4" />
+              Ekle
+            </Button>
+          </form>
+
+          {templateError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {templateError}
+            </p>
+          )}
+
+          <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+            {templates.length === 0 ? (
+              <div className="space-y-3 p-4 text-center">
+                <p className="text-xs text-slate-500">
+                  Henüz özel hazır mesajınız yok. Yukarıdan yeni ekleyebilir veya
+                  varsayılan şablonları listenize aktarabilirsiniz.
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isTemplateBusy}
+                  onClick={() => void handleSeedDefaults()}
+                >
+                  Varsayılan Şablonları Ekle
+                </Button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {templates.map((tpl) => {
+                  const isEditing = editingTemplateId === tpl.id;
+                  return (
+                    <li
+                      key={tpl.id}
+                      className="flex items-center justify-between gap-2 px-3 py-2 hover:bg-slate-50/70"
+                    >
+                      {isEditing ? (
+                        <div className="flex flex-1 items-center gap-1.5">
+                          <Input
+                            aria-label="Hazır mesajı düzenle"
+                            className="h-8 text-xs"
+                            maxLength={300}
+                            value={editingTemplateText}
+                            disabled={isTemplateBusy}
+                            autoFocus
+                            onChange={(e) =>
+                              setEditingTemplateText(e.target.value)
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                void handleSaveTemplateEdit(tpl.id);
+                              } else if (e.key === "Escape") {
+                                setEditingTemplateId(null);
+                                setEditingTemplateText("");
+                              }
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={isTemplateBusy}
+                            onClick={() => void handleSaveTemplateEdit(tpl.id)}
+                            title="Kaydet"
+                          >
+                            <Check className="size-4 text-emerald-600" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={isTemplateBusy}
+                            onClick={() => {
+                              setEditingTemplateId(null);
+                              setEditingTemplateText("");
+                            }}
+                            title="İptal"
+                          >
+                            <X className="size-4 text-slate-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className="min-w-0 flex-1 text-xs text-slate-800">
+                            {tpl.text}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              disabled={isTemplateBusy}
+                              onClick={() => {
+                                setEditingTemplateId(tpl.id);
+                                setEditingTemplateText(tpl.text);
+                                setTemplateError("");
+                              }}
+                              title="Düzenle"
+                            >
+                              <Pencil className="size-3.5 text-slate-600" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              disabled={isTemplateBusy}
+                              onClick={() => void handleDeleteTemplate(tpl.id)}
+                              title="Sil"
+                            >
+                              <Trash2 className="size-3.5 text-red-600" />
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setIsTemplateModalOpen(false)}
+            >
+              Kapat
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
