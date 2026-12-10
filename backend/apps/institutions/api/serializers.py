@@ -11,6 +11,7 @@ from rest_framework import serializers
 
 logger = logging.getLogger(__name__)
 
+from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
 from apps.accounts.formatting import (
     format_tr_phone,
     normalize_tr_title,
@@ -280,20 +281,34 @@ class InstitutionSerializer(serializers.ModelSerializer):
         assign_application_role(account, role)
 
         try:
-            send_mail(
+            send_protokol360_email(
                 subject=f"Protokol360 {role} Hesap Bilgileriniz",
-                message=(
+                recipient_list=[email],
+                plain_text=(
                     f"Merhaba {account.get_full_name() or email},\n\n"
                     f"{institution.name} için {role} hesabınız oluşturuldu.\n"
                     f"Kullanıcı adı (E-posta): {account.username}\n"
                     f"Geçici şifre: {temp_password}\n\n"
                     "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
                 ),
-                from_email=getattr(
-                    settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-                ),
-                recipient_list=[email],
-                fail_silently=False,
+                badge="Hesabınız Hazır",
+                title=f"{institution.name} — {role} Hesap Bilgileriniz",
+                greeting=f"Merhaba {account.get_full_name() or email},",
+                paragraphs=[
+                    f"{institution.name} için Protokol360 {role} hesabınız oluşturulmuş ve kullanıma açılmıştır.",
+                    "Aşağıdaki geçici giriş bilgilerini kullanarak sisteme giriş yapabilirsiniz.",
+                ],
+                details=[
+                    ("Kurum / Kuruluş", institution.name),
+                    ("Yetki Rolü", role),
+                    ("Kullanıcı Adı (E-posta)", account.username),
+                    ("Geçici Şifre", temp_password),
+                ],
+                highlight_labels={"Geçici Şifre"},
+                notice="Güvenliğiniz için ilk girişinizde kendi şifrenizi belirlemeniz istenecektir.",
+                cta_label="Sisteme Giriş Yap →",
+                cta_url=f"{PUBLIC_SITE_URL}/auth/login",
+                mail_sender=send_mail,
             )
         except Exception as exc:
             logger.warning("Failed to send onboarding email to %s: %s", email, exc)
@@ -476,20 +491,34 @@ def provision_institution_user(
 
     warnings: list[str] = []
     try:
-        send_mail(
+        send_protokol360_email(
             subject=f"Protokol360 {role} Hesap Bilgileriniz",
-            message=(
+            recipient_list=[email],
+            plain_text=(
                 f"Merhaba {account.get_full_name() or email},\n\n"
                 f"{institution.name} için {role} hesabınız oluşturuldu.\n"
                 f"Kullanıcı adı (E-posta): {account.username}\n"
                 f"Geçici şifre: {temp_password}\n\n"
                 "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
             ),
-            from_email=getattr(
-                settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-            ),
-            recipient_list=[email],
-            fail_silently=False,
+            badge="Hesabınız Onaylandı",
+            title=f"{institution.name} — {role} Hesap Bilgileriniz",
+            greeting=f"Merhaba {account.get_full_name() or email},",
+            paragraphs=[
+                f"{institution.name} için Protokol360 {role} hesabınız onaylanarak kullanıma açılmıştır.",
+                "Aşağıdaki geçici giriş bilgilerini kullanarak sisteme giriş yapabilirsiniz.",
+            ],
+            details=[
+                ("Kurum / Kuruluş", institution.name),
+                ("Yetki Rolü", role),
+                ("Kullanıcı Adı (E-posta)", account.username),
+                ("Geçici Şifre", temp_password),
+            ],
+            highlight_labels={"Geçici Şifre"},
+            notice="Güvenliğiniz için ilk girişinizde kendi şifrenizi belirlemeniz istenecektir.",
+            cta_label="Sisteme Giriş Yap →",
+            cta_url=f"{PUBLIC_SITE_URL}/auth/login",
+            mail_sender=send_mail,
         )
     except Exception as exc:
         logger.warning("Failed to send onboarding email to %s: %s", email, exc)

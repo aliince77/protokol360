@@ -12,6 +12,7 @@ from apps.accounts.formatting import (
     normalize_tr_title,
     normalize_tr_upper,
 )
+from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     APPLICATION_ROLES,
@@ -407,20 +408,33 @@ class UserManagementSerializer(serializers.ModelSerializer):
                 user.institution.name if user.institution else "Protokol360"
             )
             try:
-                send_mail(
+                send_protokol360_email(
                     subject="Protokol360 Hesap Bilgileriniz",
-                    message=(
+                    recipient_list=[user.email],
+                    plain_text=(
                         f"Merhaba {user.get_full_name() or user.email},\n\n"
                         f"{institution_label} için {role} hesabınız oluşturuldu.\n"
                         f"Kullanıcı adı (E-posta): {user.username}\n"
                         f"Geçici şifre: {password}\n\n"
                         "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
                     ),
-                    from_email=getattr(
-                        settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-                    ),
-                    recipient_list=[user.email],
-                    fail_silently=False,
+                    badge="Hesap Daveti",
+                    title="Protokol360 Hesabınız Oluşturuldu",
+                    greeting=f"Merhaba {user.get_full_name() or user.email},",
+                    paragraphs=[
+                        f"{institution_label} için {role} hesabınız oluşturulmuştur.",
+                    ],
+                    details=[
+                        ("Kurum / Kuruluş", institution_label),
+                        ("Yetki Rolü", role),
+                        ("Kullanıcı Adı (E-posta)", user.username),
+                        ("Geçici Şifre", password),
+                    ],
+                    highlight_labels={"Geçici Şifre"},
+                    notice="Güvenliğiniz için ilk girişinizde kendi şifrenizi belirlemeniz istenecektir.",
+                    cta_label="Sisteme Giriş Yap →",
+                    cta_url=f"{PUBLIC_SITE_URL}/auth/login",
+                    mail_sender=send_mail,
                 )
             except Exception as exc:
                 logger.warning("Failed to send onboarding email to %s: %s", user.email, exc)

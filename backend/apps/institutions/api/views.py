@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageInstitutions,
@@ -245,9 +246,10 @@ class PublicInstitutionRequestCreateView(APIView):
             applicant_recipients.append(req_obj.organization_email)
 
         try:
-            send_mail(
+            send_protokol360_email(
                 subject="Protokol360 Kullanım Başvurunuz Alındı",
-                message=(
+                recipient_list=applicant_recipients,
+                plain_text=(
                     f"Sayın {req_obj.contact_first_name} {req_obj.contact_last_name},\n\n"
                     f"{req_obj.organization_name} adına Protokol360 Kurumsal Yönetim Platformu "
                     "üyelik başvurunuz başarıyla alınmıştır.\n\n"
@@ -257,9 +259,27 @@ class PublicInstitutionRequestCreateView(APIView):
                     "İlginiz ve güveniniz için teşekkür eder, iyi çalışmalar dileriz.\n\n"
                     "Protokol360 Destek Ekibi"
                 ),
-                from_email=from_email,
-                recipient_list=applicant_recipients,
-                fail_silently=False,
+                badge="Başvurunuz Alındı",
+                title="Kurumsal Kullanım Başvurunuz İçin Teşekkür Ederiz",
+                greeting=f"Sayın {req_obj.contact_first_name} {req_obj.contact_last_name},",
+                paragraphs=[
+                    f"{req_obj.organization_name} adına Protokol360 Kurumsal Protokol, Görev ve İletişim Platformu üyelik başvurunuz başarıyla alınmıştır.",
+                    "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenerek onaylanacak ve hesabınız kullanıma açıldığında giriş bilgileriniz yine bu e-posta adresinize iletilecektir.",
+                    "Kurumsal iş süreçlerinizde Protokol360'ı tercih ettiğiniz için teşekkür eder, iyi çalışmalar dileriz.",
+                ],
+                details=[
+                    ("Kurum / Başvuran", req_obj.organization_name),
+                    ("Başvuru Türü", req_obj.get_applicant_type_display()),
+                    (
+                        "Yetkili Kişi",
+                        f"{req_obj.contact_first_name} {req_obj.contact_last_name}",
+                    ),
+                    ("İletişim E-posta", req_obj.contact_email),
+                    ("Durum", "İnceleme Bekliyor"),
+                ],
+                notice="Başvurunuz onaylandığında geçici şifreniz ve sisteme giriş bağlantınız otomatik olarak gönderilecektir.",
+                cta_label="Protokol360'ı Ziyaret Et →",
+                cta_url=PUBLIC_SITE_URL,
             )
         except Exception as exc:
             logger.warning("Başvuru teşekkür e-postası gönderilemedi: %s", exc)
@@ -277,9 +297,10 @@ class PublicInstitutionRequestCreateView(APIView):
 
         if admin_emails:
             try:
-                send_mail(
+                send_protokol360_email(
                     subject=f"Yeni Başvuru: {req_obj.organization_name}",
-                    message=(
+                    recipient_list=admin_emails,
+                    plain_text=(
                         "Protokol360 sistemine yeni bir üyelik / kullanım başvurusu geldi.\n\n"
                         f"Kurum / Başvuran: {req_obj.organization_name}\n"
                         f"Başvuru Türü: {req_obj.get_applicant_type_display()}\n"
@@ -293,9 +314,32 @@ class PublicInstitutionRequestCreateView(APIView):
                         "Başvuruyu incelemek ve onaylamak için Sistem Yönetimi → Kurumlar "
                         "ekranını açabilirsiniz."
                     ),
-                    from_email=from_email,
-                    recipient_list=admin_emails,
-                    fail_silently=False,
+                    badge="Yeni Başvuru",
+                    title=f"Yeni Üyelik Talebi: {req_obj.organization_name}",
+                    greeting="Sayın Sistem Yöneticisi,",
+                    paragraphs=[
+                        "Protokol360 tanıtım sayfası üzerinden yeni bir kurumsal / bireysel kullanım başvurusu alındı.",
+                    ],
+                    details=[
+                        ("Kurum / Başvuran", req_obj.organization_name),
+                        ("Başvuru Türü", req_obj.get_applicant_type_display()),
+                        (
+                            "Yetkili Kişi",
+                            f"{req_obj.contact_first_name} {req_obj.contact_last_name}"
+                            + (
+                                f" ({req_obj.contact_title})"
+                                if req_obj.contact_title
+                                else ""
+                            ),
+                        ),
+                        ("Yetkili Telefon", req_obj.contact_phone),
+                        ("Yetkili E-posta", req_obj.contact_email),
+                        ("Kurum Telefon", req_obj.phone or "—"),
+                        ("Kurum E-posta", req_obj.organization_email or "—"),
+                        ("Başvuru Notu", req_obj.notes or "—"),
+                    ],
+                    cta_label="Başvuruyu İncele ve Onayla →",
+                    cta_url=f"{PUBLIC_SITE_URL}/institutions",
                 )
             except Exception as exc:
                 logger.warning("Sistem admin başvuru e-postası gönderilemedi: %s", exc)

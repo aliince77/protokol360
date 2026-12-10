@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.core import signing
-from django.core.mail import send_mail
+from apps.accounts.emails import send_protokol360_email
 from django.utils import timezone
 
 
@@ -80,16 +80,28 @@ def _issue_otp(user, prefix: str, subject: str, message_template: str) -> str:
     user.email_otp_expires_at = timezone.now() + timedelta(minutes=EMAIL_OTP_TTL_MINUTES)
     user.save(update_fields=["email_otp_code", "email_otp_expires_at"])
 
-    send_mail(
+    recipient_name = user.get_full_name() or user.username
+    plain_text = message_template.format(
+        recipient=recipient_name,
+        code=code,
+        ttl=EMAIL_OTP_TTL_MINUTES,
+    )
+    send_protokol360_email(
         subject=subject,
-        message=message_template.format(
-            recipient=user.get_full_name() or user.username,
-            code=code,
-            ttl=EMAIL_OTP_TTL_MINUTES,
-        ),
-        from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"),
         recipient_list=[user.email],
-        fail_silently=False,
+        plain_text=plain_text,
+        badge="Güvenlik Doğrulaması",
+        title=subject,
+        greeting=f"Merhaba {recipient_name},",
+        paragraphs=[
+            "Hesap güvenliğiniz için tek kullanımlık doğrulama kodunuz aşağıdadır.",
+        ],
+        details=[
+            ("Doğrulama Kodu", code),
+            ("Geçerlilik Süresi", f"{EMAIL_OTP_TTL_MINUTES} dakika"),
+        ],
+        highlight_labels={"Doğrulama Kodu"},
+        notice="Bu kodu kimseyle paylaşmayın. İşlemi siz başlatmadıysanız bu e-postayı dikkate almayın.",
     )
     return code
 

@@ -19,6 +19,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageUsers,
@@ -522,20 +523,32 @@ class UserManagementViewSet(viewsets.ModelViewSet):
             target_user.must_change_password = True
             target_user.save(update_fields=["password", "must_change_password"])
             try:
-                send_mail(
+                send_protokol360_email(
                     subject="Protokol360 Hesap Daveti ve Geçici Şifre",
-                    message=(
+                    recipient_list=[recipient],
+                    plain_text=(
                         f"Merhaba {target_user.get_full_name() or recipient},\n\n"
                         f"{institution_name} ({role_label}) hesabınız için yeni geçici şifreniz oluşturuldu.\n"
                         f"Kullanıcı adı (E-posta): {target_user.username}\n"
                         f"Geçici şifre: {temp_password}\n\n"
                         "Güvenliğiniz için giriş yaptıktan sonra şifrenizi değiştirmeniz istenecektir."
                     ),
-                    from_email=getattr(
-                        settings, "DEFAULT_FROM_EMAIL", "noreply@protokol360.local"
-                    ),
-                    recipient_list=[recipient],
-                    fail_silently=False,
+                    badge="Yeni Geçici Şifre",
+                    title="Protokol360 Hesap Davetiniz Yenilendi",
+                    greeting=f"Merhaba {target_user.get_full_name() or recipient},",
+                    paragraphs=[
+                        f"{institution_name} ({role_label}) hesabınız için yeni geçici giriş şifreniz oluşturuldu.",
+                    ],
+                    details=[
+                        ("Kurum / Kuruluş", institution_name),
+                        ("Yetki Rolü", role_label),
+                        ("Kullanıcı Adı (E-posta)", target_user.username),
+                        ("Geçici Şifre", temp_password),
+                    ],
+                    highlight_labels={"Geçici Şifre"},
+                    notice="Güvenliğiniz için giriş yaptıktan sonra şifrenizi değiştirmeniz istenecektir.",
+                    cta_label="Sisteme Giriş Yap →",
+                    cta_url=f"{PUBLIC_SITE_URL}/auth/login",
                 )
             except Exception as exc:
                 raise ValidationError(
