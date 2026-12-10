@@ -2,11 +2,19 @@
 
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Download, FileSpreadsheet, Mail, Pencil, Printer, Search, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
+import { Download, FileSpreadsheet, Mail, Pencil, Printer, Search, ShieldCheck, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import {
@@ -33,6 +41,7 @@ import {
   downloadUsersReport,
   getManagedUsersPage,
   isSystemAdminRole,
+  permanentlyDeleteManagedUser,
   resendUserInvite,
   updateManagedUser,
   type ApplicationRole,
@@ -84,6 +93,9 @@ export default function UsersPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isRoleGuideOpen, setIsRoleGuideOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<ManagedUser | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState(false);
+  const [deleteUserError, setDeleteUserError] = useState("");
   const [formError, setFormError] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -389,6 +401,37 @@ export default function UsersPage() {
 
   if (isLoading) {
     return <p className="text-sm text-slate-500">Kullanıcılar yükleniyor...</p>;
+  }
+
+  async function handleConfirmPermanentDelete() {
+    if (!userToDelete) {
+      return;
+    }
+    setIsDeletingUser(true);
+    setDeleteUserError("");
+    try {
+      await permanentlyDeleteManagedUser(userToDelete.id);
+      const deletedName =
+        [userToDelete.first_name, userToDelete.last_name]
+          .filter(Boolean)
+          .join(" ") || userToDelete.username;
+      setUsers((prev) => prev.filter((item) => item.id !== userToDelete.id));
+      setTotalCount((prev) => Math.max(0, prev - 1));
+      setUserToDelete(null);
+      setStatusMessage(
+        `${deletedName} kullanıcısı kalıcı olarak silindi.`,
+        "success"
+      );
+    } catch (error: unknown) {
+      setDeleteUserError(
+        getErrorMessage(
+          error,
+          "Kullanıcı kalıcı olarak silinemedi."
+        )
+      );
+    } finally {
+      setIsDeletingUser(false);
+    }
   }
 
   async function handleExport(format: ExportFormat) {
@@ -757,6 +800,25 @@ export default function UsersPage() {
                         >
                           {managedUser.is_active ? "Devre dışı bırak" : "Etkinleştir"}
                         </Button>
+                        {!isSelf &&
+                          !managedUser.is_active &&
+                          managedUser.can_permanently_delete && (
+                            <Button
+                              disabled={updatingId === managedUser.id}
+                              onClick={() => {
+                                setDeleteUserError("");
+                                setUserToDelete(managedUser);
+                              }}
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                              title="Hiç giriş yapmamış pasif kullanıcıyı kalıcı olarak sil"
+                            >
+                              <Trash2 className="mr-1 size-4" aria-hidden="true" />
+                              Kalıcı Sil
+                            </Button>
+                          )}
                       </div>
                     </TableCell>
                   </TableRow>
@@ -846,6 +908,66 @@ export default function UsersPage() {
         onOpenChange={setIsRoleGuideOpen}
         currentRole={user?.role}
       />
+
+      <Dialog
+        open={userToDelete !== null}
+        onOpenChange={(open) => {
+          if (!isDeletingUser && !open) {
+            setUserToDelete(null);
+            setDeleteUserError("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton={!isDeletingUser}>
+          <DialogHeader>
+            <DialogTitle className="text-red-700">
+              Kullanıcıyı Kalıcı Olarak Sil
+            </DialogTitle>
+            <DialogDescription>
+              <strong>
+                {userToDelete
+                  ? [userToDelete.first_name, userToDelete.last_name]
+                      .filter(Boolean)
+                      .join(" ") || userToDelete.username
+                  : ""}
+              </strong>{" "}
+              ({userToDelete?.username}) hesabı pasif durumda ve sistemde hiç
+              işlem/giriş kaydı bulunmuyor. Bu işlem geri alınamaz.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deleteUserError && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {deleteUserError}
+            </p>
+          )}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isDeletingUser}
+              onClick={() => {
+                setUserToDelete(null);
+                setDeleteUserError("");
+              }}
+            >
+              Vazgeç
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isDeletingUser}
+              onClick={() => void handleConfirmPermanentDelete()}
+            >
+              {isDeletingUser ? "Siliniyor..." : "Evet, Kalıcı Sil"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

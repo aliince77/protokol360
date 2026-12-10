@@ -54,6 +54,7 @@ export interface ManagedUser {
   groups: string[];
   is_active: boolean;
   must_change_password?: boolean;
+  can_permanently_delete?: boolean;
   email_warnings?: string[];
 }
 
@@ -134,6 +135,10 @@ export async function resendUserInvite(userId: number): Promise<{
     `/accounts/users/${userId}/resend-invite/`
   );
   return response.data;
+}
+
+export async function permanentlyDeleteManagedUser(userId: number): Promise<void> {
+  await api.delete(`/accounts/users/${userId}/permanent-delete/`);
 }
 
 export async function downloadUsersReport(

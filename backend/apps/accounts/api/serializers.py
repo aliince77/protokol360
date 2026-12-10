@@ -82,6 +82,12 @@ class UserSerializer(serializers.ModelSerializer):
     def get_role(self, user):
         return get_application_role(user)
 
+    def get_can_permanently_delete(self, user):
+        request = self.context.get("request")
+        actor = request.user if request is not None else None
+        eligible, _ = check_user_permanent_delete_eligibility(actor, user)
+        return eligible
+
     def get_institution_logo(self, user):
         if not user.institution or not user.institution.logo:
             return None
@@ -140,6 +146,44 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+def check_user_permanent_delete_eligibility(actor, target_user):
+    """Allow permanent deletion only for inactive users with no login or activity."""
+    if actor is not None and target_user.pk == actor.pk:
+        return False, "Kendi kullanıcı hesabınızı silemezsiniz."
+    if target_user.is_superuser or is_system_admin(target_user):
+        return False, "Sistem yöneticisi hesabı kalıcı olarak silinemez."
+    if target_user.is_active:
+        return False, "Yalnızca pasif durumdaki kullanıcılar kalıcı olarak silinebilir."
+    if target_user.last_login is not None or target_user.last_seen_at is not None:
+        return (
+            False,
+            "Sisteme en az bir kez giriş yapmış kullanıcılar kalıcı olarak silinemez.",
+        )
+
+    from django.apps import apps
+    from django.db.models import Q
+
+    checks = [
+        ("auditlogs", "AuditLog", Q(user=target_user)),
+        ("calls", "CallLog", Q(created_by=target_user)),
+        ("meetings", "Meeting", Q(created_by=target_user)),
+        ("tasks", "Task", Q(created_by=target_user) | Q(assigned_to=target_user)),
+        ("tasks", "TaskComment", Q(author=target_user)),
+        ("official_notes", "OfficialNote", Q(created_by=target_user)),
+        ("chat", "ChatMessage", Q(sender=target_user) | Q(recipient=target_user)),
+        ("institutions", "InstitutionRequest", Q(reviewed_by=target_user)),
+    ]
+    for app_label, model_name, query in checks:
+        model = apps.get_model(app_label, model_name)
+        if model.objects.filter(query).exists():
+            return (
+                False,
+                "Üzerinde işlem veya kayıt bulunan kullanıcılar kalıcı olarak silinemez.",
+            )
+
+    return True, None
+
+
 class UserManagementSerializer(serializers.ModelSerializer):
     institution = serializers.PrimaryKeyRelatedField(
         queryset=Institution.objects.all(),
@@ -158,6 +202,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
         slug_field="name",
     )
     role = serializers.SerializerMethodField()
+    can_permanently_delete = serializers.SerializerMethodField()
     role_assignment = serializers.ChoiceField(
         choices=[(role, role) for role in APPLICATION_ROLES],
         write_only=True,
@@ -185,6 +230,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
             "groups",
             "is_active",
             "must_change_password",
+            "can_permanently_delete",
             "password",
         )
         read_only_fields = ("must_change_password",)
@@ -194,6 +240,12 @@ class UserManagementSerializer(serializers.ModelSerializer):
 
     def get_role(self, user):
         return get_application_role(user)
+
+    def get_can_permanently_delete(self, user):
+        request = self.context.get("request")
+        actor = request.user if request is not None else None
+        eligible, _ = check_user_permanent_delete_eligibility(actor, user)
+        return eligible
 
     def get_institution_logo(self, user):
         if not user.institution or not user.institution.logo:

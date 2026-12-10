@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -46,6 +47,7 @@ from .serializers import (
     ProfileUpdateSerializer,
     UserManagementSerializer,
     UserSerializer,
+    check_user_permanent_delete_eligibility,
 )
 
 
@@ -455,6 +457,46 @@ class UserManagementViewSet(viewsets.ModelViewSet):
             )
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+
+    @action(detail=True, methods=["delete"], url_path="permanent-delete")
+    def permanent_delete(self, request, pk=None):
+        target_user = self.get_object()
+        eligible, reason = check_user_permanent_delete_eligibility(
+            request.user, target_user
+        )
+        if not eligible:
+            raise ValidationError({"detail": reason})
+
+        deleted_id = target_user.pk
+        deleted_username = target_user.username
+        target_institution = target_user.institution
+
+        with transaction.atomic():
+            try:
+                target_user.delete()
+            except ProtectedError as exc:
+                raise ValidationError(
+                    {
+                        "detail": (
+                            "Üzerinde işlem veya kayıt bulunduğu için bu kullanıcı "
+                            "kalıcı olarak silinemez."
+                        )
+                    }
+                ) from exc
+
+            record_audit_log(
+                action="delete",
+                model_name="Kullanıcı",
+                object_id=str(deleted_id),
+                object_repr=deleted_username,
+                description=f"{deleted_username} pasif ve boş kullanıcı hesabı kalıcı olarak silindi.",
+                user=request.user,
+                institution=target_institution,
+                ip_address=get_client_ip(request),
+                user_agent=get_user_agent(request),
+            )
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"], url_path="resend-invite")
     def resend_invite(self, request, pk=None):
