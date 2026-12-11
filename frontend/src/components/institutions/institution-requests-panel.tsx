@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Inbox, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,25 +34,57 @@ export function InstitutionRequestsPanel({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [reloadTick, setReloadTick] = useState(0);
+  const prevPendingIdsRef = useRef<Set<number> | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
-    getInstitutionRequestsPage({ status: statusFilter })
-      .then((res) => {
-        if (isMounted) {
-          setRequests(res.results);
-          setErrorMessage("");
+  const loadRequests = useCallback(
+    async (isBackground = false) => {
+      try {
+        const res = await getInstitutionRequestsPage({ status: statusFilter });
+        setRequests(res.results);
+        setErrorMessage("");
+        if (statusFilter === "pending") {
+          const nextIds = new Set(res.results.map((item) => item.id));
+          if (
+            isBackground &&
+            prevPendingIdsRef.current &&
+            res.results.some((item) => !prevPendingIdsRef.current?.has(item.id))
+          ) {
+            setStatusMessage("Yeni bir üyelik / kurum başvurusu geldi.", "info");
+          }
+          prevPendingIdsRef.current = nextIds;
         }
-      })
-      .catch(() => {
-        if (isMounted) {
+      } catch {
+        if (!isBackground) {
           setErrorMessage("Üyelik talepleri yüklenemedi.");
         }
-      });
-    return () => {
-      isMounted = false;
+      }
+    },
+    [setStatusMessage, statusFilter]
+  );
+
+  useEffect(() => {
+    void loadRequests(false);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadRequests(true);
+      }
+    }, 15000);
+
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadRequests(true);
+      }
     };
-  }, [statusFilter, reloadTick]);
+
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
+    };
+  }, [loadRequests, reloadTick]);
 
   async function handleApprove(item: InstitutionRequest) {
     setBusyId(item.id);

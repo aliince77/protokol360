@@ -35,15 +35,36 @@ export function InstitutionStatsCards({ refreshKey = 0 }: { refreshKey?: number 
 
   useEffect(() => {
     let isMounted = true;
-    getInstitutionStats()
-      .then((data) => {
-        if (isMounted) setStats(data);
-      })
-      .catch(() => {
-        // ignore silent stats error
-      });
+    const fetchStats = () => {
+      getInstitutionStats()
+        .then((data) => {
+          if (isMounted) setStats(data);
+        })
+        .catch(() => {
+          // ignore silent stats error
+        });
+    };
+
+    fetchStats();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        fetchStats();
+      }
+    }, 15000);
+
+    const handleVisible = () => {
+      if (document.visibilityState === "visible") {
+        fetchStats();
+      }
+    };
+
+    window.addEventListener("focus", handleVisible);
+    document.addEventListener("visibilitychange", handleVisible);
     return () => {
       isMounted = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", handleVisible);
+      document.removeEventListener("visibilitychange", handleVisible);
     };
   }, [refreshKey]);
 

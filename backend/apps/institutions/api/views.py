@@ -205,7 +205,10 @@ class PublicInstitutionRequestCreateView(APIView):
         req_obj = serializer.save()
 
         sys_admins = list(
-            User.objects.filter(groups__name=SYSTEM_ADMIN, is_active=True)
+            User.objects.filter(
+                Q(groups__name=SYSTEM_ADMIN) | Q(is_superuser=True),
+                is_active=True,
+            )
             .values_list("id", "email")
             .distinct()
         )
@@ -284,15 +287,26 @@ class PublicInstitutionRequestCreateView(APIView):
         except Exception as exc:
             logger.warning("Başvuru teşekkür e-postası gönderilemedi: %s", exc)
 
+        configured_admin_emails = [
+            e.strip()
+            for e in (getattr(settings, "ADMIN_NOTIFICATION_EMAIL", "") or "").split(",")
+            if e.strip()
+        ]
         admin_emails = sorted(
             {
                 email.strip()
                 for _, email in sys_admins
                 if email and email.strip()
             }
+            | set(configured_admin_emails)
         )
         fallback_admin_email = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
-        if fallback_admin_email and fallback_admin_email not in admin_emails:
+        if (
+            not admin_emails
+            and fallback_admin_email
+            and "@" in fallback_admin_email
+            and not fallback_admin_email.endswith("@smtp-brevo.com")
+        ):
             admin_emails.append(fallback_admin_email)
 
         if admin_emails:
