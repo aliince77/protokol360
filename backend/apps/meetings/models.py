@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 
 class Meeting(models.Model):
@@ -43,3 +44,12 @@ class MeetingParticipant(models.Model):
 
     def __str__(self):
         return f"{self.contact} - {self.meeting}"
+
+
+def auto_complete_expired_meetings() -> int:
+    """Mark planned or in-progress meetings whose end_time has passed as completed."""
+    now = timezone.now()
+    return Meeting.objects.filter(
+        status__in=["planned", "in_progress"],
+        end_time__lt=now,
+    ).update(status="completed", updated_at=now)

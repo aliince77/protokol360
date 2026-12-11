@@ -67,7 +67,7 @@ export async function getMeetingsPage(params?: {
   page_size?: number;
   search?: string;
   entry_type?: MeetingEntryType;
-  status?: MeetingStatus;
+  status?: MeetingStatus | "active";
 }): Promise<PaginatedResponse<Meeting>> {
   const response = await api.get<PaginatedResponse<Meeting>>("/meetings/", {
     params,

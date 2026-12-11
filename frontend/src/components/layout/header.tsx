@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, Clock3, LogOut, Palette, Settings, Star, UserRound } from "lucide-react";
+import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +26,7 @@ import { useTheme } from "./theme-context";
 import { clearAuthTokens } from "@/lib/auth";
 import { createPlatformReview } from "@/services/institutions";
 import {
+  clearReadNotifications,
   getNotifications,
   getUnreadNotificationCount,
   markAllNotificationsRead,
@@ -42,6 +43,7 @@ export default function Header() {
   const { theme, setTheme, themes } = useTheme();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationFilter, setNotificationFilter] = useState<"all" | "unread">("all");
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   const [now, setNow] = useState<Date | null>(null);
 
@@ -163,6 +165,11 @@ export default function Header() {
     await markAllNotificationsRead();
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
     setUnreadCount(0);
+  }
+
+  async function handleClearRead() {
+    await clearReadNotifications();
+    setNotifications((prev) => prev.filter((n) => !n.is_read));
   }
 
   async function handleReviewSubmit(event: FormEvent<HTMLFormElement>) {
@@ -358,7 +365,7 @@ export default function Header() {
                   <button
                     type="button"
                     onClick={() => void handleMarkAllRead()}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#16877F] hover:underline"
                   >
                     <CheckCheck className="size-3.5" />
                     Tümünü okundu yap
@@ -366,33 +373,99 @@ export default function Header() {
                 )}
               </div>
             </div>
-            <DropdownMenuSeparator />
-            {notifications.length === 0 ? (
-              <div className="px-3 py-5 text-center text-xs text-slate-500">
-                Henüz bildirim bulunmuyor.
-              </div>
-            ) : (
-              <div className="max-h-72 overflow-y-auto">
-                {notifications.map((item) => (
-                  <DropdownMenuItem
-                    key={item.id}
-                    onSelect={() => void handleNotificationClick(item)}
-                    className={`flex flex-col items-start gap-0.5 py-2.5 ${
-                      !item.is_read ? "bg-teal-50/40" : ""
+            {notifications.length > 0 && (
+              <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setNotificationFilter("all")}
+                    className={`cursor-pointer rounded-md px-2 py-0.5 font-medium transition-colors ${
+                      notificationFilter === "all"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
                     }`}
                   >
-                    <span className="text-xs font-semibold text-slate-900">
-                      {item.title}
-                    </span>
-                    {item.message && (
-                      <span className="line-clamp-2 text-xs text-slate-600">
-                        {item.message}
-                      </span>
-                    )}
-                  </DropdownMenuItem>
-                ))}
+                    Tümü
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotificationFilter("unread")}
+                    className={`cursor-pointer rounded-md px-2 py-0.5 font-medium transition-colors ${
+                      notificationFilter === "unread"
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    Okunmamış ({unreadCount})
+                  </button>
+                </div>
+                {notifications.some((n) => n.is_read) && (
+                  <button
+                    type="button"
+                    onClick={() => void handleClearRead()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <Trash2 className="size-3" />
+                    Okunanları temizle
+                  </button>
+                )}
               </div>
             )}
+            <DropdownMenuSeparator />
+            {(() => {
+              const visibleNotifications =
+                notificationFilter === "unread"
+                  ? notifications.filter((n) => !n.is_read)
+                  : notifications;
+              return visibleNotifications.length === 0 ? (
+                <div className="px-3 py-5 text-center text-xs text-slate-500">
+                  {notificationFilter === "unread"
+                    ? "Okunmamış bildiriminiz bulunmuyor."
+                    : "Henüz bildirim bulunmuyor."}
+                </div>
+              ) : (
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  {visibleNotifications.map((item) => (
+                    <DropdownMenuItem
+                      key={item.id}
+                      onSelect={() => void handleNotificationClick(item)}
+                      className={`flex items-start gap-2.5 rounded-none px-3 py-2.5 ${
+                        !item.is_read
+                          ? "bg-teal-50/70 focus:bg-teal-50"
+                          : "bg-white opacity-70 focus:bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                          !item.is_read ? "bg-[#16877F]" : "bg-slate-300"
+                        }`}
+                      />
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <span
+                          className={`block text-xs ${
+                            !item.is_read
+                              ? "font-semibold text-slate-900"
+                              : "font-medium text-slate-500"
+                          }`}
+                        >
+                          {item.title}
+                        </span>
+                        {item.message && (
+                          <span
+                            className={`line-clamp-2 block text-xs ${
+                              !item.is_read ? "text-slate-700" : "text-slate-400"
+                            }`}
+                          >
+                            {item.message}
+                          </span>
+                        )}
+                      </div>
+                    </DropdownMenuItem>
+                  ))}
+                </div>
+              );
+            })()}
           </DropdownMenuContent>
         </DropdownMenu>
 

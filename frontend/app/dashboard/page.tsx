@@ -81,6 +81,7 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [meetingsPeriod, setMeetingsPeriod] =
     useState<DashboardPeriod>("today");
+  const [showCompletedMeetings, setShowCompletedMeetings] = useState(false);
   const [tasksPeriod, setTasksPeriod] = useState<DashboardPeriod>("today");
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [dismissingId, setDismissingId] = useState<number | null>(null);
@@ -470,34 +471,61 @@ export default function DashboardPage() {
                   ` • Bugün ${data.today_meetings.toLocaleString("tr-TR")}`}
               </Link>
             </div>
-            <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              {PERIOD_OPTIONS.map((option) => (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+                {PERIOD_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setMeetingsPeriod(option.id)}
+                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                      meetingsPeriod === option.id
+                        ? "bg-white text-slate-900 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              {(data.completed_meetings_count ?? 0) > 0 && (
                 <button
-                  key={option.id}
                   type="button"
-                  onClick={() => setMeetingsPeriod(option.id)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                    meetingsPeriod === option.id
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500 hover:text-slate-800"
+                  onClick={() => setShowCompletedMeetings((prev) => !prev)}
+                  className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    showCompletedMeetings
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900"
                   }`}
                 >
-                  {option.label}
+                  {showCompletedMeetings
+                    ? "Aktifleri Göster"
+                    : `Tamamlananlar (${data.completed_meetings_count})`}
                 </button>
-              ))}
+              )}
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            {data.today_meetings_list.length > 0 ? (
+            {(() => {
+              const displayedMeetings = showCompletedMeetings
+                ? (data.completed_meetings_list ?? [])
+                : data.today_meetings_list;
+              return displayedMeetings.length > 0 ? (
               <ul className="divide-y divide-slate-100">
-                {data.today_meetings_list.map((meeting) => (
+                {displayedMeetings.map((meeting) => (
                   <li key={meeting.id}>
                     <Link
                       href="/meetings"
-                      className="flex items-center gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
+                      className={`flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
+                        showCompletedMeetings ? "opacity-80" : ""
+                      }`}
                     >
                       <time
-                        className="inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg bg-teal-50 px-2.5 py-2 text-xs font-semibold tabular-nums text-teal-800"
+                        className={`inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold tabular-nums ${
+                          showCompletedMeetings
+                            ? "bg-slate-100 text-slate-600"
+                            : "bg-teal-50 text-teal-800"
+                        }`}
                         dateTime={meeting.start_time}
                       >
                         <Clock3 aria-hidden="true" className="size-3.5" />
@@ -525,6 +553,7 @@ export default function DashboardPage() {
                           {meeting.entry_type === "event"
                             ? "Etkinlik"
                             : "Toplantı"}
+                          {showCompletedMeetings ? " · Tamamlandı" : ""}
                         </span>
                       </div>
                       <ChevronRight
@@ -543,13 +572,18 @@ export default function DashboardPage() {
                   strokeWidth={1.5}
                 />
                 <p className="font-medium text-slate-700">
-                  Seçili dönem için toplantı planlanmamış.
+                  {showCompletedMeetings
+                    ? "Seçili dönemde tamamlanan kayıt bulunmuyor."
+                    : "Seçili dönem için bekleyen toplantı veya etkinlik yok."}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">
-                  Yeni toplantılar eklendiğinde burada görünecek.
+                  {showCompletedMeetings
+                    ? "Süresi dolan kayıtlar otomatik buraya aktarılır."
+                    : "Yeni toplantılar eklendiğinde burada görünecek."}
                 </p>
               </div>
-            )}
+            );
+            })()}
           </CardContent>
         </Card>
 

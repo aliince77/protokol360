@@ -86,6 +86,11 @@ class NotificationViewSet(
         self.get_queryset().filter(is_read=False).update(is_read=True)
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=["post"], url_path="clear-read")
+    def clear_read(self, request):
+        deleted_count, _ = self.get_queryset().filter(is_read=True).delete()
+        return Response({"deleted_count": deleted_count}, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["get"], url_path="push-public-key")
     def push_public_key(self, request):
         return Response(

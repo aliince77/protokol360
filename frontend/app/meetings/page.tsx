@@ -128,7 +128,7 @@ export default function MeetingsPage() {
   const [institutions, setInstitutions] = useState<ContactOption[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
   const [entryTypeFilter, setEntryTypeFilter] = useState<"all" | MeetingEntryType>("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | MeetingStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | MeetingStatus>("active");
   const [search, setSearch] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [formError, setFormError] = useState("");
@@ -404,12 +404,12 @@ export default function MeetingsPage() {
                   Başlık, kurum, konum veya katılımcıya göre arayın.
                 </CardDescription>
               </div>
-              {(search || statusFilter !== "all" || entryTypeFilter !== "all") && (
+              {(search || statusFilter !== "active" || entryTypeFilter !== "all") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
-                    setStatusFilter("all");
+                    setStatusFilter("active");
                     setEntryTypeFilter("all");
                     setPage(1);
                   }}
@@ -465,56 +465,68 @@ export default function MeetingsPage() {
                     </button>
                   ))}
                 </div>
-                <select
-                  aria-label="Durum filtresi"
-                  value={statusFilter}
-                  onChange={(event) => {
-                    setStatusFilter(event.target.value as "all" | MeetingStatus);
-                    setPage(1);
-                  }}
-                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
-                >
-                  <option value="all">Tüm Durumlar</option>
-                  <option value="planned">Planlandı</option>
-                  <option value="in_progress">Devam Ediyor</option>
-                  <option value="completed">Tamamlandı</option>
-                  <option value="cancelled">İptal Edildi</option>
-                </select>
+                <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
+                  {(
+                    [
+                      { id: "active", label: "Aktif / Planlanan" },
+                      { id: "completed", label: "Tamamlananlar" },
+                      { id: "all", label: "Tümü" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter(tab.id);
+                        setPage(1);
+                      }}
+                      className={`h-8 cursor-pointer rounded-lg px-3 font-medium transition-colors ${
+                        statusFilter === tab.id
+                          ? "bg-[#10243A] text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
         </CardHeader>
 
         <CardContent className="px-0 pb-0">
-          <Table className="min-w-[900px] text-left">
-            <TableHeader className="border-y border-slate-100 bg-slate-50/80">
+          <Table className="min-w-[780px] text-left">
+            <TableHeader className="border-y border-slate-200 bg-slate-100/90">
               <TableRow className="hover:bg-transparent">
-                <TableHead className="px-6 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <TableHead className="px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   Toplantı / Etkinlik
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <TableHead className="py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   Tarih ve saat
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Kurum
-                </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {isSystemAdmin && (
+                  <TableHead className="py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+                    Kurum
+                  </TableHead>
+                )}
+                <TableHead className="py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   Katılımcılar
                 </TableHead>
-                <TableHead className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <TableHead className="py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                   Durum
                 </TableHead>
                 {canManageMeetings && (
-                  <TableHead className="px-6 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <TableHead className="px-5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                     İşlemler
                   </TableHead>
                 )}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="divide-y divide-slate-100">
               {filteredMeetings.map((meeting) => (
-                <TableRow key={meeting.id}>
-                  <TableCell className="px-6 py-4">
+                <TableRow key={meeting.id} className="hover:bg-slate-50/70">
+                  <TableCell className="px-5 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
@@ -542,25 +554,27 @@ export default function MeetingsPage() {
                       )}
                     </div>
                     {meeting.location && (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                         <MapPin aria-hidden="true" className="size-3" />
                         {meeting.location}
                       </p>
                     )}
                   </TableCell>
-                  <TableCell className="py-4">
+                  <TableCell className="py-2.5">
                     <p className="font-medium text-slate-700">
                       {formatMeetingDate(meeting.meeting_date)}
                     </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
                       <Clock3 aria-hidden="true" className="size-3" />
                       {formatMeetingTime(meeting.start_time)}–{formatMeetingTime(meeting.end_time)}
                     </p>
                   </TableCell>
-                  <TableCell className="py-4 text-slate-600">
-                    {meeting.institution_name || "Sistem yöneticisi"}
-                  </TableCell>
-                  <TableCell className="py-4">
+                  {isSystemAdmin && (
+                    <TableCell className="py-2.5 text-slate-600">
+                      {meeting.institution_name || "Sistem yöneticisi"}
+                    </TableCell>
+                  )}
+                  <TableCell className="py-2.5">
                     {meeting.participant_contacts.length > 0 ? (
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5">

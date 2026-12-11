@@ -138,15 +138,16 @@ class DashboardApiTests(APITestCase):
         response = self.client.get("/api/v1/dashboard/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["today_meetings"], 6)
+        self.assertEqual(response.data["today_meetings"], 5)
+        self.assertEqual(response.data["completed_meetings_count"], 1)
         self.assertEqual(response.data["pending_tasks"], 2)
         self.assertEqual(len(response.data["pending_tasks_list"]), 2)
         self.assertEqual(response.data["callback_calls"], 1)
-        self.assertEqual(response.data["today_agenda_items"], 6)
+        self.assertEqual(response.data["today_agenda_items"], 5)
         self.assertEqual(len(response.data["today_meetings_list"]), 5)
         self.assertEqual(
             [meeting["title"] for meeting in response.data["today_meetings_list"]],
-            [f"Toplantı {index}" for index in range(1, 6)],
+            [f"Toplantı {index}" for index in range(2, 7)],
         )
         self.assertEqual(
             response.data["today_meetings_list"][0]["meeting_date"],

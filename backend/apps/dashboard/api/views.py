@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.calls.models import CallLog
-from apps.meetings.models import Meeting
+from apps.meetings.models import Meeting, auto_complete_expired_meetings
 from apps.official_notes.models import OfficialNote
 from apps.tasks.models import Task
 from apps.agendas.models import AgendaItem
@@ -39,12 +39,14 @@ class DashboardAPIView(APIView):
     permission_classes = [IsApplicationUser]
 
     def get(self, request):
+        auto_complete_expired_meetings()
         today = timezone.localdate()
         meetings_range = request.query_params.get("meetings_range", "today")
         tasks_range = request.query_params.get("tasks_range", "all")
 
-        base_meetings = Meeting.objects.all().exclude(status="cancelled")
+        base_meetings = Meeting.objects.filter(status__in=["planned", "in_progress"])
         today_meetings = base_meetings.filter(meeting_date=today)
+        completed_base = Meeting.objects.filter(status="completed")
 
         meeting_bounds = _get_period_bounds(today, meetings_range)
         if meeting_bounds:
@@ -52,8 +54,13 @@ class DashboardAPIView(APIView):
                 meeting_date__gte=meeting_bounds[0],
                 meeting_date__lte=meeting_bounds[1],
             )
+            scoped_completed_meetings = completed_base.filter(
+                meeting_date__gte=meeting_bounds[0],
+                meeting_date__lte=meeting_bounds[1],
+            )
         else:
             scoped_meetings = today_meetings
+            scoped_completed_meetings = completed_base.filter(meeting_date=today)
 
         base_tasks = Task.objects.select_related("assigned_to").filter(
             status__in=["pending", "in_progress"]
@@ -83,6 +90,8 @@ class DashboardAPIView(APIView):
                     "today_meetings": 0,
                     "meetings_range_count": 0,
                     "today_meetings_list": [],
+                    "completed_meetings_count": 0,
+                    "completed_meetings_list": [],
                     "pending_tasks": 0,
                     "tasks_range_count": 0,
                     "pending_tasks_list": [],
@@ -97,6 +106,9 @@ class DashboardAPIView(APIView):
 
         today_meetings = today_meetings.filter(institution_id=institution_id)
         scoped_meetings = scoped_meetings.filter(institution_id=institution_id)
+        scoped_completed_meetings = scoped_completed_meetings.filter(
+            institution_id=institution_id
+        )
         base_tasks = base_tasks.filter(institution_id=institution_id)
         scoped_tasks = scoped_tasks.filter(institution_id=institution_id)
         today_due_tasks = today_due_tasks.filter(institution_id=institution_id)
@@ -115,6 +127,12 @@ class DashboardAPIView(APIView):
 
         scoped_meetings = scoped_meetings.order_by("meeting_date", "start_time")
         today_meetings_list = scoped_meetings.values(
+            "id", "entry_type", "title", "meeting_date", "start_time"
+        )[:5]
+        scoped_completed_meetings = scoped_completed_meetings.order_by(
+            "-meeting_date", "-start_time"
+        )
+        completed_meetings_list = scoped_completed_meetings.values(
             "id", "entry_type", "title", "meeting_date", "start_time"
         )[:5]
 
@@ -188,6 +206,8 @@ class DashboardAPIView(APIView):
                 "today_meetings": today_meetings.count(),
                 "meetings_range_count": scoped_meetings.count(),
                 "today_meetings_list": list(today_meetings_list),
+                "completed_meetings_count": scoped_completed_meetings.count(),
+                "completed_meetings_list": list(completed_meetings_list),
                 "pending_tasks": base_tasks.count(),
                 "tasks_range_count": scoped_tasks.count(),
                 "pending_tasks_list": pending_tasks_list,

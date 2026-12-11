@@ -40,6 +40,10 @@ export async function markAllNotificationsRead(): Promise<void> {
   await api.post("/notifications/read-all/");
 }
 
+export async function clearReadNotifications(): Promise<void> {
+  await api.post("/notifications/clear-read/");
+}
+
 export interface SystemBroadcastPayload {
   title: string;
   message: string;

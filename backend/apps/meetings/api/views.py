@@ -10,7 +10,7 @@ from apps.accounts.rbac import (
     is_system_admin,
     scope_to_institution,
 )
-from apps.meetings.models import Meeting
+from apps.meetings.models import Meeting, auto_complete_expired_meetings
 from apps.meetings.api.serializers import MeetingSerializer
 
 
@@ -40,6 +40,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
         return permissions
 
     def get_queryset(self):
+        auto_complete_expired_meetings()
         queryset = scope_to_institution(
             super().get_queryset(),
             self.request.user,
@@ -49,8 +50,12 @@ class MeetingViewSet(viewsets.ModelViewSet):
         if entry_type in {"meeting", "event"}:
             queryset = queryset.filter(entry_type=entry_type)
         status_param = self.request.query_params.get("status")
-        if status_param in {"planned", "in_progress", "completed", "cancelled"}:
+        if status_param == "active":
+            queryset = queryset.filter(status__in=["planned", "in_progress"])
+        elif status_param in {"planned", "in_progress", "completed", "cancelled"}:
             queryset = queryset.filter(status=status_param)
+            if status_param == "completed" and not self.request.query_params.get("ordering"):
+                queryset = queryset.order_by("-meeting_date", "-start_time")
         return queryset
 
     def perform_create(self, serializer):

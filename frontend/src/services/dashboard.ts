@@ -50,6 +50,8 @@ export interface DashboardData {
   today_meetings: number;
   meetings_range_count?: number;
   today_meetings_list: DashboardMeeting[];
+  completed_meetings_count?: number;
+  completed_meetings_list?: DashboardMeeting[];
   pending_tasks: number;
   tasks_range_count?: number;
   pending_tasks_list: DashboardTask[];
