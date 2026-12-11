@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { canManageOperationsRole } from "@/services/users";
 import {
   BellRing,
+  CalendarPlus,
   CheckCircle2,
   Pencil,
   Pin,
@@ -14,6 +15,10 @@ import {
   StickyNote,
   Trash2,
 } from "lucide-react";
+import {
+  ConvertNoteToMeetingDialog,
+  type ConvertibleNote,
+} from "@/components/official-notes/convert-note-to-meeting-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -71,6 +76,7 @@ export default function OfficialNotesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [actionId, setActionId] = useState<number | null>(null);
+  const [convertingNote, setConvertingNote] = useState<ConvertibleNote | null>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<OfficialNote | null>(null);
@@ -445,6 +451,26 @@ export default function OfficialNotesPage() {
 
                     {(canManage || note.created_by === user?.id) && (
                       <div className="flex shrink-0 items-center gap-1">
+                        {canManage && !note.is_resolved && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={actionId === note.id}
+                            onClick={() =>
+                              setConvertingNote({
+                                id: note.id,
+                                title: note.title,
+                                content: note.content,
+                                remind_at: note.remind_at,
+                                is_resolved: note.is_resolved,
+                              })
+                            }
+                            title="Toplantı veya Etkinliğe çevir"
+                            className="text-[#16877F] hover:bg-teal-50 hover:text-[#0F5E58]"
+                          >
+                            <CalendarPlus className="size-4" />
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant={note.is_pinned ? "secondary" : "ghost"}
@@ -628,6 +654,15 @@ export default function OfficialNotesPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConvertNoteToMeetingDialog
+        note={convertingNote}
+        onClose={() => setConvertingNote(null)}
+        onConverted={async () => {
+          setPage(1);
+          await loadNotes();
+        }}
+      />
     </div>
   );
 }

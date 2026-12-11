@@ -8,6 +8,7 @@ import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
   BellRing,
   CalendarDays,
+  CalendarPlus,
   Check,
   ChevronRight,
   Clock3,
@@ -17,6 +18,10 @@ import {
   Plus,
   Timer,
 } from "lucide-react";
+import {
+  ConvertNoteToMeetingDialog,
+  type ConvertibleNote,
+} from "@/components/official-notes/convert-note-to-meeting-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -98,6 +103,8 @@ export default function DashboardPage() {
     useState<OfficialNotePriority>("normal");
   const [isSavingReminder, setIsSavingReminder] = useState(false);
   const [remError, setRemError] = useState("");
+  const [convertingReminder, setConvertingReminder] =
+    useState<ConvertibleNote | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -396,24 +403,44 @@ export default function DashboardPage() {
                               </p>
                             )}
                           </div>
-                          {(isManager || reminder.created_by === user?.id) && (
-                            <button
-                              type="button"
-                              disabled={dismissingId === reminder.id}
-                              onClick={() => {
-                                setResolutionNote("");
-                                setResolvingReminder({
-                                  id: reminder.id,
-                                  title: reminder.title,
-                                });
-                              }}
-                              title="Gereği yapıldı olarak işaretle (arşive kaldır)"
-                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
-                            >
-                              <Check className="size-3.5" />
-                              <span className="hidden sm:inline">Tamamla</span>
-                            </button>
-                          )}
+                          <div className="flex shrink-0 items-center gap-1">
+                            {isManager && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConvertingReminder({
+                                    id: reminder.id,
+                                    title: reminder.title,
+                                    content: reminder.content,
+                                    remind_at: reminder.remind_at,
+                                  })
+                                }
+                                title="Toplantı veya Etkinliğe çevir"
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-[11px] font-semibold text-[#0F5E58] transition-colors hover:bg-teal-100"
+                              >
+                                <CalendarPlus className="size-3.5 text-[#16877F]" />
+                                <span className="hidden sm:inline">Çevir</span>
+                              </button>
+                            )}
+                            {(isManager || reminder.created_by === user?.id) && (
+                              <button
+                                type="button"
+                                disabled={dismissingId === reminder.id}
+                                onClick={() => {
+                                  setResolutionNote("");
+                                  setResolvingReminder({
+                                    id: reminder.id,
+                                    title: reminder.title,
+                                  });
+                                }}
+                                title="Gereği yapıldı olarak işaretle (arşive kaldır)"
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                              >
+                                <Check className="size-3.5" />
+                                <span className="hidden sm:inline">Tamamla</span>
+                              </button>
+                            )}
+                          </div>
                         </li>
                       );
                     })}
@@ -848,6 +875,14 @@ export default function DashboardPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ConvertNoteToMeetingDialog
+        note={convertingReminder}
+        onClose={() => setConvertingReminder(null)}
+        onConverted={async () => {
+          await refreshDashboard();
+        }}
+      />
     </div>
   );
 }
