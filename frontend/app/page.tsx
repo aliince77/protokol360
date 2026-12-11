@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -13,7 +12,9 @@ import {
   ShieldCheck,
   Smartphone,
 } from "lucide-react";
+import { LandingLogoLink } from "@/components/landing/landing-logo-link";
 import { PublicShowcaseSection } from "@/components/landing/public-showcase-section";
+import { RegistrationDropdownButton } from "@/components/landing/registration-dropdown-button";
 import { RegistrationRequestForm } from "@/components/landing/registration-request-form";
 
 const FEATURES = [
@@ -57,22 +58,11 @@ const FEATURES = [
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div id="top" className="min-h-screen bg-slate-50 text-slate-900">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5">
-            <Image
-              src="/logo/protokol360-mark.svg"
-              alt="Protokol360"
-              width={36}
-              height={36}
-              priority
-            />
-            <span className="text-lg font-bold tracking-tight text-[#10243A]">
-              Protokol<span className="text-[#16877F]">360</span>
-            </span>
-          </Link>
+          <LandingLogoLink />
 
           <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex">
             <a href="#ozellikler" className="hover:text-[#10243A]">
@@ -94,12 +84,10 @@ export default function LandingPage() {
               <LockKeyhole className="size-3.5 text-[#16877F]" />
               Giriş Yap
             </Link>
-            <a
-              href="#basvuru"
-              className="hidden h-9 items-center gap-1.5 rounded-lg bg-[#10243A] px-3.5 text-sm font-semibold text-white hover:bg-[#183352] sm:inline-flex"
-            >
-              Başvuru Yap
-            </a>
+            <RegistrationDropdownButton
+              label="Başvuru Yap / Kayıt Ol"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#10243A] px-3.5 text-xs font-semibold text-white hover:bg-[#183352] sm:text-sm"
+            />
           </div>
         </div>
       </header>
@@ -129,12 +117,10 @@ export default function LandingPage() {
                 Sisteme Giriş Yap
                 <ArrowRight className="size-4" />
               </Link>
-              <a
-                href="#basvuru"
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white/15"
-              >
-                Kurumsal Üyelik Başvurusu
-              </a>
+              <RegistrationDropdownButton
+                label="Kurumsal / Bireysel Üyelik Başvurusu"
+                className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white/15"
+              />
             </div>
           </div>
 
@@ -253,11 +239,12 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-slate-200 bg-white py-8 text-center text-xs text-slate-500">
-        <div className="mx-auto max-w-6xl px-4">
-          <p className="font-semibold text-slate-700">
-            Protokol360 — Kurumsal Yönetim Platformu
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-2 px-4">
+          <LandingLogoLink compact />
+          <p className="font-medium text-slate-600">
+            Kurumsal Yönetim Platformu
           </p>
-          <p className="mt-1">
+          <p>
             Sistemia Yazılım Teknolojileri •{" "}
             <a
               href="mailto:destek@sistemia.com.tr"

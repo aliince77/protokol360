@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Briefcase, CheckCircle2, Landmark, Send, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,6 +87,29 @@ export function RegistrationRequestForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+
+  useEffect(() => {
+    function handleSelectType(event: Event) {
+      const customEvent = event as CustomEvent<ApplicantType>;
+      const nextType = customEvent.detail;
+      if (
+        nextType === "institution" ||
+        nextType === "company" ||
+        nextType === "individual"
+      ) {
+        setApplicantType(nextType);
+        setIsSubmitted(false);
+        setErrorMessage("");
+      }
+    }
+    window.addEventListener("protokol360:select-applicant-type", handleSelectType);
+    return () => {
+      window.removeEventListener(
+        "protokol360:select-applicant-type",
+        handleSelectType
+      );
+    };
+  }, []);
 
   const isIndividual = applicantType === "individual";
   const isCompany = applicantType === "company";
