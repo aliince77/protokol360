@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Building2, FileText, Phone, UserRound } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -260,299 +261,330 @@ export function ContactFormDialog({
           className="flex min-h-0 flex-1 flex-col"
           onSubmit={handleSubmit}
         >
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto py-1 pr-1">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-first-name"
-              >
-                <span>Ad <span className="text-red-600">*</span></span>
-                <Input
-                  autoComplete="given-name"
-                  id="contact-first-name"
-                  maxLength={100}
-                  onChange={(event) =>
-                    updateTextField("first_name", event.target.value)
-                  }
-                  onBlur={(event) =>
-                    updateTextField(
-                      "first_name",
-                      normalizeTurkishTitle(event.target.value)
-                    )
-                  }
-                  required
-                  value={values.first_name}
-                />
-              </label>
-
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-last-name"
-              >
-                <span>Soyad</span>
-                <Input
-                  autoComplete="family-name"
-                  id="contact-last-name"
-                  maxLength={100}
-                  onChange={(event) =>
-                    updateTextField("last_name", event.target.value)
-                  }
-                  onBlur={(event) =>
-                    updateTextField(
-                      "last_name",
-                      normalizeTurkishUpper(event.target.value)
-                    )
-                  }
-                  value={values.last_name}
-                />
-              </label>
-
-              <div className="space-y-2">
-                <label
-                  className="block space-y-2 text-sm font-medium text-slate-700"
-                  htmlFor="contact-title"
-                >
-                  <span>Ünvan</span>
-                  <select
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    id="contact-title"
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setIsCustomTitle(value === "__custom__");
-                      if (value !== "__custom__") {
-                        updateTextField("title", value);
-                      }
-                    }}
-                    value={isCustomTitle ? "__custom__" : values.title}
-                  >
-                    <option value="">Ünvan seçin</option>
-                    {titleOptions.map((title) => (
-                      <option key={title} value={title}>
-                        {title}
-                      </option>
-                    ))}
-                    <option value="__custom__">
-                      Listede yok, yeni ünvan gir
-                    </option>
-                  </select>
-                </label>
-                {isCustomTitle && (
-                  <div className="space-y-1">
-                    <Input
-                      aria-label="Yeni ünvan"
-                      autoFocus
-                      maxLength={100}
-                      onChange={(event) =>
-                        updateTextField("title", event.target.value)
-                      }
-                      placeholder="Ünvanı yazın"
-                      value={values.title}
-                    />
-                    <button
-                      className="text-xs font-medium text-[#16877F] hover:text-[#116d66]"
-                      onClick={() => {
-                        setIsCustomTitle(false);
-                        updateTextField("title", "");
-                      }}
-                      type="button"
-                    >
-                      Listeden seç
-                    </button>
-                  </div>
-                )}
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
+            <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
+              <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                <UserRound className="size-4 text-[#16877F]" />
+                <span>Kimlik ve Kurum Bilgileri</span>
               </div>
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-first-name"
+                >
+                  <span>Ad <span className="text-red-600">*</span></span>
+                  <Input
+                    autoComplete="given-name"
+                    className="bg-white"
+                    id="contact-first-name"
+                    maxLength={100}
+                    onChange={(event) =>
+                      updateTextField("first_name", event.target.value)
+                    }
+                    onBlur={(event) =>
+                      updateTextField(
+                        "first_name",
+                        normalizeTurkishTitle(event.target.value)
+                      )
+                    }
+                    required
+                    value={values.first_name}
+                  />
+                </label>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-email"
-              >
-                <span>E-posta</span>
-                <Input
-                  autoComplete="email"
-                  id="contact-email"
-                  maxLength={254}
-                  onChange={(event) =>
-                    updateTextField("email", event.target.value)
-                  }
-                  type="email"
-                  value={values.email}
-                />
-              </label>
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-last-name"
+                >
+                  <span>Soyad</span>
+                  <Input
+                    autoComplete="family-name"
+                    className="bg-white"
+                    id="contact-last-name"
+                    maxLength={100}
+                    onChange={(event) =>
+                      updateTextField("last_name", event.target.value)
+                    }
+                    onBlur={(event) =>
+                      updateTextField(
+                        "last_name",
+                        normalizeTurkishUpper(event.target.value)
+                      )
+                    }
+                    value={values.last_name}
+                  />
+                </label>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-phone"
-              >
-                <span>Telefon</span>
-                <Input
-                  autoComplete="tel"
-                  id="contact-phone"
-                  maxLength={20}
-                  onChange={(event) =>
-                    updateTextField("phone", event.target.value)
-                  }
-                  type="tel"
-                  value={values.phone}
-                />
-              </label>
+                <div className="space-y-1.5">
+                  <label
+                    className="block space-y-1.5 text-sm font-medium text-slate-700"
+                    htmlFor="contact-title"
+                  >
+                    <span>Ünvan</span>
+                    <select
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      id="contact-title"
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setIsCustomTitle(value === "__custom__");
+                        if (value !== "__custom__") {
+                          updateTextField("title", value);
+                        }
+                      }}
+                      value={isCustomTitle ? "__custom__" : values.title}
+                    >
+                      <option value="">Ünvan seçin</option>
+                      {titleOptions.map((title) => (
+                        <option key={title} value={title}>
+                          {title}
+                        </option>
+                      ))}
+                      <option value="__custom__">
+                        Listede yok, yeni ünvan gir
+                      </option>
+                    </select>
+                  </label>
+                  {isCustomTitle && (
+                    <div className="space-y-1">
+                      <Input
+                        aria-label="Yeni ünvan"
+                        autoFocus
+                        className="bg-white"
+                        maxLength={100}
+                        onChange={(event) =>
+                          updateTextField("title", event.target.value)
+                        }
+                        placeholder="Ünvanı yazın"
+                        value={values.title}
+                      />
+                      <button
+                        className="text-xs font-medium text-[#16877F] hover:text-[#116d66]"
+                        onClick={() => {
+                          setIsCustomTitle(false);
+                          updateTextField("title", "");
+                        }}
+                        type="button"
+                      >
+                        Listeden seç
+                      </button>
+                    </div>
+                  )}
+                </div>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-mobile-phone"
-              >
-                <span>Cep telefonu</span>
-                <Input
-                  autoComplete="tel-national"
-                  id="contact-mobile-phone"
-                  maxLength={20}
-                  onChange={(event) =>
-                    updateTextField("mobile_phone", event.target.value)
-                  }
-                  type="tel"
-                  value={values.mobile_phone}
-                />
-              </label>
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-institution-name"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Building2 className="size-3.5 text-slate-400" />
+                    Çalıştığı Kurum / Kuruluş
+                  </span>
+                  <Input
+                    className="bg-white"
+                    id="contact-institution-name"
+                    list="contact-institution-suggestions"
+                    maxLength={255}
+                    onBlur={(event) =>
+                      updateTextField(
+                        "institution_name",
+                        normalizeTurkishTitle(event.target.value)
+                      )
+                    }
+                    onChange={(event) =>
+                      updateTextField("institution_name", event.target.value)
+                    }
+                    placeholder="Örn: Ankara Valiliği, ABC A.Ş."
+                    value={values.institution_name}
+                  />
+                  {institutionSuggestions.length > 0 && (
+                    <datalist id="contact-institution-suggestions">
+                      {institutionSuggestions.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                  )}
+                </label>
 
-              <label
-                className="space-y-2 text-sm font-medium text-slate-700"
-                htmlFor="contact-institution-name"
-              >
-                <span>Çalıştığı Kurum / Kuruluş</span>
-                <Input
-                  id="contact-institution-name"
-                  list="contact-institution-suggestions"
-                  maxLength={255}
-                  onBlur={(event) =>
-                    updateTextField(
-                      "institution_name",
-                      normalizeTurkishTitle(event.target.value)
-                    )
-                  }
-                  onChange={(event) =>
-                    updateTextField("institution_name", event.target.value)
-                  }
-                  placeholder="Örn: Ankara Valiliği, ABC A.Ş."
-                  value={values.institution_name}
-                />
-                {institutionSuggestions.length > 0 && (
-                  <datalist id="contact-institution-suggestions">
-                    {institutionSuggestions.map((name) => (
-                      <option key={name} value={name} />
-                    ))}
-                  </datalist>
+                <div className="space-y-1.5">
+                  <label
+                    className="block space-y-1.5 text-sm font-medium text-slate-700"
+                    htmlFor="contact-category"
+                  >
+                    <span>Kategori</span>
+                    <select
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      id="contact-category"
+                      onChange={(event) =>
+                        updateTextField("category", event.target.value)
+                      }
+                      value={values.category}
+                    >
+                      <option value="">Kategori seçin</option>
+                      {options.categories.map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {renderOptionCreator("category", "Kategori")}
+                </div>
+
+                {canAssignOwnerInstitution && (
+                  <label
+                    className="space-y-1.5 text-sm font-medium text-slate-700"
+                    htmlFor="contact-owner-institution"
+                  >
+                    <span>Kayıt sahibi kurum</span>
+                    <select
+                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      id="contact-owner-institution"
+                      onChange={(event) =>
+                        updateTextField("owner_institution", event.target.value)
+                      }
+                      value={values.owner_institution}
+                    >
+                      <option value="">Yalnızca Sistem Yöneticisi</option>
+                      {options.institutions.map((institution) => (
+                        <option key={institution.id} value={institution.id}>
+                          {institution.name}
+                          {institution.is_active === false ? " (Pasif)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 )}
-              </label>
-
-              {canAssignOwnerInstitution && (
-                <label
-                  className="space-y-2 text-sm font-medium text-slate-700"
-                  htmlFor="contact-owner-institution"
-                >
-                  <span>Kayıt sahibi kurum</span>
-                  <select
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    id="contact-owner-institution"
-                    onChange={(event) =>
-                      updateTextField("owner_institution", event.target.value)
-                    }
-                    value={values.owner_institution}
-                  >
-                    <option value="">Yalnızca Sistem Yöneticisi</option>
-                    {options.institutions.map((institution) => (
-                      <option key={institution.id} value={institution.id}>
-                        {institution.name}
-                        {institution.is_active === false ? " (Pasif)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-
-              <div className="space-y-2">
-                <label
-                  className="block space-y-2 text-sm font-medium text-slate-700"
-                  htmlFor="contact-category"
-                >
-                  <span>Kategori</span>
-                  <select
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none transition focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                    id="contact-category"
-                    onChange={(event) =>
-                      updateTextField("category", event.target.value)
-                    }
-                    value={values.category}
-                  >
-                    <option value="">Kategori seçin</option>
-                    {options.categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {renderOptionCreator("category", "Kategori")}
               </div>
             </div>
 
-            <label
-              className="block space-y-2 text-sm font-medium text-slate-700"
-              htmlFor="contact-notes"
-            >
-              <span>Notlar</span>
-              <textarea
-                className="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                id="contact-notes"
-                onChange={(event) =>
-                  updateTextField("notes", event.target.value)
-                }
-                value={values.notes}
-              />
-            </label>
+            <div className="space-y-3.5 rounded-2xl border border-teal-200/80 bg-teal-50/30 p-4">
+              <div className="flex items-center gap-2 border-b border-teal-200/70 pb-2 text-xs font-semibold uppercase tracking-wider text-teal-900">
+                <Phone className="size-4 text-[#16877F]" />
+                <span>İletişim Bilgileri</span>
+              </div>
+              <div className="grid gap-3.5 sm:grid-cols-3">
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-mobile-phone"
+                >
+                  <span>Cep telefonu</span>
+                  <Input
+                    autoComplete="tel-national"
+                    className="bg-white"
+                    id="contact-mobile-phone"
+                    maxLength={20}
+                    onChange={(event) =>
+                      updateTextField("mobile_phone", event.target.value)
+                    }
+                    type="tel"
+                    value={values.mobile_phone}
+                  />
+                </label>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-                <input
-                  checked={values.is_favorite}
-                  className="mt-1 size-4 accent-[#16877F]"
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-phone"
+                >
+                  <span>Telefon</span>
+                  <Input
+                    autoComplete="tel"
+                    className="bg-white"
+                    id="contact-phone"
+                    maxLength={20}
+                    onChange={(event) =>
+                      updateTextField("phone", event.target.value)
+                    }
+                    type="tel"
+                    value={values.phone}
+                  />
+                </label>
+
+                <label
+                  className="space-y-1.5 text-sm font-medium text-slate-700"
+                  htmlFor="contact-email"
+                >
+                  <span>E-posta</span>
+                  <Input
+                    autoComplete="email"
+                    className="bg-white"
+                    id="contact-email"
+                    maxLength={254}
+                    onChange={(event) =>
+                      updateTextField("email", event.target.value)
+                    }
+                    type="email"
+                    value={values.email}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="space-y-3.5 rounded-2xl border border-amber-200/70 bg-amber-50/25 p-4">
+              <div className="flex items-center gap-2 border-b border-amber-200/60 pb-2 text-xs font-semibold uppercase tracking-wider text-amber-900">
+                <FileText className="size-4 text-amber-600" />
+                <span>Notlar ve Kayıt Durumu</span>
+              </div>
+
+              <label
+                className="block space-y-1.5 text-sm font-medium text-slate-700"
+                htmlFor="contact-notes"
+              >
+                <span>Notlar</span>
+                <textarea
+                  className="min-h-20 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none transition placeholder:text-slate-400 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  id="contact-notes"
                   onChange={(event) =>
-                    setValues((current) => ({
-                      ...current,
-                      is_favorite: event.target.checked,
-                    }))
+                    updateTextField("notes", event.target.value)
                   }
-                  type="checkbox"
+                  value={values.notes}
                 />
-                <span>
-                  <span className="block text-sm font-medium text-slate-800">
-                    Favori kişi
-                  </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Bu kişiyi favori listenizde öne çıkarın.
-                  </span>
-                </span>
               </label>
 
-              <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-                <input
-                  checked={values.is_active}
-                  className="mt-1 size-4 accent-[#16877F]"
-                  onChange={(event) =>
-                    setValues((current) => ({
-                      ...current,
-                      is_active: event.target.checked,
-                    }))
-                  }
-                  type="checkbox"
-                />
-                <span>
-                  <span className="block text-sm font-medium text-slate-800">
-                    Aktif kayıt
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5">
+                  <input
+                    checked={values.is_favorite}
+                    className="mt-0.5 size-4 accent-[#16877F]"
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        is_favorite: event.target.checked,
+                      }))
+                    }
+                    type="checkbox"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold text-slate-800">
+                      Favori kişi
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-slate-500">
+                      Favori listenizde öne çıkarın.
+                    </span>
                   </span>
-                  <span className="mt-0.5 block text-xs text-slate-500">
-                    Pasif kişiler silinmeden rehberde tutulur.
+                </label>
+
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-white p-2.5">
+                  <input
+                    checked={values.is_active}
+                    className="mt-0.5 size-4 accent-[#16877F]"
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        is_active: event.target.checked,
+                      }))
+                    }
+                    type="checkbox"
+                  />
+                  <span>
+                    <span className="block text-xs font-semibold text-slate-800">
+                      Aktif kayıt
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-slate-500">
+                      Pasif kişiler silinmeden tutulur.
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              </div>
             </div>
 
             {(validationMessage || errorMessage) && (

@@ -582,23 +582,43 @@ export default function UsersPage() {
       )}
 
       <Card className="overflow-hidden border-slate-200/80 shadow-sm">
-        <CardHeader>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <UsersRound aria-hidden="true" className="size-4 text-teal-700" />
-                Kullanıcı listesi
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {totalCount.toLocaleString("tr-TR")} kullanıcı
-              </CardDescription>
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <UsersRound aria-hidden="true" className="size-4 text-[#16877F]" />
+                  Hızlı Arama ve Kullanıcı Listesi
+                </CardTitle>
+                <CardDescription>
+                  {totalCount.toLocaleString("tr-TR")} kullanıcı
+                </CardDescription>
+              </div>
+              {(search || institutionFilter || roleFilter || activeFilter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setInstitutionFilter("");
+                    setRoleFilter("");
+                    setActiveFilter("all");
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-52">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]" />
                 <Input
-                  className="pl-8"
-                  placeholder="Kullanıcı ara..."
+                  aria-label="Kullanıcılarda ara"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
+                  placeholder="Kullanıcı ara: Ad, soyad, e-posta veya ünvan..."
+                  type="search"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -607,66 +627,68 @@ export default function UsersPage() {
                 />
               </div>
 
-              {isSystemAdmin && (
+              <div className="flex flex-wrap items-center gap-2">
+                {isSystemAdmin && (
+                  <select
+                    aria-label="Kurum filtresi"
+                    value={institutionFilter}
+                    onChange={(e) => {
+                      setInstitutionFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                  >
+                    <option value="">Tüm Kurumlar</option>
+                    {institutions.map((inst) => (
+                      <option key={inst.id} value={String(inst.id)}>
+                        {inst.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
                 <select
-                  aria-label="Kurum filtresi"
-                  value={institutionFilter}
+                  aria-label="Rol filtresi"
+                  value={roleFilter}
                   onChange={(e) => {
-                    setInstitutionFilter(e.target.value);
+                    setRoleFilter(e.target.value);
                     setPage(1);
                   }}
-                  className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
                 >
-                  <option value="">Tüm Kurumlar</option>
-                  {institutions.map((inst) => (
-                    <option key={inst.id} value={String(inst.id)}>
-                      {inst.name}
+                  <option value="">Tüm Roller</option>
+                  {availableRoles.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
                     </option>
                   ))}
                 </select>
-              )}
 
-              <select
-                aria-label="Rol filtresi"
-                value={roleFilter}
-                onChange={(e) => {
-                  setRoleFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-md border border-slate-200 bg-white px-2.5 text-xs text-slate-700"
-              >
-                <option value="">Tüm Roller</option>
-                {availableRoles.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                {(
-                  [
-                    { id: "all", label: "Tümü" },
-                    { id: "active", label: "Aktif" },
-                    { id: "inactive", label: "Pasif" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveFilter(tab.id);
-                      setPage(1);
-                    }}
-                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                      activeFilter === tab.id
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
+                <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
+                  {(
+                    [
+                      { id: "all", label: "Tümü" },
+                      { id: "active", label: "Aktif" },
+                      { id: "inactive", label: "Pasif" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveFilter(tab.id);
+                        setPage(1);
+                      }}
+                      className={`h-8 cursor-pointer rounded-lg px-3 font-medium transition-colors ${
+                        activeFilter === tab.id
+                          ? "bg-[#16877F] text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

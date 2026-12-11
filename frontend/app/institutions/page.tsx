@@ -431,25 +431,42 @@ export default function InstitutionsPage() {
         />
       )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Building2 className="size-4 text-[#16877F]" />
-                Kurum Listesi
-              </CardTitle>
-              <CardDescription>
-                Toplam {totalCount.toLocaleString("tr-TR")} kurum
-              </CardDescription>
+      <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <Building2 className="size-4 text-[#16877F]" />
+                  Hızlı Arama ve Kurum Listesi
+                </CardTitle>
+                <CardDescription>
+                  Toplam {totalCount.toLocaleString("tr-TR")} kurum
+                </CardDescription>
+              </div>
+              {(search || activeFilter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setActiveFilter("all");
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]" />
                 <Input
-                  className="pl-8"
-                  placeholder="Kurum ara..."
+                  aria-label="Kurumlarda ara"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
+                  placeholder="Kurum ara: Kurum adı, kısa ad, e-posta veya telefon..."
+                  type="search"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -458,7 +475,7 @@ export default function InstitutionsPage() {
                 />
               </div>
 
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
                 {(
                   [
                     { id: "all", label: "Tümü" },
@@ -473,10 +490,10 @@ export default function InstitutionsPage() {
                       setActiveFilter(tab.id);
                       setPage(1);
                     }}
-                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    className={`h-8 cursor-pointer rounded-lg px-3 font-medium transition-colors ${
                       activeFilter === tab.id
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
+                        ? "bg-[#16877F] text-white shadow-xs"
+                        : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     {tab.label}

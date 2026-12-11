@@ -999,18 +999,18 @@ export function MeetingFormDialog({
               )}
 
               <div className="relative">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+                <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-[#16877F]" />
                 <Input
-                  className="h-9 pl-8 text-sm"
-                  placeholder="Rehberde kişi veya ünvan ara..."
+                  className="h-9 border-teal-200 bg-white pl-9 text-sm focus-visible:border-[#16877F]"
+                  placeholder="Rehberde kişi, ünvan, kurum veya telefon ara..."
                   value={participantSearch}
                   onChange={(e) => setParticipantSearch(e.target.value)}
                 />
               </div>
 
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2">
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">
                 {availableContacts.length > 0 ? (
-                  <div className="space-y-1">
+                  <div className="divide-y divide-slate-100">
                     {availableContacts.map((contact) => {
                       const contactId = contact.id.toString();
                       const isSelected = values.participants.includes(contactId);
@@ -1018,11 +1018,13 @@ export function MeetingFormDialog({
                       return (
                         <label
                           key={contact.id}
-                          className="flex cursor-pointer items-start gap-3 rounded-lg px-2.5 py-2 hover:bg-slate-50"
+                          className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors ${
+                            isSelected ? "bg-teal-50/70" : "hover:bg-slate-50"
+                          }`}
                         >
                           <input
                             checked={isSelected}
-                            className="mt-0.5 size-4 accent-[#16877F]"
+                            className="size-3.5 shrink-0 accent-[#16877F]"
                             onChange={(event) => {
                               setValues((current) => ({
                                 ...current,
@@ -1037,17 +1039,20 @@ export function MeetingFormDialog({
                             }}
                             type="checkbox"
                           />
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium text-slate-800">
+                          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-tight">
+                            <span className="text-[13px] font-medium text-slate-800">
                               {getParticipantName(contact)}
                             </span>
-                            <span className="mt-0.5 block text-xs text-slate-500">
+                            <span className="truncate text-[11px] text-slate-500">
                               {contact.title || "Ünvan belirtilmemiş"}
+                              {contact.institution_name
+                                ? ` · ${contact.institution_name}`
+                                : ""}
                               {contact.category &&
                               categoryNameById.get(contact.category)
                                 ? ` · ${categoryNameById.get(contact.category)}`
                                 : ""}
-                              {!contact.is_active ? " · Pasif kayıt" : ""}
+                              {!contact.is_active ? " · Pasif" : ""}
                             </span>
                           </span>
                         </label>

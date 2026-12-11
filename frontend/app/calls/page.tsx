@@ -497,25 +497,43 @@ export default function CallsPage() {
         </p>
       )}
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Phone className="size-4 text-[#16877F]" />
-                Çağrı Geçmişi
-              </CardTitle>
-              <CardDescription>
-                Toplam {totalCount.toLocaleString("tr-TR")} kayıt
-              </CardDescription>
+      <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <Phone className="size-4 text-[#16877F]" />
+                  Hızlı Arama ve Çağrı Geçmişi
+                </CardTitle>
+                <CardDescription>
+                  Toplam {totalCount.toLocaleString("tr-TR")} kayıt
+                </CardDescription>
+              </div>
+              {(search || typeFilter !== "all" || statusFilter !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setTypeFilter("all");
+                    setStatusFilter("all");
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]" />
                 <Input
-                  className="pl-8"
-                  placeholder="Kişi, konu veya not ara..."
+                  aria-label="Aramalarda ara"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
+                  placeholder="Çağrılarda ara: Kişi, telefon, konu veya not..."
+                  type="search"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -524,34 +542,36 @@ export default function CallsPage() {
                 />
               </div>
 
-              <select
-                aria-label="Arama türü"
-                value={typeFilter}
-                onChange={(e) => {
-                  setTypeFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
-              >
-                <option value="all">Tüm Aramalar</option>
-                <option value="incoming">Gelen Arama</option>
-                <option value="outgoing">Giden Arama</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Arama türü"
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                >
+                  <option value="all">Tüm Aramalar</option>
+                  <option value="incoming">Gelen Arama</option>
+                  <option value="outgoing">Giden Arama</option>
+                </select>
 
-              <select
-                aria-label="Arama durumu"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
-              >
-                <option value="all">Tüm Durumlar</option>
-                <option value="callback">Geri Aranacak</option>
-                <option value="pending">Bekliyor</option>
-                <option value="completed">Tamamlandı</option>
-              </select>
+                <select
+                  aria-label="Arama durumu"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                >
+                  <option value="all">Tüm Durumlar</option>
+                  <option value="callback">Geri Aranacak</option>
+                  <option value="pending">Bekliyor</option>
+                  <option value="completed">Tamamlandı</option>
+                </select>
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -831,123 +851,129 @@ export default function CallsPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="call-contact"
-                className="text-sm font-medium text-slate-800"
-              >
-                Kişi
-              </label>
-              <select
-                id="call-contact"
-                required
-                value={contactId}
-                onChange={(e) => setContactId(e.target.value)}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
-              >
-                <option value="">Kişi seçin</option>
-                {contacts.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {[c.first_name, c.last_name].filter(Boolean).join(" ")}
-                    {c.title ? ` (${c.title})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form className="space-y-3.5" onSubmit={(e) => void handleSubmit(e)}>
+            <div className="space-y-3 rounded-2xl border border-teal-200/80 bg-teal-50/30 p-3.5">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="call-type"
+                  htmlFor="call-contact"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Arama Türü
+                  Kişi
                 </label>
                 <select
-                  id="call-type"
-                  value={callType}
-                  onChange={(e) => setCallType(e.target.value as CallType)}
+                  id="call-contact"
+                  required
+                  value={contactId}
+                  onChange={(e) => setContactId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
                 >
-                  <option value="incoming">Gelen Arama</option>
-                  <option value="outgoing">Giden Arama</option>
+                  <option value="">Kişi seçin</option>
+                  {contacts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {[c.first_name, c.last_name].filter(Boolean).join(" ")}
+                      {c.title ? ` (${c.title})` : ""}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="call-status"
-                  className="text-sm font-medium text-slate-800"
-                >
-                  Durum
-                </label>
-                <select
-                  id="call-status"
-                  value={callStatus}
-                  onChange={(e) => {
-                    const nextStatus = e.target.value as CallStatus;
-                    setCallStatus(nextStatus);
-                    if (nextStatus !== "callback") {
-                      setCallbackAt("");
-                    }
-                  }}
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
-                >
-                  <option value="callback">Geri Aranacak</option>
-                  <option value="pending">Bekliyor</option>
-                  <option value="completed">Tamamlandı</option>
-                </select>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="call-type"
+                    className="text-sm font-medium text-slate-800"
+                  >
+                    Arama Türü
+                  </label>
+                  <select
+                    id="call-type"
+                    value={callType}
+                    onChange={(e) => setCallType(e.target.value as CallType)}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="incoming">Gelen Arama</option>
+                    <option value="outgoing">Giden Arama</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="call-status"
+                    className="text-sm font-medium text-slate-800"
+                  >
+                    Durum
+                  </label>
+                  <select
+                    id="call-status"
+                    value={callStatus}
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as CallStatus;
+                      setCallStatus(nextStatus);
+                      if (nextStatus !== "callback") {
+                        setCallbackAt("");
+                      }
+                    }}
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="callback">Geri Aranacak</option>
+                    <option value="pending">Bekliyor</option>
+                    <option value="completed">Tamamlandı</option>
+                  </select>
+                </div>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="call-subject"
-                className="text-sm font-medium text-slate-800"
-              >
-                Konu
-              </label>
-              <Input
-                id="call-subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Örn: Randevu talebi"
-              />
-            </div>
-
-            {callStatus === "callback" && (
+            <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="call-callback"
+                  htmlFor="call-subject"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Geri Arama Zamanı
+                  Konu
                 </label>
                 <Input
-                  id="call-callback"
-                  type="datetime-local"
-                  value={callbackAt}
-                  onChange={(e) => setCallbackAt(e.target.value)}
+                  id="call-subject"
+                  className="bg-white"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  placeholder="Örn: Randevu talebi"
                 />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="call-note"
-                className="text-sm font-medium text-slate-800"
-              >
-                Not
-              </label>
-              <textarea
-                id="call-note"
-                rows={3}
+              {callStatus === "callback" && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="call-callback"
+                    className="text-sm font-medium text-slate-800"
+                  >
+                    Geri Arama Zamanı
+                  </label>
+                  <Input
+                    id="call-callback"
+                    className="bg-white"
+                    type="datetime-local"
+                    value={callbackAt}
+                    onChange={(e) => setCallbackAt(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="call-note"
+                  className="text-sm font-medium text-slate-800"
+                >
+                  Not
+                </label>
+                <textarea
+                  id="call-note"
+                  rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Görüşme notları..."
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
-              />
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
+                />
+              </div>
             </div>
 
             {formError && (

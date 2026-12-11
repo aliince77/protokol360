@@ -243,25 +243,43 @@ export default function OfficialNotesPage() {
         )}
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <StickyNote className="size-4 text-[#C5A66A]" />
-                Notlar
-              </CardTitle>
-              <CardDescription>
-                Toplam {totalCount.toLocaleString("tr-TR")} kayıt
-              </CardDescription>
+      <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <StickyNote className="size-4 text-[#C5A66A]" />
+                  Hızlı Arama ve Notlar
+                </CardTitle>
+                <CardDescription>
+                  Toplam {totalCount.toLocaleString("tr-TR")} kayıt
+                </CardDescription>
+              </div>
+              {(search || resolvedFilter !== "pending" || onlyUrgent) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setResolvedFilter("pending");
+                    setOnlyUrgent(false);
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]" />
                 <Input
-                  className="pl-8"
-                  placeholder="Notlarda ara..."
+                  aria-label="Notlarda ara"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
+                  placeholder="Notlarda ara: Başlık, içerik veya kişi..."
+                  type="search"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -270,44 +288,46 @@ export default function OfficialNotesPage() {
                 />
               </div>
 
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                {(
-                  [
-                    { id: "pending", label: "Bekleyenler" },
-                    { id: "resolved", label: "İletilenler" },
-                    { id: "all", label: "Tümü" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setResolvedFilter(tab.id);
-                      setPage(1);
-                    }}
-                    className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                      resolvedFilter === tab.id
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
+                  {(
+                    [
+                      { id: "pending", label: "Bekleyenler" },
+                      { id: "resolved", label: "İletilenler" },
+                      { id: "all", label: "Tümü" },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setResolvedFilter(tab.id);
+                        setPage(1);
+                      }}
+                      className={`h-8 cursor-pointer rounded-lg px-3 font-medium transition-colors ${
+                        resolvedFilter === tab.id
+                          ? "bg-[#16877F] text-white shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-              <Button
-                type="button"
-                size="sm"
-                variant={onlyUrgent ? "destructive" : "outline"}
-                onClick={() => {
-                  setOnlyUrgent((prev) => !prev);
-                  setPage(1);
-                }}
-              >
-                <BellRing className="mr-1.5 size-3.5" />
-                Acil
-              </Button>
+                <Button
+                  type="button"
+                  variant={onlyUrgent ? "destructive" : "outline"}
+                  className="h-11 rounded-xl px-3.5"
+                  onClick={() => {
+                    setOnlyUrgent((prev) => !prev);
+                    setPage(1);
+                  }}
+                >
+                  <BellRing className="mr-1.5 size-4" />
+                  Acil
+                </Button>
+              </div>
             </div>
           </div>
         </CardHeader>
@@ -469,87 +489,93 @@ export default function OfficialNotesPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <form className="space-y-4" onSubmit={(e) => void handleSubmit(e)}>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="note-title"
-                className="text-sm font-medium text-slate-800"
-              >
-                Başlık
-              </label>
-              <Input
-                id="note-title"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Örn: Kaymakam Bey'e Hatırlat"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="note-content"
-                className="text-sm font-medium text-slate-800"
-              >
-                Not İçeriği
-              </label>
-              <textarea
-                id="note-content"
-                rows={4}
-                required
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Yarın saat 14:00 Muhtarlar toplantısında su deposu konusu gündeme alınacak."
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
+          <form className="space-y-3.5" onSubmit={(e) => void handleSubmit(e)}>
+            <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="note-priority"
+                  htmlFor="note-title"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Öncelik
+                  Başlık
                 </label>
-                <select
-                  id="note-priority"
-                  value={priority}
-                  onChange={(e) =>
-                    setPriority(e.target.value as OfficialNotePriority)
-                  }
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
-                >
-                  <option value="normal">Normal</option>
-                  <option value="urgent">Acil</option>
-                </select>
+                <Input
+                  id="note-title"
+                  className="bg-white"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Örn: Kaymakam Bey'e Hatırlat"
+                />
               </div>
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="note-remind"
+                  htmlFor="note-content"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Hatırlatma Zamanı
+                  Not İçeriği
                 </label>
-                <Input
-                  id="note-remind"
-                  type="datetime-local"
-                  value={remindAt}
-                  onChange={(e) => setRemindAt(e.target.value)}
+                <textarea
+                  id="note-content"
+                  rows={4}
+                  required
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  placeholder="Yarın saat 14:00 Muhtarlar toplantısında su deposu konusu gündeme alınacak."
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-slate-400"
                 />
               </div>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={isPinned}
-                onChange={(e) => setIsPinned(e.target.checked)}
-                className="size-4 accent-[#16877F]"
-              />
-              Üstte sabitle
-            </label>
+            <div className="space-y-3 rounded-2xl border border-amber-200/70 bg-amber-50/25 p-3.5">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="note-priority"
+                    className="text-sm font-medium text-slate-800"
+                  >
+                    Öncelik
+                  </label>
+                  <select
+                    id="note-priority"
+                    value={priority}
+                    onChange={(e) =>
+                      setPriority(e.target.value as OfficialNotePriority)
+                    }
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900"
+                  >
+                    <option value="normal">Normal</option>
+                    <option value="urgent">Acil</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="note-remind"
+                    className="text-sm font-medium text-slate-800"
+                  >
+                    Hatırlatma Zamanı
+                  </label>
+                  <Input
+                    id="note-remind"
+                    className="bg-white"
+                    type="datetime-local"
+                    value={remindAt}
+                    onChange={(e) => setRemindAt(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                  className="size-4 accent-[#16877F]"
+                />
+                Üstte sabitle
+              </label>
+            </div>
 
             {formError && (
               <p className="text-sm text-red-700" role="alert">

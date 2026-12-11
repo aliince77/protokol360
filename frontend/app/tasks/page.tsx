@@ -378,26 +378,45 @@ export default function TasksPage() {
         </Button>
       </div>
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ClipboardList className="size-4 text-[#27A99A]" />
-                Görev Listesi
-              </CardTitle>
-              <CardDescription>
-                Toplam {totalCount.toLocaleString("tr-TR")} görev •{" "}
-                {pendingCount} beklemede
-              </CardDescription>
+      <Card className="overflow-hidden border-slate-200/80 shadow-sm">
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                  <ClipboardList className="size-4 text-[#16877F]" />
+                  Hızlı Arama ve Görev Listesi
+                </CardTitle>
+                <CardDescription>
+                  Toplam {totalCount.toLocaleString("tr-TR")} görev •{" "}
+                  {pendingCount} beklemede
+                </CardDescription>
+              </div>
+              {(searchQuery || statusFilter !== "all" || priorityFilter !== "all" || onlyMine) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                    setPriorityFilter("all");
+                    setOnlyMine(false);
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-full sm:w-56">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-slate-400" />
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]" />
                 <Input
-                  className="pl-8"
-                  placeholder="Görev veya kişi ara..."
+                  aria-label="Görevlerde ara"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
+                  placeholder="Görevlerde ara: Başlık, açıklama veya ilgili kişi..."
+                  type="search"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -406,49 +425,55 @@ export default function TasksPage() {
                 />
               </div>
 
-              <select
-                aria-label="Durum filtresi"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
-              >
-                <option value="all">Tüm Durumlar</option>
-                <option value="pending">Beklemede</option>
-                <option value="in_progress">Devam Ediyor</option>
-                <option value="completed">Tamamlandı</option>
-                <option value="cancelled">İptal Edildi</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Durum filtresi"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                >
+                  <option value="all">Tüm Durumlar</option>
+                  <option value="pending">Beklemede</option>
+                  <option value="in_progress">Devam Ediyor</option>
+                  <option value="completed">Tamamlandı</option>
+                  <option value="cancelled">İptal Edildi</option>
+                </select>
 
-              <select
-                aria-label="Öncelik filtresi"
-                value={priorityFilter}
-                onChange={(e) => {
-                  setPriorityFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-700"
-              >
-                <option value="all">Tüm Öncelikler</option>
-                <option value="low">Düşük</option>
-                <option value="medium">Orta</option>
-                <option value="high">Yüksek</option>
-                <option value="critical">Kritik</option>
-              </select>
+                <select
+                  aria-label="Öncelik filtresi"
+                  value={priorityFilter}
+                  onChange={(e) => {
+                    setPriorityFilter(e.target.value);
+                    setPage(1);
+                  }}
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                >
+                  <option value="all">Tüm Öncelikler</option>
+                  <option value="low">Düşük</option>
+                  <option value="medium">Orta</option>
+                  <option value="high">Yüksek</option>
+                  <option value="critical">Kritik</option>
+                </select>
 
-              <Button
-                type="button"
-                variant={onlyMine ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  setOnlyMine((prev) => !prev);
-                  setPage(1);
-                }}
-              >
-                Bana Atananlar
-              </Button>
+                <Button
+                  type="button"
+                  variant={onlyMine ? "default" : "outline"}
+                  className={`h-11 rounded-xl px-3.5 ${
+                    onlyMine
+                      ? "bg-[#16877F] text-white hover:bg-[#127069]"
+                      : "border-slate-200 bg-white text-slate-700"
+                  }`}
+                  onClick={() => {
+                    setOnlyMine((prev) => !prev);
+                    setPage(1);
+                  }}
+                >
+                  Bana Atananlar
+                </Button>
+              </div>
             </div>
           </div>
         </CardHeader>
