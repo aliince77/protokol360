@@ -273,15 +273,15 @@ export function MeetingFormDialog({
   }, [removalSelection, values.participants]);
 
   const availableContacts = useMemo(() => {
-    const query = participantSearch.trim().toLowerCase();
+    const query = participantSearch.trim().toLocaleLowerCase("tr-TR");
     if (!query) {
       return scopedContacts;
     }
     return scopedContacts.filter((contact) => {
-      const fullName = getParticipantName(contact).toLowerCase();
-      const title = (contact.title ?? "").toLowerCase();
+      const fullName = getParticipantName(contact).toLocaleLowerCase("tr-TR");
+      const title = (contact.title ?? "").toLocaleLowerCase("tr-TR");
       const catName = contact.category
-        ? (categoryNameById.get(contact.category) ?? "").toLowerCase()
+        ? (categoryNameById.get(contact.category) ?? "").toLocaleLowerCase("tr-TR")
         : "";
       return (
         fullName.includes(query) ||

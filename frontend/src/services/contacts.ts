@@ -51,12 +51,28 @@ export interface ContactPayload {
 }
 
 export async function getContacts(): Promise<Contact[]> {
-  const response = await api.get<PaginatedResponse<Contact> | Contact[]>(
-    "/contacts/",
-    { params: { page_size: 200 } }
-  );
+  const allContacts: Contact[] = [];
+  let page = 1;
+  const maxPages = 50;
 
-  return unwrapPaginatedResults(response.data);
+  while (page <= maxPages) {
+    const response = await api.get<PaginatedResponse<Contact> | Contact[]>(
+      "/contacts/",
+      { params: { page, page_size: 200 } }
+    );
+    const data = response.data;
+    if (Array.isArray(data)) {
+      allContacts.push(...data);
+      break;
+    }
+    allContacts.push(...(data.results ?? []));
+    if (!data.next) {
+      break;
+    }
+    page += 1;
+  }
+
+  return allContacts;
 }
 
 export async function getContactsPage(params?: {
