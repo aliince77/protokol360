@@ -352,17 +352,24 @@ export default function OfficialNotesPage() {
             </p>
           ) : (
             <div className="grid gap-3">
-              {notes.map((note) => (
+              {notes.map((note) => {
+                const isOverdue =
+                  !note.is_resolved &&
+                  Boolean(note.remind_at) &&
+                  new Date(note.remind_at as string).getTime() < Date.now();
+                return (
                 <div
                   key={note.id}
                   className={`rounded-xl border p-4 transition-colors ${
                     note.is_resolved
-                      ? "border-slate-200/70 bg-slate-50/70 opacity-75"
+                      ? "border-slate-200/70 bg-slate-50/70 opacity-85"
                       : note.priority === "urgent"
                         ? "border-red-200 bg-red-50/30"
-                        : note.is_pinned
-                          ? "border-amber-200 bg-amber-50/30"
-                          : "border-slate-200 bg-white"
+                        : isOverdue
+                          ? "border-orange-200 bg-orange-50/25"
+                          : note.is_pinned
+                            ? "border-amber-200 bg-amber-50/30"
+                            : "border-slate-200 bg-white"
                   }`}
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -380,10 +387,15 @@ export default function OfficialNotesPage() {
                             Acil
                           </span>
                         )}
+                        {isOverdue && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-800">
+                            Zamanı Geçti
+                          </span>
+                        )}
                         {note.is_resolved && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
                             <CheckCircle2 className="size-3" />
-                            İletildi
+                            Gereği Yapıldı / İletildi
                           </span>
                         )}
                         <h3
@@ -401,12 +413,28 @@ export default function OfficialNotesPage() {
                         {note.content}
                       </p>
 
+                      {note.is_resolved && note.resolution_note && (
+                        <p className="rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-xs text-emerald-900">
+                          <span className="font-semibold">Yapılan İşlem: </span>
+                          {note.resolution_note}
+                        </p>
+                      )}
+
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-slate-500">
                         <span>Ekleyen: {note.created_by_name ?? "Kullanıcı"}</span>
                         {note.remind_at && (
                           <span className="font-medium text-[#16877F]">
                             Hatırlatma:{" "}
                             {new Date(note.remind_at).toLocaleString("tr-TR", {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                          </span>
+                        )}
+                        {note.is_resolved && note.resolved_at && (
+                          <span className="text-emerald-700">
+                            Tamamlanma:{" "}
+                            {new Date(note.resolved_at).toLocaleString("tr-TR", {
                               dateStyle: "short",
                               timeStyle: "short",
                             })}
@@ -462,7 +490,8 @@ export default function OfficialNotesPage() {
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

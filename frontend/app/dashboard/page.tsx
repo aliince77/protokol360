@@ -8,6 +8,7 @@ import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
   BellRing,
   CalendarDays,
+  Check,
   ChevronRight,
   ClipboardCheck,
   Clock3,
@@ -16,7 +17,6 @@ import {
   PhoneCall,
   Plus,
   Timer,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,11 @@ export default function DashboardPage() {
   const [tasksPeriod, setTasksPeriod] = useState<DashboardPeriod>("today");
   const [nowMs, setNowMs] = useState<number | null>(null);
   const [dismissingId, setDismissingId] = useState<number | null>(null);
+  const [resolvingReminder, setResolvingReminder] = useState<{
+    id: number;
+    title: string;
+  } | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
   const [isReminderOpen, setIsReminderOpen] = useState(false);
   const [remTitle, setRemTitle] = useState("");
   const [remContent, setRemContent] = useState("");
@@ -135,10 +140,17 @@ export default function DashboardPage() {
     }
   }, [meetingsPeriod, tasksPeriod]);
 
-  async function handleDismissReminder(id: number) {
-    setDismissingId(id);
+  async function handleConfirmResolveReminder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resolvingReminder) return;
+    setDismissingId(resolvingReminder.id);
     try {
-      await toggleOfficialNoteResolve(id);
+      await toggleOfficialNoteResolve(
+        resolvingReminder.id,
+        resolutionNote.trim() || undefined
+      );
+      setResolvingReminder(null);
+      setResolutionNote("");
       await refreshDashboard();
     } finally {
       setDismissingId(null);
@@ -389,50 +401,72 @@ export default function DashboardPage() {
                 </div>
                 {activeReminders.length > 0 ? (
                   <ul className="mt-2.5 space-y-1.5">
-                    {activeReminders.map((reminder) => (
-                      <li
-                        key={reminder.id}
-                        className="flex items-start justify-between gap-2 rounded-lg bg-white/90 px-2.5 py-2 text-xs ring-1 ring-amber-200/70"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            {reminder.priority === "urgent" && (
-                              <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
-                                ACİL
-                              </span>
-                            )}
-                            <span className="truncate font-semibold text-slate-900">
-                              {reminder.title}
-                            </span>
-                            <span className="shrink-0 text-[11px] text-slate-400">
-                              {new Date(reminder.remind_at).toLocaleTimeString(
-                                "tr-TR",
-                                { hour: "2-digit", minute: "2-digit" }
+                    {activeReminders.map((reminder) => {
+                      const isOverdue =
+                        Boolean(reminder.remind_at) &&
+                        nowMs !== null &&
+                        new Date(reminder.remind_at).getTime() < nowMs;
+                      return (
+                        <li
+                          key={reminder.id}
+                          className={`flex items-start justify-between gap-2 rounded-lg bg-white/90 px-2.5 py-2 text-xs ring-1 ${
+                            isOverdue
+                              ? "ring-orange-300/90"
+                              : "ring-amber-200/70"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {reminder.priority === "urgent" && (
+                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700">
+                                  ACİL
+                                </span>
                               )}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 line-clamp-1 text-slate-600">
-                            {reminder.content}
-                          </p>
-                          {reminder.created_by_name && (
-                            <p className="mt-1 text-[11px] font-medium text-amber-800/80">
-                              Ekleyen: {reminder.created_by_name}
+                              {isOverdue && (
+                                <span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                                  Zamanı Geçti
+                                </span>
+                              )}
+                              <span className="truncate font-semibold text-slate-900">
+                                {reminder.title}
+                              </span>
+                              <span className="shrink-0 text-[11px] text-slate-400">
+                                {new Date(reminder.remind_at).toLocaleTimeString(
+                                  "tr-TR",
+                                  { hour: "2-digit", minute: "2-digit" }
+                                )}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-1 text-slate-600">
+                              {reminder.content}
                             </p>
+                            {reminder.created_by_name && (
+                              <p className="mt-1 text-[11px] font-medium text-amber-800/80">
+                                Ekleyen: {reminder.created_by_name}
+                              </p>
+                            )}
+                          </div>
+                          {(isManager || reminder.created_by === user?.id) && (
+                            <button
+                              type="button"
+                              disabled={dismissingId === reminder.id}
+                              onClick={() => {
+                                setResolutionNote("");
+                                setResolvingReminder({
+                                  id: reminder.id,
+                                  title: reminder.title,
+                                });
+                              }}
+                              title="Gereği yapıldı olarak işaretle (arşive kaldır)"
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+                            >
+                              <Check className="size-3.5" />
+                              <span className="hidden sm:inline">Tamamla</span>
+                            </button>
                           )}
-                        </div>
-                        {(isManager || reminder.created_by === user?.id) && (
-                          <button
-                            type="button"
-                            disabled={dismissingId === reminder.id}
-                            onClick={() => void handleDismissReminder(reminder.id)}
-                            title="Hatırlatmayı kapat (iletildi olarak işaretle)"
-                            className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-amber-100 hover:text-amber-900"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <p className="mt-1.5 text-xs text-amber-800/80">
@@ -785,6 +819,64 @@ export default function DashboardPage() {
               </Button>
               <Button type="submit" disabled={isSavingReminder}>
                 {isSavingReminder ? "Kaydediliyor..." : "Kaydet"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(resolvingReminder)}
+        onOpenChange={(open) => {
+          if (!open && dismissingId === null) {
+            setResolvingReminder(null);
+            setResolutionNote("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md" showCloseButton={dismissingId === null}>
+          <DialogHeader>
+            <DialogTitle>Gereği Yapıldı / Tamamla</DialogTitle>
+            <DialogDescription>
+              {resolvingReminder?.title} hatırlatmasını şeritten kaldırıp{" "}
+              <strong>İletilenler</strong> arşivine taşıyın.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            className="space-y-4"
+            onSubmit={(e) => void handleConfirmResolveReminder(e)}
+          >
+            <div className="space-y-1.5">
+              <label
+                htmlFor="dash-resolution-note"
+                className="text-sm font-medium text-slate-800"
+              >
+                Sonuç / Yapılan İşlem (İsteğe bağlı)
+              </label>
+              <Input
+                id="dash-resolution-note"
+                maxLength={255}
+                value={resolutionNote}
+                onChange={(e) => setResolutionNote(e.target.value)}
+                placeholder="Örn: Müdür Bey'e iletildi, randevu oluşturuldu"
+              />
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={dismissingId !== null}
+                onClick={() => {
+                  setResolvingReminder(null);
+                  setResolutionNote("");
+                }}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit" disabled={dismissingId !== null}>
+                {dismissingId !== null ? "Tamamlanıyor..." : "Gereği Yapıldı"}
               </Button>
             </DialogFooter>
           </form>

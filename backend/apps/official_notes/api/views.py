@@ -133,5 +133,17 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
         self._ensure_can_modify(note)
         note.is_resolved = not note.is_resolved
         note.resolved_at = timezone.now() if note.is_resolved else None
-        note.save(update_fields=["is_resolved", "resolved_at", "updated_at"])
+        if note.is_resolved:
+            raw_note = (request.data.get("resolution_note") or "").strip()
+            note.resolution_note = raw_note[:255]
+        else:
+            note.resolution_note = ""
+        note.save(
+            update_fields=[
+                "is_resolved",
+                "resolved_at",
+                "resolution_note",
+                "updated_at",
+            ]
+        )
         return Response(self.get_serializer(note).data, status=status.HTTP_200_OK)

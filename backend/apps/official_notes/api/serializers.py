@@ -46,6 +46,7 @@ class OfficialNoteSerializer(serializers.ModelSerializer):
             "is_pinned",
             "is_resolved",
             "resolved_at",
+            "resolution_note",
             "remind_at",
             "created_at",
             "updated_at",

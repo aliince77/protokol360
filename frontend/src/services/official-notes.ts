@@ -19,6 +19,7 @@ export interface OfficialNote {
   is_pinned: boolean;
   is_resolved: boolean;
   resolved_at: string | null;
+  resolution_note?: string;
   remind_at: string | null;
   created_at: string;
   updated_at: string;
@@ -72,10 +73,12 @@ export async function toggleOfficialNotePin(id: number): Promise<OfficialNote> {
 }
 
 export async function toggleOfficialNoteResolve(
-  id: number
+  id: number,
+  resolutionNote?: string
 ): Promise<OfficialNote> {
   const response = await api.post<OfficialNote>(
-    `/official-notes/${id}/toggle-resolve/`
+    `/official-notes/${id}/toggle-resolve/`,
+    resolutionNote ? { resolution_note: resolutionNote } : undefined
   );
   return response.data;
 }
