@@ -656,68 +656,77 @@ export default function ContactsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-600 shadow-sm">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full border border-teal-200 bg-teal-50/70 px-3 py-1.5 text-sm font-semibold text-teal-800 shadow-xs">
             <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
             {totalCount.toLocaleString("tr-TR")} kişi
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isExporting}
-            onClick={() => void handleExport("xlsx")}
-            className="gap-1.5"
-          >
-            <FileSpreadsheet className="size-4 text-emerald-700" aria-hidden="true" />
-            Excel İndir
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isExporting}
-            onClick={() => void handleExport("csv")}
-            className="gap-1.5"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            CSV İndir
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void handlePrintContacts()}
-            className="gap-1.5"
-          >
-            <Printer className="size-4" aria-hidden="true" />
-            PDF / Yazdır
-          </Button>
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/90 bg-slate-50/80 p-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isExporting}
+              onClick={() => void handleExport("xlsx")}
+              className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+            >
+              <FileSpreadsheet className="size-3.5 text-emerald-700" aria-hidden="true" />
+              Excel
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isExporting}
+              onClick={() => void handleExport("csv")}
+              className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              CSV
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void handlePrintContacts()}
+              className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+            >
+              <Printer className="size-3.5" aria-hidden="true" />
+              PDF / Yazdır
+            </Button>
+            {canManageContacts && (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsImportOpen(true)}
+                  className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+                >
+                  <Upload className="size-3.5 text-[#16877F]" aria-hidden="true" />
+                  Yükle
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsCategoriesOpen(true)}
+                  className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+                >
+                  <Tag className="size-3.5 text-[#16877F]" aria-hidden="true" />
+                  Kategoriler
+                </Button>
+              </>
+            )}
+          </div>
           {canManageContacts && (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsImportOpen(true)}
-                className="gap-1.5"
-              >
-                <Upload className="size-4 text-[#16877F]" aria-hidden="true" />
-                Excel / CSV Yükle
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsCategoriesOpen(true)}
-                className="gap-1.5"
-              >
-                <Tag className="size-4 text-[#16877F]" aria-hidden="true" />
-                Kategoriler
-              </Button>
-              <Button
-                className="gap-2"
-                onClick={openCreateForm}
-                type="button"
-              >
-                <Plus aria-hidden="true" />
-                Yeni kişi
-              </Button>
-            </>
+            <Button
+              className="gap-2 shadow-sm"
+              onClick={openCreateForm}
+              type="button"
+            >
+              <Plus aria-hidden="true" />
+              Yeni kişi
+            </Button>
           )}
         </div>
       </header>
@@ -736,73 +745,93 @@ export default function ContactsPage() {
       )}
 
       <Card className="overflow-hidden border-slate-200/80 shadow-sm">
-        <CardHeader>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="text-base font-semibold text-slate-900">
-                Kişi listesi
-              </CardTitle>
-              <CardDescription>
-                Ad, ünvan, kurum, kategori veya telefon numarasına göre arayın; sütun başlıklarına tıklayarak sıralayın.
-              </CardDescription>
+        <CardHeader className="border-b border-teal-100/80 bg-gradient-to-r from-teal-50/80 via-white to-slate-50/70 pb-4">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <CardTitle className="text-base font-semibold text-slate-900">
+                  Hızlı Arama ve Kişi Listesi
+                </CardTitle>
+                <CardDescription>
+                  Ad, ünvan, kurum, kategori veya telefon numarasına göre anında arayın; sütun başlıklarına tıklayarak sıralayın.
+                </CardDescription>
+              </div>
+              {(search || categoryFilter || favoritesOnly) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch("");
+                    setCategoryFilter("");
+                    setFavoritesOnly(false);
+                    setPage(1);
+                  }}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
+                >
+                  Filtreleri Temizle
+                </button>
+              )}
             </div>
-            <div className="flex w-full flex-col gap-2 sm:flex-row md:w-auto">
-              <Button
-                type="button"
-                variant={favoritesOnly ? "default" : "outline"}
-                aria-pressed={favoritesOnly}
-                onClick={() => {
-                  setFavoritesOnly((prev) => !prev);
-                  setPage(1);
-                }}
-                className={`h-10 gap-1.5 rounded-xl ${
-                  favoritesOnly
-                    ? "bg-amber-500 text-white hover:bg-amber-600"
-                    : "border-slate-200 text-slate-700"
-                }`}
-              >
-                <Star
-                  aria-hidden="true"
-                  className={`size-4 ${
-                    favoritesOnly
-                      ? "fill-white text-white"
-                      : "fill-amber-400 text-amber-500"
-                  }`}
-                />
-                Favoriler
-              </Button>
-              <select
-                aria-label="Kategoriye göre filtrele"
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:w-52"
-                onChange={(event) => {
-                  setCategoryFilter(event.target.value);
-                  setPage(1);
-                }}
-                value={categoryFilter}
-              >
-                <option value="">Tüm Kategoriler</option>
-                {sortedCategories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-              <div className="relative w-full sm:w-64">
+
+            <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+                  className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#16877F]"
                 />
                 <Input
                   aria-label="Rehberde ara"
-                  className="h-10 rounded-xl border-slate-200 bg-white pl-9"
+                  className="h-11 rounded-xl border-2 border-teal-200/90 bg-white pl-10 text-sm shadow-xs placeholder:text-slate-400 focus-visible:border-[#16877F] focus-visible:ring-teal-500/20"
                   onChange={(event) => {
                     setSearch(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Ad, ünvan, kategori ara..."
+                  placeholder="Rehberde ara: Ad, soyad, ünvan, kurum, kategori veya telefon..."
                   type="search"
                   value={search}
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant={favoritesOnly ? "default" : "outline"}
+                  aria-pressed={favoritesOnly}
+                  onClick={() => {
+                    setFavoritesOnly((prev) => !prev);
+                    setPage(1);
+                  }}
+                  className={`h-11 gap-1.5 rounded-xl px-3.5 ${
+                    favoritesOnly
+                      ? "bg-amber-500 text-white shadow-xs hover:bg-amber-600"
+                      : "border-slate-200 bg-white text-slate-700 hover:border-amber-300 hover:bg-amber-50/50"
+                  }`}
+                >
+                  <Star
+                    aria-hidden="true"
+                    className={`size-4 ${
+                      favoritesOnly
+                        ? "fill-white text-white"
+                        : "fill-amber-400 text-amber-500"
+                    }`}
+                  />
+                  Favoriler
+                </Button>
+                <select
+                  aria-label="Kategoriye göre filtrele"
+                  className="h-11 min-w-[200px] rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F] focus-visible:ring-3 focus-visible:ring-teal-500/20"
+                  onChange={(event) => {
+                    setCategoryFilter(event.target.value);
+                    setPage(1);
+                  }}
+                  value={categoryFilter}
+                >
+                  <option value="">Tüm Kategoriler</option>
+                  {sortedCategories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           </div>

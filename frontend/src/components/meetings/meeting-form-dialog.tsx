@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { CalendarDays, Plus, Search, Sparkles, Users, X } from "lucide-react";
+import { CalendarDays, FileText, MapPin, Plus, Search, Sparkles, Users, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -150,6 +150,8 @@ export function MeetingFormDialog({
   const [addedContacts, setAddedContacts] = useState<Contact[]>([]);
   const [participantSearch, setParticipantSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [categorySearch, setCategorySearch] = useState("");
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [removalSelection, setRemovalSelection] = useState<string[]>([]);
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [quickFirstName, setQuickFirstName] = useState("");
@@ -238,6 +240,16 @@ export function MeetingFormDialog({
       ) ?? null
     );
   }, [categoryBulkOptions, selectedCategoryId]);
+
+  const filteredCategoryOptions = useMemo(() => {
+    const query = categorySearch.trim().toLocaleLowerCase("tr-TR");
+    if (!query) {
+      return categoryBulkOptions;
+    }
+    return categoryBulkOptions.filter((group) =>
+      group.name.toLocaleLowerCase("tr-TR").includes(query)
+    );
+  }, [categoryBulkOptions, categorySearch]);
 
   const selectedParticipantItems = useMemo(() => {
     const byId = new Map<string, { id: string; name: string; title: string }>();
@@ -537,147 +549,169 @@ export function MeetingFormDialog({
               </div>
             </fieldset>
 
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
-              Başlık <span className="text-red-600">*</span>
-              <Input
-                autoFocus
-                maxLength={255}
-                onChange={(event) => updateField("title", event.target.value)}
-                onBlur={(event) =>
-                  updateField("title", normalizeTurkishTitle(event.target.value))
-                }
-                required
-                value={values.title}
-              />
-            </label>
+            <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
+              <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                <CalendarDays className="size-4 text-[#16877F]" />
+                <span>Temel Bilgiler ve Zamanlama</span>
+              </div>
 
-            {isSystemAdmin && (
               <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Kurum <span className="text-red-600">*</span>
-                <select
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onChange={(event) => {
-                    setValues((current) => ({
-                      ...current,
-                      institution: event.target.value,
-                      participants: [],
-                    }));
-                    setSelectedCategoryId("");
-                    setValidationMessage("");
-                    setParticipantsChanged(true);
-                  }}
-                  required
-                  value={values.institution}
-                >
-                  <option value="">Kurum seçin</option>
-                  {institutionOptions.map((institution) => (
-                    <option key={institution.id} value={institution.id}>
-                      {institution.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Başlangıç
+                Başlık <span className="text-red-600">*</span>
                 <Input
-                  onChange={(event) => {
-                    const nextStart = event.target.value;
-                    const parsedStart = new Date(nextStart);
-                    setValues((current) => {
-                      if (Number.isNaN(parsedStart.getTime())) {
-                        return { ...current, start_time: nextStart };
-                      }
-                      const nextEnd = new Date(
-                        parsedStart.getTime() + 60 * 60 * 1000
-                      );
-                      return {
-                        ...current,
-                        meeting_date: formatLocalDate(parsedStart),
-                        start_time: nextStart,
-                        end_time: formatLocalDateTime(nextEnd.toISOString()),
-                      };
-                    });
-                    setValidationMessage("");
-                  }}
-                  required
-                  type="datetime-local"
-                  value={values.start_time}
-                />
-              </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700">
-                Bitiş
-                <Input
-                  onChange={(event) =>
-                    updateField("end_time", event.target.value)
+                  autoFocus
+                  className="bg-white"
+                  maxLength={255}
+                  onChange={(event) => updateField("title", event.target.value)}
+                  onBlur={(event) =>
+                    updateField("title", normalizeTurkishTitle(event.target.value))
                   }
                   required
-                  type="datetime-local"
-                  value={values.end_time}
+                  value={values.title}
                 />
               </label>
-              <label className="block space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
-                Durum
-                <select
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                  onChange={(event) => {
-                    if (isMeetingStatus(event.target.value)) {
-                      updateField("status", event.target.value);
+
+              {isSystemAdmin && (
+                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                  Kurum <span className="text-red-600">*</span>
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onChange={(event) => {
+                      setValues((current) => ({
+                        ...current,
+                        institution: event.target.value,
+                        participants: [],
+                      }));
+                      setSelectedCategoryId("");
+                      setCategorySearch("");
+                      setValidationMessage("");
+                      setParticipantsChanged(true);
+                    }}
+                    required
+                    value={values.institution}
+                  >
+                    <option value="">Kurum seçin</option>
+                    {institutionOptions.map((institution) => (
+                      <option key={institution.id} value={institution.id}>
+                        {institution.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                  Başlangıç
+                  <Input
+                    className="bg-white"
+                    onChange={(event) => {
+                      const nextStart = event.target.value;
+                      const parsedStart = new Date(nextStart);
+                      setValues((current) => {
+                        if (Number.isNaN(parsedStart.getTime())) {
+                          return { ...current, start_time: nextStart };
+                        }
+                        const nextEnd = new Date(
+                          parsedStart.getTime() + 60 * 60 * 1000
+                        );
+                        return {
+                          ...current,
+                          meeting_date: formatLocalDate(parsedStart),
+                          start_time: nextStart,
+                          end_time: formatLocalDateTime(nextEnd.toISOString()),
+                        };
+                      });
+                      setValidationMessage("");
+                    }}
+                    required
+                    type="datetime-local"
+                    value={values.start_time}
+                  />
+                </label>
+                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                  Bitiş
+                  <Input
+                    className="bg-white"
+                    onChange={(event) =>
+                      updateField("end_time", event.target.value)
                     }
-                  }}
-                  value={values.status}
-                >
-                  {MEETING_STATUSES.filter((status) => status !== "cancelled").map((status) => (
-                    <option key={status} value={status}>
-                      {status === "planned"
-                        ? "Planlandı"
-                        : status === "in_progress"
-                          ? "Devam ediyor"
-                          : status === "completed"
-                            ? "Tamamlandı"
-                            : "İptal edildi"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                    required
+                    type="datetime-local"
+                    value={values.end_time}
+                  />
+                </label>
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <label
-                htmlFor="meeting-location-select"
-                className="block text-sm font-medium text-slate-700"
-              >
-                {values.entry_type === "event" ? "Etkinlik Yeri" : "Toplantı Yeri"}
-              </label>
-              <select
-                id="meeting-location-select"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                value={isCustomLocation ? "__new__" : values.location}
-                onChange={(event) => {
-                  const selected = event.target.value;
-                  if (selected === "__new__") {
-                    setIsCustomLocation(true);
-                    updateField("location", "");
-                  } else {
-                    setIsCustomLocation(false);
-                    updateField("location", selected);
-                  }
-                }}
-              >
-                <option value="">Yer seçin</option>
-                {locationOptions.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
-                  </option>
-                ))}
-                <option value="__new__">+ Yeni yer ekle...</option>
-              </select>
+            <div className="space-y-4 rounded-2xl border border-indigo-200/70 bg-indigo-50/30 p-4">
+              <div className="flex items-center gap-2 border-b border-indigo-200/60 pb-2 text-xs font-semibold uppercase tracking-wider text-indigo-800">
+                <MapPin className="size-4 text-indigo-600" />
+                <span>Durum ve {values.entry_type === "event" ? "Etkinlik" : "Toplantı"} Yeri</span>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                  Durum
+                  <select
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    onChange={(event) => {
+                      if (isMeetingStatus(event.target.value)) {
+                        updateField("status", event.target.value);
+                      }
+                    }}
+                    value={values.status}
+                  >
+                    {MEETING_STATUSES.filter((status) => status !== "cancelled").map((status) => (
+                      <option key={status} value={status}>
+                        {status === "planned"
+                          ? "Planlandı"
+                          : status === "in_progress"
+                            ? "Devam ediyor"
+                            : status === "completed"
+                              ? "Tamamlandı"
+                              : "İptal edildi"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="space-y-2">
+                  <label
+                    htmlFor="meeting-location-select"
+                    className="block text-sm font-medium text-slate-700"
+                  >
+                    {values.entry_type === "event" ? "Etkinlik Yeri" : "Toplantı Yeri"}
+                  </label>
+                  <select
+                    id="meeting-location-select"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    value={isCustomLocation ? "__new__" : values.location}
+                    onChange={(event) => {
+                      const selected = event.target.value;
+                      if (selected === "__new__") {
+                        setIsCustomLocation(true);
+                        updateField("location", "");
+                      } else {
+                        setIsCustomLocation(false);
+                        updateField("location", selected);
+                      }
+                    }}
+                  >
+                    <option value="">Yer seçin</option>
+                    {locationOptions.map((loc) => (
+                      <option key={loc} value={loc}>
+                        {loc}
+                      </option>
+                    ))}
+                    <option value="__new__">+ Yeni yer ekle...</option>
+                  </select>
+                </div>
+              </div>
 
               {isCustomLocation && (
                 <Input
                   autoFocus
+                  className="bg-white"
                   maxLength={255}
                   placeholder="Yeni yer adını yazın..."
                   onChange={(event) =>
@@ -694,15 +728,16 @@ export function MeetingFormDialog({
               )}
             </div>
 
-            <fieldset className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <legend className="text-sm font-medium text-slate-700">
-                  Katılımcılar
+            <fieldset className="space-y-3 rounded-2xl border border-teal-200/80 bg-teal-50/30 p-4">
+              <div className="flex items-center justify-between gap-2 border-b border-teal-200/70 pb-2">
+                <legend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-900">
+                  <Users className="size-4 text-[#16877F]" />
+                  <span>Katılımcılar</span>
                   <span
-                    className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal ${
                       values.participants.length > 0
-                        ? "bg-teal-50 text-teal-700"
-                        : "bg-slate-100 text-slate-500"
+                        ? "bg-[#16877F] text-white"
+                        : "bg-white text-slate-600 border border-slate-200"
                     }`}
                   >
                     {values.participants.length} kişi seçili
@@ -712,7 +747,7 @@ export function MeetingFormDialog({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-7 px-2 text-xs"
+                  className="h-7 bg-white px-2.5 text-xs"
                   onClick={() => {
                     setQuickAddError("");
                     setIsQuickAddOpen((prev) => !prev);
@@ -791,27 +826,79 @@ export function MeetingFormDialog({
 
               {categoryBulkOptions.length > 0 && (
                 <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 sm:flex-row sm:items-center">
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="relative flex min-w-0 flex-1 items-center gap-2">
                     <Users className="size-4 shrink-0 text-teal-700" />
-                    <select
-                      aria-label="Kategoriye göre toplu katılımcı ekle"
-                      className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
-                      value={selectedCategoryId}
-                      onChange={(e) => setSelectedCategoryId(e.target.value)}
-                    >
-                      <option value="">
-                        Kategoriden toplu ekle (örn. Mütevelli Heyeti)...
-                      </option>
-                      {categoryBulkOptions.map((group) => (
-                        <option key={group.id} value={group.id}>
-                          {group.name} ({group.contactIds.length} kişi
-                          {group.selectedCount > 0
-                            ? ` · ${group.selectedCount} seçili`
-                            : ""}
-                          )
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative min-w-0 flex-1">
+                      <input
+                        type="text"
+                        aria-label="Kategoriye göre toplu katılımcı ekle"
+                        placeholder="Kategori yazın veya seçin (örn. Mütevelli Heyeti)..."
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white pr-7 pl-2.5 text-xs text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                        value={categorySearch}
+                        onFocus={() => setIsCategoryDropdownOpen(true)}
+                        onBlur={() => {
+                          window.setTimeout(() => setIsCategoryDropdownOpen(false), 150);
+                        }}
+                        onChange={(e) => {
+                          setCategorySearch(e.target.value);
+                          setSelectedCategoryId("");
+                          setIsCategoryDropdownOpen(true);
+                        }}
+                      />
+                      {(categorySearch || selectedCategoryId) && (
+                        <button
+                          type="button"
+                          aria-label="Kategori seçimini temizle"
+                          onClick={() => {
+                            setCategorySearch("");
+                            setSelectedCategoryId("");
+                            setIsCategoryDropdownOpen(false);
+                          }}
+                          className="absolute top-1/2 right-1.5 -translate-y-1/2 cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      )}
+                      {isCategoryDropdownOpen && (
+                        <div className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                          {filteredCategoryOptions.length > 0 ? (
+                            filteredCategoryOptions.map((group) => {
+                              const isSelected =
+                                group.id.toString() === selectedCategoryId;
+                              return (
+                                <button
+                                  key={group.id}
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setSelectedCategoryId(group.id.toString());
+                                    setCategorySearch(group.name);
+                                    setIsCategoryDropdownOpen(false);
+                                  }}
+                                  className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-xs transition-colors ${
+                                    isSelected
+                                      ? "bg-teal-50 font-semibold text-teal-800"
+                                      : "text-slate-700 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <span className="truncate">{group.name}</span>
+                                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                    {group.contactIds.length} kişi
+                                    {group.selectedCount > 0
+                                      ? ` · ${group.selectedCount} seçili`
+                                      : ""}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          ) : (
+                            <p className="px-3 py-2 text-xs text-slate-500">
+                              Eşleşen kategori bulunamadı.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <Button
@@ -1003,23 +1090,30 @@ export function MeetingFormDialog({
               </p>
             </fieldset>
 
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
-              {values.entry_type === "event" ? "Program Detayı" : "Gündem"}
-              <textarea
-                className="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                onChange={(event) => updateField("agenda", event.target.value)}
-                value={values.agenda}
-              />
-            </label>
+            <div className="space-y-4 rounded-2xl border border-amber-200/70 bg-amber-50/25 p-4">
+              <div className="flex items-center gap-2 border-b border-amber-200/60 pb-2 text-xs font-semibold uppercase tracking-wider text-amber-900">
+                <FileText className="size-4 text-amber-600" />
+                <span>{values.entry_type === "event" ? "Program Detayı ve Notlar" : "Gündem ve Notlar"}</span>
+              </div>
 
-            <label className="block space-y-2 text-sm font-medium text-slate-700">
-              Notlar
-              <textarea
-                className="min-h-20 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                onChange={(event) => updateField("notes", event.target.value)}
-                value={values.notes}
-              />
-            </label>
+              <label className="block space-y-2 text-sm font-medium text-slate-700">
+                {values.entry_type === "event" ? "Program Detayı" : "Gündem"}
+                <textarea
+                  className="min-h-24 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  onChange={(event) => updateField("agenda", event.target.value)}
+                  value={values.agenda}
+                />
+              </label>
+
+              <label className="block space-y-2 text-sm font-medium text-slate-700">
+                Notlar
+                <textarea
+                  className="min-h-20 w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  onChange={(event) => updateField("notes", event.target.value)}
+                  value={values.notes}
+                />
+              </label>
+            </div>
 
             {(validationMessage || errorMessage) && (
               <p className="text-sm text-red-700" role="alert">
