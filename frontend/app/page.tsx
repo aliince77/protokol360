@@ -93,7 +93,7 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-br from-[#10243A] via-[#152f4d] to-[#114247] text-white">
+      <section className="relative z-20 border-b border-slate-200 bg-gradient-to-br from-[#10243A] via-[#152f4d] to-[#114247] text-white">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-22">
           <div className="space-y-6">
             <span className="inline-flex items-center gap-2 rounded-full border border-teal-400/30 bg-teal-500/15 px-3.5 py-1 text-xs font-semibold text-teal-200">
@@ -119,6 +119,7 @@ export default function LandingPage() {
               </Link>
               <RegistrationDropdownButton
                 label="Kurumsal / Bireysel Üyelik Başvurusu"
+                align="left"
                 className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-6 text-sm font-semibold text-white hover:bg-white/15"
               />
             </div>

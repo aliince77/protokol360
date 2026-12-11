@@ -250,13 +250,27 @@ export default function LoginPage() {
           </div>
 
           <div className="flex min-h-[560px] flex-col justify-center px-6 py-10 sm:px-12">
-            <div className="mb-6">
+            <div className="mb-7">
               <Link
                 href="/"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#526273] transition hover:text-[#10243A]"
+                className="group inline-flex items-center gap-2.5 rounded-full border border-slate-200/90 bg-slate-50/80 py-1.5 pr-3.5 pl-2 text-xs font-semibold text-[#10243A] shadow-xs transition-all hover:border-[#16877F]/50 hover:bg-teal-50/50 hover:shadow-sm"
               >
-                <ArrowLeft className="size-4" aria-hidden="true" />
-                Ana Sayfaya Dön
+                <span className="inline-flex size-7 items-center justify-center rounded-full bg-white shadow-xs ring-1 ring-slate-200/70">
+                  <Image
+                    src="/logo/protokol360-mark.svg"
+                    alt="Protokol360"
+                    width={18}
+                    height={18}
+                  />
+                </span>
+                <span>
+                  Protokol<span className="text-[#16877F]">360</span>
+                </span>
+                <span className="h-3.5 w-px bg-slate-200" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 text-slate-500 transition-colors group-hover:text-[#16877F]">
+                  <ArrowLeft className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+                  Ana Sayfa
+                </span>
               </Link>
             </div>
             <div className="mb-10 w-fit rounded-2xl bg-[#F7F9FC] p-3 lg:hidden">

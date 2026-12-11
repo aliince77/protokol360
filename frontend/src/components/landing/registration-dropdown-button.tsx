@@ -37,11 +37,13 @@ const OPTIONS: {
 interface RegistrationDropdownButtonProps {
   label?: string;
   className?: string;
+  align?: "left" | "right";
 }
 
 export function RegistrationDropdownButton({
   label = "Başvuru Yap / Kayıt Ol",
   className = "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#10243A] px-3.5 text-sm font-semibold text-white hover:bg-[#183352]",
+  align = "right",
 }: RegistrationDropdownButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -101,7 +103,11 @@ export function RegistrationDropdownButton({
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-2 w-76 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl"
+          className={`absolute z-50 mt-2 w-76 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl ${
+            align === "left"
+              ? "left-0 origin-top-left"
+              : "right-0 origin-top-right"
+          }`}
         >
           <p className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Başvuru Türünü Seçin
