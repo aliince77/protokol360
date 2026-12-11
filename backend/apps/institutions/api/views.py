@@ -128,6 +128,12 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         if is_active_param in {"true", "false"}:
             queryset = queryset.filter(is_active=(is_active_param == "true"))
 
+        institution_type_param = (
+            self.request.query_params.get("institution_type") or ""
+        ).strip()
+        if institution_type_param in {"institution", "company", "individual"}:
+            queryset = queryset.filter(institution_type=institution_type_param)
+
         return queryset
 
     def perform_destroy(self, instance):

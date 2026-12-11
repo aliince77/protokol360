@@ -30,7 +30,21 @@ import {
   type PlatformReviewItem,
 } from "@/services/institutions";
 
-export function InstitutionStatsCards({ refreshKey = 0 }: { refreshKey?: number }) {
+export type InstitutionStatsCardKey =
+  | "all_active"
+  | "institution"
+  | "company"
+  | "individual";
+
+export function InstitutionStatsCards({
+  refreshKey = 0,
+  activeCard = null,
+  onSelectCard,
+}: {
+  refreshKey?: number;
+  activeCard?: InstitutionStatsCardKey | null;
+  onSelectCard?: (key: InstitutionStatsCardKey) => void;
+}) {
   const [stats, setStats] = useState<InstitutionStats | null>(null);
 
   useEffect(() => {
@@ -72,34 +86,50 @@ export function InstitutionStatsCards({ refreshKey = 0 }: { refreshKey?: number 
     return null;
   }
 
-  const cards = [
+  const cards: {
+    key: InstitutionStatsCardKey;
+    label: string;
+    value: number;
+    sub: string;
+    icon: typeof Building2;
+    tone: string;
+    activeRing: string;
+  }[] = [
     {
+      key: "all_active",
       label: "Aktif Kurum / Üye",
       value: stats.active_institutions,
       sub: `${stats.inactive_institutions} pasif • ${stats.pending_requests} bekleyen başvuru`,
       icon: Building2,
       tone: "text-[#16877F] bg-teal-50",
+      activeRing: "border-[#16877F] ring-2 ring-[#16877F]/25 bg-teal-50/30",
     },
     {
+      key: "institution",
       label: "Kamu Kurumu",
       value: stats.public_count,
       sub: "Kaymakamlık, belediye, müdürlük",
       icon: Landmark,
       tone: "text-sky-700 bg-sky-50",
+      activeRing: "border-sky-500 ring-2 ring-sky-500/25 bg-sky-50/30",
     },
     {
+      key: "company",
       label: "Özel Kuruluş",
       value: stats.private_count,
       sub: "Şirket, vakıf ve özel sektör",
       icon: Briefcase,
       tone: "text-amber-700 bg-amber-50",
+      activeRing: "border-amber-500 ring-2 ring-amber-500/25 bg-amber-50/30",
     },
     {
+      key: "individual",
       label: "Kişisel / Bireysel",
       value: stats.personal_count,
       sub: `${stats.total_users.toLocaleString("tr-TR")} aktif sistem kullanıcısı`,
       icon: UserRound,
       tone: "text-violet-700 bg-violet-50",
+      activeRing: "border-violet-500 ring-2 ring-violet-500/25 bg-violet-50/30",
     },
   ];
 
@@ -107,8 +137,27 @@ export function InstitutionStatsCards({ refreshKey = 0 }: { refreshKey?: number 
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => {
         const Icon = card.icon;
+        const isActive = activeCard === card.key;
+        const interactiveClass = onSelectCard
+          ? "cursor-pointer text-left transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+          : "";
         return (
-          <Card key={card.label} className="border-slate-200/80 shadow-xs">
+          <Card
+            key={card.label}
+            role={onSelectCard ? "button" : undefined}
+            tabIndex={onSelectCard ? 0 : undefined}
+            aria-pressed={onSelectCard ? isActive : undefined}
+            onClick={() => onSelectCard?.(card.key)}
+            onKeyDown={(e) => {
+              if (onSelectCard && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onSelectCard(card.key);
+              }
+            }}
+            className={`border-slate-200/80 shadow-xs ${interactiveClass} ${
+              isActive ? card.activeRing : ""
+            }`}
+          >
             <CardContent className="flex items-start justify-between gap-3 pt-5">
               <div>
                 <p className="text-xs font-medium text-slate-500">{card.label}</p>

@@ -60,6 +60,7 @@ export async function getInstitutionsPage(params?: {
   page_size?: number;
   search?: string;
   is_active?: boolean;
+  institution_type?: ApplicantType;
 }): Promise<PaginatedResponse<Institution>> {
   const response = await api.get<PaginatedResponse<Institution>>(
     "/institutions/",

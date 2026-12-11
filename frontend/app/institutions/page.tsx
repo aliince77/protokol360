@@ -17,6 +17,7 @@ import { InstitutionRequestsPanel } from "@/components/institutions/institution-
 import {
   InstitutionStatsCards,
   PlatformReviewsPanel,
+  type InstitutionStatsCardKey,
 } from "@/components/institutions/platform-reviews-panel";
 import { SystemAnnouncementDialog } from "@/components/institutions/system-announcement-dialog";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,7 @@ export default function InstitutionsPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | ApplicantType>("all");
   const [isExporting, setIsExporting] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -100,10 +102,11 @@ export default function InstitutionsPage() {
       search: search.trim() || undefined,
       is_active:
         activeFilter === "all" ? undefined : activeFilter === "active",
+      institution_type: typeFilter === "all" ? undefined : typeFilter,
     });
     setInstitutions(res.results);
     setTotalCount(res.count);
-  }, [page, search, activeFilter]);
+  }, [page, search, activeFilter, typeFilter]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -117,6 +120,7 @@ export default function InstitutionsPage() {
       search: search.trim() || undefined,
       is_active:
         activeFilter === "all" ? undefined : activeFilter === "active",
+      institution_type: typeFilter === "all" ? undefined : typeFilter,
     })
       .then((res) => {
         if (!isMounted) return;
@@ -140,7 +144,7 @@ export default function InstitutionsPage() {
     return () => {
       isMounted = false;
     };
-  }, [page, search, activeFilter, router]);
+  }, [page, search, activeFilter, typeFilter, router]);
 
   function openCreate() {
     setEditingInstitution(null);
@@ -419,7 +423,35 @@ export default function InstitutionsPage() {
       </div>
 
       {isSystemAdmin && (
-        <InstitutionStatsCards refreshKey={statsRefreshKey} />
+        <InstitutionStatsCards
+          refreshKey={statsRefreshKey}
+          activeCard={
+            activeFilter === "active"
+              ? typeFilter === "all"
+                ? "all_active"
+                : typeFilter
+              : null
+          }
+          onSelectCard={(cardKey: InstitutionStatsCardKey) => {
+            const currentKey =
+              activeFilter === "active"
+                ? typeFilter === "all"
+                  ? "all_active"
+                  : typeFilter
+                : null;
+            if (currentKey === cardKey) {
+              setActiveFilter("all");
+              setTypeFilter("all");
+            } else if (cardKey === "all_active") {
+              setActiveFilter("active");
+              setTypeFilter("all");
+            } else {
+              setActiveFilter("active");
+              setTypeFilter(cardKey);
+            }
+            setPage(1);
+          }}
+        />
       )}
 
       {isSystemAdmin && (
@@ -444,12 +476,13 @@ export default function InstitutionsPage() {
                   Toplam {totalCount.toLocaleString("tr-TR")} kurum
                 </CardDescription>
               </div>
-              {(search || activeFilter !== "all") && (
+              {(search || activeFilter !== "all" || typeFilter !== "all") && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
                     setActiveFilter("all");
+                    setTypeFilter("all");
                     setPage(1);
                   }}
                   className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
@@ -475,7 +508,23 @@ export default function InstitutionsPage() {
                 />
               </div>
 
-              <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Kurum türü filtresi"
+                  value={typeFilter}
+                  onChange={(e) => {
+                    setTypeFilter(e.target.value as "all" | ApplicantType);
+                    setPage(1);
+                  }}
+                  className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                >
+                  <option value="all">Tüm Türler</option>
+                  <option value="institution">Kamu Kurumu</option>
+                  <option value="company">Özel Kuruluş</option>
+                  <option value="individual">Kişisel / Bireysel</option>
+                </select>
+
+                <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
                 {(
                   [
                     { id: "all", label: "Tümü" },
@@ -499,6 +548,7 @@ export default function InstitutionsPage() {
                     {tab.label}
                   </button>
                 ))}
+              </div>
               </div>
             </div>
           </div>
