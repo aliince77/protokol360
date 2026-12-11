@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canManageUsersRole, isSystemAdminRole } from "@/services/users";
+import { getCallsPage } from "@/services/calls";
 import { getChatPeers } from "@/services/chat";
 import { useCurrentUser } from "./current-user-context";
 import {
@@ -136,13 +137,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const isSystemAdmin = isSystemAdminRole(user?.role);
   const canManageUsers = canManageUsersRole(user?.role);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [callbackCount, setCallbackCount] = useState(0);
 
   useEffect(() => {
     if (!user || (isSystemAdmin && !user.institution_id)) {
       return;
     }
     let isMounted = true;
-    function fetchChatUnread() {
+    function fetchSidebarBadges() {
       getChatPeers()
         .then((res) => {
           if (isMounted) {
@@ -152,9 +154,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         .catch(() => {
           // Ignore silent chat unread polling errors
         });
+      getCallsPage({ status: "callback", page_size: 1 })
+        .then((res) => {
+          if (isMounted) {
+            setCallbackCount(res.count ?? 0);
+          }
+        })
+        .catch(() => {
+          // Ignore silent callback count polling errors
+        });
     }
-    fetchChatUnread();
-    const timer = window.setInterval(fetchChatUnread, 10_000);
+    fetchSidebarBadges();
+    const timer = window.setInterval(fetchSidebarBadges, 10_000);
     return () => {
       isMounted = false;
       window.clearInterval(timer);
@@ -293,6 +304,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                           strokeWidth={1.8}
                         />
                         <span className="flex-1">{item.title}</span>
+                        {item.href === "/calls" && callbackCount > 0 && (
+                          <span
+                            title={`${callbackCount} geri aranacak kayıt`}
+                            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-sky-600 px-1.5 text-[10px] font-bold text-white"
+                          >
+                            {callbackCount > 99 ? "99+" : callbackCount}
+                          </span>
+                        )}
                         {item.href === "/chat" && chatUnreadCount > 0 && (
                           <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
                             {chatUnreadCount > 99 ? "99+" : chatUnreadCount}

@@ -10,14 +10,12 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
-  ClipboardCheck,
   Clock3,
   ListTodo,
   MapPin,
   PhoneCall,
   Plus,
   Timer,
-  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,16 +49,6 @@ import {
   toggleOfficialNoteResolve,
   type OfficialNotePriority,
 } from "@/services/official-notes";
-
-type DashboardMetric = {
-  title: string;
-  description: string;
-  href: string;
-  value: number;
-  icon: LucideIcon;
-  iconClassName: string;
-  iconBackgroundClassName: string;
-};
 
 const PERIOD_OPTIONS: { id: DashboardPeriod; label: string }[] = [
   { id: "today", label: "Bugün" },
@@ -272,45 +260,6 @@ export default function DashboardPage() {
     return null;
   }
 
-  const metrics: DashboardMetric[] = [
-    {
-      title: "Bugünkü Program",
-      description: "Bugün planlanan toplantı ve etkinlikler",
-      href: "/meetings",
-      value: data.today_meetings,
-      icon: CalendarDays,
-      iconClassName: "text-teal-700",
-      iconBackgroundClassName: "bg-teal-50",
-    },
-    {
-      title: "Bekleyen Görevler",
-      description: "Tamamlanmayı bekleyen işler",
-      href: "/tasks",
-      value: data.pending_tasks,
-      icon: ListTodo,
-      iconClassName: "text-slate-700",
-      iconBackgroundClassName: "bg-slate-100",
-    },
-    {
-      title: "Geri Aranacaklar",
-      description: "Geri dönüş bekleyen aramalar",
-      href: "/calls",
-      value: data.callback_calls,
-      icon: PhoneCall,
-      iconClassName: "text-sky-700",
-      iconBackgroundClassName: "bg-sky-50",
-    },
-    {
-      title: "Bugünkü Ajanda",
-      description: "Bugün için tamamlanmamış kayıtlar",
-      href: "/agendas",
-      value: data.today_agenda_items,
-      icon: ClipboardCheck,
-      iconClassName: "text-amber-700",
-      iconBackgroundClassName: "bg-amber-50",
-    },
-  ];
-
   const upcomingCountdown =
     data.next_upcoming && nowMs !== null
       ? formatCountdown(data.next_upcoming.start_time, nowMs)
@@ -478,49 +427,30 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
+        {data.callback_calls > 0 && (
+          <Link
+            href="/calls"
+            className="flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-2.5 text-sm transition-colors hover:border-sky-300 hover:bg-sky-100/70"
+          >
+            <div className="flex items-center gap-2.5 text-sky-900">
+              <span className="inline-flex size-7 items-center justify-center rounded-lg bg-sky-600 text-white">
+                <PhoneCall className="size-3.5" aria-hidden="true" />
+              </span>
+              <span className="font-medium">
+                Geri dönüş bekleyen{" "}
+                <strong className="font-bold tabular-nums">
+                  {data.callback_calls.toLocaleString("tr-TR")}
+                </strong>{" "}
+                arama bulunuyor.
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700">
+              Aramalar
+              <ChevronRight className="size-3.5" />
+            </span>
+          </Link>
+        )}
 
-          return (
-            <Link key={metric.title} href={metric.href} className="block">
-              <Card
-                className="h-full border border-slate-200/80 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-              >
-              <CardHeader className="grid-cols-[1fr_auto] gap-4">
-                <div className="space-y-1">
-                  <CardDescription className="text-xs font-medium text-slate-500">
-                    {metric.description}
-                  </CardDescription>
-                  <CardTitle className="text-base font-semibold text-slate-800">
-                    {metric.title}
-                  </CardTitle>
-                </div>
-                <CardAction>
-                  <span
-                    className={`flex size-11 items-center justify-center rounded-xl ${metric.iconBackgroundClassName}`}
-                  >
-                    <Icon
-                      aria-hidden="true"
-                      className={`size-5 ${metric.iconClassName}`}
-                      strokeWidth={1.8}
-                    />
-                  </span>
-                </CardAction>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-semibold tracking-tight text-slate-950">
-                  {metric.value.toLocaleString("tr-TR")}
-                </p>
-                <p className="mt-2 text-xs font-medium text-slate-400">
-                  Güncel toplam
-                </p>
-              </CardContent>
-            </Card>
-            </Link>
-          );
-        })}
-      </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card className="border border-slate-200/80 shadow-sm">
           <CardHeader className="space-y-3 border-b border-slate-100">
@@ -536,6 +466,8 @@ export default function DashboardPage() {
                   data.meetings_range_count ?? data.today_meetings
                 ).toLocaleString("tr-TR")}{" "}
                 kayıt
+                {meetingsPeriod !== "today" &&
+                  ` • Bugün ${data.today_meetings.toLocaleString("tr-TR")}`}
               </Link>
             </div>
             <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
@@ -634,7 +566,7 @@ export default function DashboardPage() {
                 {(data.tasks_range_count ?? data.pending_tasks).toLocaleString(
                   "tr-TR"
                 )}{" "}
-                görev
+                görev • Toplam {data.pending_tasks.toLocaleString("tr-TR")} bekleyen
               </Link>
             </div>
             <div className="inline-flex w-fit rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
