@@ -1,3 +1,4 @@
+import logging
 import secrets
 
 from django.conf import settings
@@ -19,7 +20,11 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
+from apps.accounts.emails import (
+    PUBLIC_SITE_URL,
+    send_first_login_admin_notification,
+    send_protokol360_email,
+)
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageUsers,
@@ -166,9 +171,23 @@ class PasswordResetConfirmAPIView(APIView):
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
 
+logger = logging.getLogger(__name__)
+
+
 def _record_login_event(request, user, method_label: str) -> None:
     now = timezone.now()
-    User.objects.filter(pk=user.pk).update(last_seen_at=now, last_login=now)
+    is_first_login = (
+        User.objects.filter(pk=user.pk, last_login__isnull=True).update(
+            last_seen_at=now,
+            last_login=now,
+        )
+        > 0
+    )
+    if not is_first_login:
+        User.objects.filter(pk=user.pk).update(last_seen_at=now, last_login=now)
+
+    ip_address = get_client_ip(request)
+    user_agent = get_user_agent(request)
     record_audit_log(
         action="login",
         model_name="Oturum",
@@ -177,9 +196,24 @@ def _record_login_event(request, user, method_label: str) -> None:
         description=f"Sisteme giriş yapıldı ({method_label}).",
         user=user,
         institution=user.institution,
-        ip_address=get_client_ip(request),
-        user_agent=get_user_agent(request),
+        ip_address=ip_address,
+        user_agent=user_agent,
     )
+    if is_first_login:
+        try:
+            send_first_login_admin_notification(
+                user,
+                method_label=method_label,
+                ip_address=ip_address,
+                user_agent=user_agent,
+                login_time=now,
+            )
+        except Exception as exc:
+            logger.warning(
+                "İlk giriş yönetici bildirim e-postası gönderilemedi (%s): %s",
+                user.username,
+                exc,
+            )
 
 
 class LoginTokenView(APIView):

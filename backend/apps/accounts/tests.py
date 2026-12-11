@@ -460,3 +460,116 @@ class AccountApiTests(APITestCase):
         target.refresh_from_db()
         self.assertTrue(target.check_password("NewStrongPassword123!"))
         self.assertFalse(target.must_change_password)
+
+    def test_first_login_sends_admin_notification_email_once(self):
+        sys_admin = User.objects.create_user(
+            username="sysadmin@protokol360.com",
+            email="sysadmin@protokol360.com",
+            password="StrongPassword123!",
+        )
+        assign_application_role(sys_admin, SYSTEM_ADMIN)
+        new_user = User.objects.create_user(
+            username="ilkgiris@kurum.gov.tr",
+            email="ilkgiris@kurum.gov.tr",
+            first_name="Ayşe",
+            last_name="Demir",
+            password="StrongPassword123!",
+            institution=self.institution,
+        )
+        assign_application_role(new_user, VIEWER)
+        self.client.force_authenticate(user=None)
+        mail.outbox.clear()
+
+        first_res = self.client.post(
+            "/api/token/",
+            {"username": "ilkgiris@kurum.gov.tr", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(first_res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", first_res.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("sysadmin@protokol360.com", mail.outbox[0].to)
+        self.assertIn("İlk Giriş Bildirimi:", mail.outbox[0].subject)
+        self.assertIn("Ayşe Demir", mail.outbox[0].body)
+
+        mail.outbox.clear()
+        second_res = self.client.post(
+            "/api/token/",
+            {"username": "ilkgiris@kurum.gov.tr", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(second_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_first_login_with_email_2fa_notifies_admin_after_verification(self):
+        sys_admin = User.objects.create_user(
+            username="sysadmin2@protokol360.com",
+            email="sysadmin2@protokol360.com",
+            password="StrongPassword123!",
+        )
+        assign_application_role(sys_admin, SYSTEM_ADMIN)
+        otp_user = User.objects.create_user(
+            username="otpuser@kurum.gov.tr",
+            email="otpuser@kurum.gov.tr",
+            first_name="Can",
+            last_name="Yılmaz",
+            password="StrongPassword123!",
+            institution=self.institution,
+            email_otp_enabled=True,
+        )
+        assign_application_role(otp_user, VIEWER)
+        self.client.force_authenticate(user=None)
+        mail.outbox.clear()
+
+        login_res = self.client.post(
+            "/api/token/",
+            {"username": "otpuser@kurum.gov.tr", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(login_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(login_res.data["requires_2fa"])
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["otpuser@kurum.gov.tr"])
+
+        otp_match = re.search(r"\b(\d{6})\b", mail.outbox[0].body)
+        self.assertIsNotNone(otp_match)
+        code = otp_match.group(1)
+
+        mail.outbox.clear()
+        verify_res = self.client.post(
+            "/api/v1/accounts/2fa/verify/",
+            {
+                "challenge_token": login_res.data["challenge_token"],
+                "code": code,
+                "method": "email",
+            },
+            format="json",
+        )
+        self.assertEqual(verify_res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", verify_res.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("sysadmin2@protokol360.com", mail.outbox[0].to)
+        self.assertIn("İlk Giriş Bildirimi:", mail.outbox[0].subject)
+
+    @patch(
+        "apps.accounts.api.views.send_first_login_admin_notification",
+        side_effect=RuntimeError("SMTP down"),
+    )
+    def test_first_login_succeeds_even_if_admin_email_fails(self, mock_notify):
+        new_user = User.objects.create_user(
+            username="mailfail@kurum.gov.tr",
+            email="mailfail@kurum.gov.tr",
+            password="StrongPassword123!",
+            institution=self.institution,
+        )
+        assign_application_role(new_user, VIEWER)
+        self.client.force_authenticate(user=None)
+
+        res = self.client.post(
+            "/api/token/",
+            {"username": "mailfail@kurum.gov.tr", "password": "StrongPassword123!"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertIn("access", res.data)
+        mock_notify.assert_called_once()

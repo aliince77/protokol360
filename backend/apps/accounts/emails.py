@@ -1,6 +1,11 @@
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.html import escape
+
+from apps.accounts.rbac import SYSTEM_ADMIN, get_application_role
 
 PUBLIC_SITE_URL = "https://protokol360.com"
 PUBLIC_LOGO_URL = f"{PUBLIC_SITE_URL}/icons/icon-192.png"
@@ -188,4 +193,93 @@ def send_protokol360_email(
         ),
         recipient_list=recipient_list,
         fail_silently=False,
+    )
+
+
+def get_admin_notification_emails(extra_emails: list[str] | None = None) -> list[str]:
+    """Return unique recipient emails for system-administrator notifications."""
+    user_model = get_user_model()
+    sys_admin_emails = (
+        user_model.objects.filter(
+            Q(groups__name=SYSTEM_ADMIN) | Q(is_superuser=True),
+            is_active=True,
+        )
+        .values_list("email", flat=True)
+        .distinct()
+    )
+    configured_admin_emails = [
+        e.strip()
+        for e in (getattr(settings, "ADMIN_NOTIFICATION_EMAIL", "") or "").split(",")
+        if e.strip()
+    ]
+    admin_emails = sorted(
+        {email.strip() for email in sys_admin_emails if email and email.strip()}
+        | {email.strip() for email in (extra_emails or []) if email and email.strip()}
+        | set(configured_admin_emails)
+    )
+    fallback_admin_email = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
+    if (
+        not admin_emails
+        and fallback_admin_email
+        and "@" in fallback_admin_email
+        and not fallback_admin_email.endswith("@smtp-brevo.com")
+    ):
+        admin_emails.append(fallback_admin_email)
+    return admin_emails
+
+
+def send_first_login_admin_notification(
+    user,
+    *,
+    method_label: str,
+    ip_address: str = "",
+    user_agent: str = "",
+    login_time=None,
+    mail_sender=None,
+) -> None:
+    """Notify system administrators when a user completes their first login."""
+    admin_emails = get_admin_notification_emails()
+    if not admin_emails:
+        return
+
+    display_name = user.get_full_name().strip() or user.username
+    institution_name = user.institution.name if getattr(user, "institution", None) else "-"
+    role_name = get_application_role(user) or "-"
+    email_text = user.email or "-"
+    login_dt = timezone.localtime(login_time or timezone.now()).strftime("%d.%m.%Y %H:%M")
+
+    send_protokol360_email(
+        subject=f"İlk Giriş Bildirimi: {display_name}",
+        recipient_list=admin_emails,
+        plain_text=(
+            "Protokol360 sisteminde bir kullanıcı ilk kez giriş yaptı.\n\n"
+            f"Kullanıcı: {display_name}\n"
+            f"Kullanıcı Adı: {user.username}\n"
+            f"E-posta: {email_text}\n"
+            f"Kurum: {institution_name}\n"
+            f"Rol: {role_name}\n"
+            f"Giriş Yöntemi: {method_label}\n"
+            f"Giriş Zamanı: {login_dt}\n"
+            f"IP Adresi: {ip_address or '-'}\n"
+            f"Tarayıcı / Cihaz: {user_agent or '-'}\n"
+        ),
+        badge="İlk Giriş",
+        title=f"Kullanıcı İlk Girişini Yaptı: {display_name}",
+        greeting="Sayın Sistem Yöneticisi,",
+        paragraphs=[
+            f"{display_name} kullanıcısı Protokol360 sistemine ilk kez başarılı şekilde giriş yaptı.",
+        ],
+        details=[
+            ("Kullanıcı", display_name),
+            ("Kullanıcı Adı", user.username),
+            ("E-posta", email_text),
+            ("Kurum", institution_name),
+            ("Rol", role_name),
+            ("Giriş Yöntemi", method_label),
+            ("Giriş Zamanı", login_dt),
+            ("IP Adresi", ip_address or "-"),
+        ],
+        cta_label="Kullanıcı Yönetimine Git →",
+        cta_url=f"{PUBLIC_SITE_URL}/users",
+        mail_sender=mail_sender,
     )

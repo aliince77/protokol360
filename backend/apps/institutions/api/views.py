@@ -14,7 +14,11 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.emails import PUBLIC_SITE_URL, send_protokol360_email
+from apps.accounts.emails import (
+    PUBLIC_SITE_URL,
+    get_admin_notification_emails,
+    send_protokol360_email,
+)
 from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageInstitutions,
@@ -287,27 +291,9 @@ class PublicInstitutionRequestCreateView(APIView):
         except Exception as exc:
             logger.warning("Başvuru teşekkür e-postası gönderilemedi: %s", exc)
 
-        configured_admin_emails = [
-            e.strip()
-            for e in (getattr(settings, "ADMIN_NOTIFICATION_EMAIL", "") or "").split(",")
-            if e.strip()
-        ]
-        admin_emails = sorted(
-            {
-                email.strip()
-                for _, email in sys_admins
-                if email and email.strip()
-            }
-            | set(configured_admin_emails)
+        admin_emails = get_admin_notification_emails(
+            extra_emails=[email for _, email in sys_admins if email]
         )
-        fallback_admin_email = (getattr(settings, "EMAIL_HOST_USER", "") or "").strip()
-        if (
-            not admin_emails
-            and fallback_admin_email
-            and "@" in fallback_admin_email
-            and not fallback_admin_email.endswith("@smtp-brevo.com")
-        ):
-            admin_emails.append(fallback_admin_email)
 
         if admin_emails:
             try:
