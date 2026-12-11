@@ -17,12 +17,14 @@ import {
   type AuthTokens,
   type TwoFactorChallenge,
 } from "@/services/auth";
+import { PwaInstallGuideDialog } from "@/components/layout/pwa-install-guide-dialog";
 import { getCurrentUser } from "@/services/users";
 
 export default function LoginPage() {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
   const [otpCode, setOtpCode] = useState("");
@@ -650,9 +652,23 @@ export default function LoginPage() {
                 </button>
               </form>
             )}
+            <div className="mt-6 border-t border-slate-100 pt-4 text-center">
+              <button
+                type="button"
+                onClick={() => setIsInstallGuideOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#16877F] hover:underline"
+              >
+                <Smartphone className="size-3.5" aria-hidden="true" />
+                Telefon Ana Ekranına Nasıl Eklenir?
+              </button>
+            </div>
           </div>
         </section>
       </div>
+      <PwaInstallGuideDialog
+        open={isInstallGuideOpen}
+        onOpenChange={setIsInstallGuideOpen}
+      />
     </main>
   );
 }

@@ -14,11 +14,13 @@ import {
   MessageCircle,
   Phone,
   Settings,
+  Smartphone,
   StickyNote,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PwaInstallGuideDialog } from "./pwa-install-guide-dialog";
 import { canManageUsersRole, isSystemAdminRole } from "@/services/users";
 import { getCallsPage } from "@/services/calls";
 import { getChatPeers } from "@/services/chat";
@@ -138,6 +140,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const canManageUsers = canManageUsersRole(user?.role);
   const [chatUnreadCount, setChatUnreadCount] = useState(0);
   const [callbackCount, setCallbackCount] = useState(0);
+  const [isInstallGuideOpen, setIsInstallGuideOpen] = useState(false);
 
   useEffect(() => {
     if (!user || (isSystemAdmin && !user.institution_id)) {
@@ -334,11 +337,23 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      <div className="shrink-0 border-t border-slate-100 px-6 py-4">
-        <p className="text-[10px] font-medium tracking-wide text-slate-400">
+      <div className="shrink-0 space-y-2.5 border-t border-slate-100 px-5 py-3.5">
+        <button
+          type="button"
+          onClick={() => setIsInstallGuideOpen(true)}
+          className="flex w-full cursor-pointer items-center gap-2 rounded-xl border border-teal-200/80 bg-teal-50/50 px-3 py-2 text-left text-xs font-medium text-[#0F5E58] transition-colors hover:border-[#16877F]/50 hover:bg-teal-50"
+        >
+          <Smartphone className="size-4 shrink-0 text-[#16877F]" aria-hidden="true" />
+          <span className="truncate">Telefona Uygulama Gibi Ekle</span>
+        </button>
+        <p className="px-1 text-[10px] font-medium tracking-wide text-slate-400">
           PROTOKOL360 · KURUMSAL
         </p>
       </div>
+      <PwaInstallGuideDialog
+        open={isInstallGuideOpen}
+        onOpenChange={setIsInstallGuideOpen}
+      />
     </div>
   );
 }
