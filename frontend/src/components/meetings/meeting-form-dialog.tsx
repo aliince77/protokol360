@@ -280,13 +280,19 @@ export function MeetingFormDialog({
     return scopedContacts.filter((contact) => {
       const fullName = getParticipantName(contact).toLocaleLowerCase("tr-TR");
       const title = (contact.title ?? "").toLocaleLowerCase("tr-TR");
+      const instName = (contact.institution_name ?? "").toLocaleLowerCase("tr-TR");
       const catName = contact.category
         ? (categoryNameById.get(contact.category) ?? "").toLocaleLowerCase("tr-TR")
         : "";
+      const phone = (contact.phone ?? "").toLocaleLowerCase("tr-TR");
+      const mobile = (contact.mobile_phone ?? "").toLocaleLowerCase("tr-TR");
       return (
         fullName.includes(query) ||
         title.includes(query) ||
-        catName.includes(query)
+        instName.includes(query) ||
+        catName.includes(query) ||
+        phone.includes(query) ||
+        mobile.includes(query)
       );
     });
   }, [scopedContacts, participantSearch, categoryNameById]);
