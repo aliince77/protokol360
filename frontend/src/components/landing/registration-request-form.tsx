@@ -70,6 +70,7 @@ export function RegistrationRequestForm() {
     useState<ApplicantType>("institution");
   const [organizationName, setOrganizationName] = useState("");
   const [shortName, setShortName] = useState("");
+  const [shortNameEditedManually, setShortNameEditedManually] = useState(false);
   const [phone, setPhone] = useState("");
   const [landline, setLandline] = useState("");
   const [organizationEmail, setOrganizationEmail] = useState("");
@@ -279,20 +280,34 @@ export function RegistrationRequestForm() {
                     : "Kurum / Kuruluş Adı * (Örn: Menteşe Kaymakamlığı)"
                 }
                 value={organizationName}
-                onChange={(e) => setOrganizationName(e.target.value)}
-                onBlur={(e) =>
-                  setOrganizationName(normalizeTurkishUpper(e.target.value))
-                }
+                onChange={(e) => {
+                  const nextOrg = e.target.value;
+                  setOrganizationName(nextOrg);
+                  if (!shortNameEditedManually) {
+                    setShortName(nextOrg.slice(0, 100));
+                  }
+                }}
+                onBlur={(e) => {
+                  const normalizedOrg = normalizeTurkishUpper(e.target.value);
+                  setOrganizationName(normalizedOrg);
+                  if (!shortNameEditedManually) {
+                    setShortName(normalizedOrg.slice(0, 100));
+                  }
+                }}
               />
             </div>
             <Input
+              maxLength={100}
               placeholder={
                 isCompany
                   ? "Kısa Ad / Marka (İsteğe bağlı)"
                   : "Kısa Ad (İsteğe bağlı)"
               }
               value={shortName}
-              onChange={(e) => setShortName(e.target.value)}
+              onChange={(e) => {
+                setShortNameEditedManually(true);
+                setShortName(e.target.value);
+              }}
               onBlur={(e) => setShortName(e.target.value.trim())}
             />
             <Input
