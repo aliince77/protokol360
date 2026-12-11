@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, LogOut, Palette, Settings, Star, UserRound } from "lucide-react";
+import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, Clock3, LogOut, Palette, Settings, Star, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -43,6 +43,20 @@ export default function Header() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const initTimer = window.setTimeout(() => {
+      setNow(new Date());
+    }, 0);
+    const clockTimer = window.setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(clockTimer);
+    };
+  }, []);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -208,6 +222,32 @@ export default function Header() {
         </div>
       </div>
       <div className="ml-4 flex shrink-0 items-center gap-2 sm:gap-3">
+        {now && (
+          <div
+            aria-label="Anlık saat ve tarih"
+            className="hidden items-center gap-2.5 rounded-xl border border-slate-200/90 bg-slate-50/90 px-3 py-1.5 shadow-xs md:flex"
+          >
+            <span className="flex items-center gap-1.5 font-mono text-sm font-bold tracking-tight tabular-nums text-[#10243A]">
+              <Clock3 aria-hidden="true" className="size-3.5 text-[#16877F]" />
+              {now.toLocaleTimeString("tr-TR", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+              })}
+            </span>
+            <span className="h-4 w-px bg-slate-200" aria-hidden="true" />
+            <span className="text-xs font-medium text-slate-600">
+              {now.toLocaleDateString("tr-TR", {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+              })}{" "}
+              <span className="font-semibold text-[#16877F]">
+                {now.toLocaleDateString("tr-TR", { weekday: "long" })}
+              </span>
+            </span>
+          </div>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
