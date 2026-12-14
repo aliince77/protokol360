@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PlatformReviewsPanel } from "@/components/institutions/platform-reviews-panel";
 import {
   Card,
   CardAction,
@@ -391,6 +392,8 @@ export function SystemAdminDashboard() {
           )}
         </CardContent>
       </Card>
+
+      <PlatformReviewsPanel />
 
       <Dialog
         open={rejectTarget !== null}

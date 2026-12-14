@@ -16,7 +16,25 @@ class ContactSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Contact
-        fields = '__all__'
+        fields = (
+            "id",
+            "first_name",
+            "last_name",
+            "title",
+            "email",
+            "phone",
+            "mobile_phone",
+            "notes",
+            "is_favorite",
+            "is_active",
+            "created_at",
+            "updated_at",
+            "category",
+            "category_name",
+            "institution_name",
+            "owner_institution",
+        )
+        read_only_fields = ("id", "created_at", "updated_at")
 
     def validate(self, attrs):
         if "first_name" in attrs:

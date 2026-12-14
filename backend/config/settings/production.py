@@ -72,5 +72,6 @@ REST_FRAMEWORK = {
         "anon": "60/minute",
         "user": "1200/minute",
         "auth": "20/minute",
+        "public_request": "5/hour",
     },
 }

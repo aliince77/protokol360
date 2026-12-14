@@ -1,7 +1,7 @@
 "use client";
 
 import axios from "axios";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Briefcase, CheckCircle2, Landmark, Send, UserRound, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,8 @@ export function RegistrationRequestForm() {
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [notes, setNotes] = useState("");
+  const [hpCheck, setHpCheck] = useState("");
+  const formStartedAtRef = useRef<number>(Date.now());
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -157,6 +159,8 @@ export function RegistrationRequestForm() {
         contact_phone: formatPhoneNumber(contactPhone),
         contact_email: contactEmail.trim().toLowerCase(),
         notes: notes.trim(),
+        hp_check: hpCheck,
+        form_started_at: formStartedAtRef.current,
       });
       setIsSubmitted(true);
     } catch (error: unknown) {
@@ -219,6 +223,21 @@ export function RegistrationRequestForm() {
 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+      >
+        <label htmlFor="req-hp-check">Web</label>
+        <input
+          id="req-hp-check"
+          name="hp_check"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={hpCheck}
+          onChange={(e) => setHpCheck(e.target.value)}
+        />
+      </div>
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">

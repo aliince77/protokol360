@@ -2,10 +2,13 @@ import io
 import logging
 import os
 import secrets
+import time
 from PIL import Image, ImageOps
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.core.mail import send_mail
+from django.core.validators import URLValidator
 from django.db import transaction
 from rest_framework import serializers
 
@@ -530,6 +533,13 @@ def provision_institution_user(
 
 
 class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
+    hp_check = serializers.CharField(
+        required=False, allow_blank=True, write_only=True
+    )
+    form_started_at = serializers.IntegerField(
+        required=False, write_only=True
+    )
+
     class Meta:
         model = InstitutionRequest
         fields = (
@@ -550,6 +560,8 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
             "notes",
             "status",
             "created_at",
+            "hp_check",
+            "form_started_at",
         )
         read_only_fields = ("id", "status", "created_at")
         extra_kwargs = {
@@ -557,6 +569,23 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
         }
 
     def validate(self, attrs):
+        hp_check = (attrs.pop("hp_check", "") or "").strip()
+        if hp_check:
+            raise serializers.ValidationError(
+                {"detail": "Geçersiz form gönderimi."}
+            )
+        form_started_at = attrs.pop("form_started_at", None)
+        if form_started_at is not None:
+            elapsed_ms = int(time.time() * 1000) - int(form_started_at)
+            if elapsed_ms < 1500:
+                raise serializers.ValidationError(
+                    {
+                        "detail": (
+                            "Form çok hızlı gönderildi. Lütfen birkaç saniye bekleyip tekrar deneyin."
+                        )
+                    }
+                )
+
         raw_org_name = (attrs.get("organization_name") or "").strip()
         if not raw_org_name:
             if attrs.get("applicant_type") == "individual":
@@ -584,6 +613,14 @@ class PublicInstitutionRequestSerializer(serializers.ModelSerializer):
             raw_web = attrs["website"].strip()
             if raw_web and not raw_web.startswith(("http://", "https://")):
                 raw_web = f"https://{raw_web}"
+            if raw_web:
+                url_validator = URLValidator(schemes=["http", "https"])
+                try:
+                    url_validator(raw_web)
+                except DjangoValidationError as exc:
+                    raise serializers.ValidationError(
+                        {"website": "Lütfen geçerli bir web adresi girin."}
+                    ) from exc
             attrs["website"] = raw_web
         attrs["contact_email"] = attrs["contact_email"].strip().lower()
 

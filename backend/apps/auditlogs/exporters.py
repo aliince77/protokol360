@@ -6,6 +6,15 @@ from xml.sax.saxutils import escape
 from django.http import HttpResponse
 
 MAX_EXPORT_ROWS = 5000
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_spreadsheet_cell(raw_val) -> str:
+    """Neutralize leading spreadsheet formula characters to prevent CSV/XLSX injection."""
+    text = str(raw_val if raw_val is not None else "")
+    if text.startswith(_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
 
 
 def _col_letter(index: int) -> str:
@@ -42,7 +51,7 @@ def build_xlsx_bytes(
         cells_xml = []
         for col_idx, raw_val in enumerate(row_values, start=1):
             ref = f"{_col_letter(col_idx)}{row_idx}"
-            val = escape(str(raw_val if raw_val is not None else ""))
+            val = escape(_sanitize_spreadsheet_cell(raw_val))
             cells_xml.append(
                 f'<c r="{ref}" s="{style_id}" t="inlineStr"><is><t>{val}</t></is></c>'
             )
@@ -147,9 +156,9 @@ def build_tabular_export_response(
         response["Content-Disposition"] = f'attachment; filename="{filename_stem}.csv"'
         response.write("\ufeff")
         writer = csv.writer(response, delimiter=";")
-        writer.writerow(headers)
+        writer.writerow([_sanitize_spreadsheet_cell(h) for h in headers])
         for row in export_rows:
-            writer.writerow(row)
+            writer.writerow([_sanitize_spreadsheet_cell(cell) for cell in row])
 
     if truncated:
         response["X-Export-Truncated"] = "true"

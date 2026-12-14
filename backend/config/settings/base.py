@@ -162,6 +162,7 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_THROTTLE_RATES": {
         "auth": "60/minute",
+        "public_request": "10/hour",
     },
     "DEFAULT_PAGINATION_CLASS": "apps.accounts.pagination.StandardPagination",
     "PAGE_SIZE": 20,

@@ -121,6 +121,8 @@ export interface PublicInstitutionRequestPayload {
   contact_phone: string;
   contact_email: string;
   notes?: string;
+  hp_check?: string;
+  form_started_at?: number;
 }
 
 export interface InstitutionRequest {

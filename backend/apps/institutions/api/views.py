@@ -207,7 +207,7 @@ class PublicInstitutionRequestCreateView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "auth"
+    throttle_scope = "public_request"
 
     def post(self, request):
         serializer = PublicInstitutionRequestSerializer(data=request.data)
@@ -521,7 +521,10 @@ class PlatformReviewViewSet(viewsets.ModelViewSet):
             is_published=False,
         )
         sys_admin_ids = list(
-            User.objects.filter(groups__name=SYSTEM_ADMIN, is_active=True)
+            User.objects.filter(
+                Q(groups__name=SYSTEM_ADMIN) | Q(is_superuser=True),
+                is_active=True,
+            )
             .exclude(pk=self.request.user.pk)
             .values_list("id", flat=True)
             .distinct()
