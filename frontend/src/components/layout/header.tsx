@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound } from "lucide-react";
+import { Bell, BellRing, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -575,72 +575,93 @@ export default function Header() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={(e) => void handleReviewSubmit(e)} className="space-y-4">
-            <div className="space-y-1.5">
-              <span className="block text-xs font-medium text-slate-700">
-                Puanınız ({reviewRating} / 5)
-              </span>
-              <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    aria-label={`${star} yıldız`}
-                    onClick={() => setReviewRating(star)}
-                    className="cursor-pointer rounded-md p-1 hover:bg-amber-50"
-                  >
-                    <Star
-                      className={`size-6 ${
-                        star <= reviewRating
-                          ? "fill-amber-400 text-amber-500"
-                          : "text-slate-300"
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="block space-y-1.5 text-xs font-medium text-slate-700">
-              Yorumunuz *
-              <textarea
-                rows={4}
-                required
-                maxLength={600}
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Platform hakkındaki deneyiminizi ve görüşlerinizi yazın..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-[#16877F]"
-              />
-            </label>
-
-            {reviewFeedback && (
-              <p
+          {reviewFeedback?.tone === "success" ? (
+            <div className="space-y-4 py-2">
+              <div
                 role="status"
-                className={`rounded-lg border px-3 py-2 text-xs ${
-                  reviewFeedback.tone === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-red-200 bg-red-50 text-red-700"
-                }`}
+                className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-5 text-center"
               >
-                {reviewFeedback.text}
-              </p>
-            )}
+                <CheckCircle2
+                  className="size-9 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-semibold text-emerald-900">
+                  Değerlendirmeniz Alındı
+                </p>
+                <p className="text-xs leading-relaxed text-emerald-800">
+                  {reviewFeedback.text}
+                </p>
+              </div>
+              <DialogFooter>
+                <Button type="button" onClick={() => setIsReviewOpen(false)}>
+                  Kapat
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleReviewSubmit(e)} className="space-y-4">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700">
+                  Puanınız ({reviewRating} / 5)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      aria-label={`${star} yıldız`}
+                      onClick={() => setReviewRating(star)}
+                      className="cursor-pointer rounded-md p-1 hover:bg-amber-50"
+                    >
+                      <Star
+                        className={`size-6 ${
+                          star <= reviewRating
+                            ? "fill-amber-400 text-amber-500"
+                            : "text-slate-300"
+                        }`}
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isReviewSaving}
-                onClick={() => setIsReviewOpen(false)}
-              >
-                Kapat
-              </Button>
-              <Button type="submit" disabled={isReviewSaving}>
-                {isReviewSaving ? "Gönderiliyor..." : "Değerlendirmeyi Gönder"}
-              </Button>
-            </DialogFooter>
-          </form>
+              <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+                Yorumunuz *
+                <textarea
+                  rows={4}
+                  required
+                  maxLength={600}
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  placeholder="Platform hakkındaki deneyiminizi ve görüşlerinizi yazın..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-[#16877F]"
+                />
+              </label>
+
+              {reviewFeedback && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {reviewFeedback.text}
+                </p>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isReviewSaving}
+                  onClick={() => setIsReviewOpen(false)}
+                >
+                  Kapat
+                </Button>
+                <Button type="submit" disabled={isReviewSaving}>
+                  {isReviewSaving ? "Gönderiliyor..." : "Değerlendirmeyi Gönder"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </header>
