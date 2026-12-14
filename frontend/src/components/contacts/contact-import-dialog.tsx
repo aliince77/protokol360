@@ -89,15 +89,18 @@ export function ContactImportDialog({
     if (!isOpen) {
       return;
     }
-    setSelectedFile(null);
-    setOwnerInstitutionId("");
-    setDefaultCategoryId("");
-    setDuplicateMode("skip");
-    setPreview(null);
-    setMapping([]);
-    setRows([]);
-    setErrorMessage("");
-    setCommitResult(null);
+    const t = window.setTimeout(() => {
+      setSelectedFile(null);
+      setOwnerInstitutionId("");
+      setDefaultCategoryId("");
+      setDuplicateMode("skip");
+      setPreview(null);
+      setMapping([]);
+      setRows([]);
+      setErrorMessage("");
+      setCommitResult(null);
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [isOpen]);
 
   const selectedRows = useMemo(

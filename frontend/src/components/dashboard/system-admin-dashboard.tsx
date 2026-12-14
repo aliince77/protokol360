@@ -82,7 +82,8 @@ export function SystemAdminDashboard() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    const t = window.setTimeout(() => void loadData(), 0);
+    return () => window.clearTimeout(t);
   }, [loadData]);
 
   async function handleApprove(item: InstitutionRequest) {

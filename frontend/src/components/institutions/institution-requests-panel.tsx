@@ -63,7 +63,7 @@ export function InstitutionRequestsPanel({
   );
 
   useEffect(() => {
-    void loadRequests(false);
+    const initialTimer = window.setTimeout(() => void loadRequests(false), 0);
 
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") {
@@ -80,6 +80,7 @@ export function InstitutionRequestsPanel({
     window.addEventListener("focus", handleFocusOrVisible);
     document.addEventListener("visibilitychange", handleFocusOrVisible);
     return () => {
+      window.clearTimeout(initialTimer);
       window.clearInterval(interval);
       window.removeEventListener("focus", handleFocusOrVisible);
       document.removeEventListener("visibilitychange", handleFocusOrVisible);

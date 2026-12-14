@@ -72,10 +72,13 @@ export default function Header() {
 
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
-      setPushPermission(Notification.permission);
+      const permTimer = window.setTimeout(() => {
+        setPushPermission(Notification.permission);
+      }, 0);
       if (Notification.permission === "granted") {
         void syncWebPushSubscription();
       }
+      return () => window.clearTimeout(permTimer);
     }
   }, [user]);
 

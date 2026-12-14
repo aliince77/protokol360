@@ -196,7 +196,8 @@ export function PlatformReviewsPanel() {
   }, []);
 
   useEffect(() => {
-    void loadReviews();
+    const t = window.setTimeout(() => void loadReviews(), 0);
+    return () => window.clearTimeout(t);
   }, [loadReviews]);
 
   async function handleTogglePublish(review: PlatformReviewItem) {

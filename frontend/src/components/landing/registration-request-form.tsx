@@ -84,7 +84,11 @@ export function RegistrationRequestForm() {
   const [contactEmail, setContactEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [hpCheck, setHpCheck] = useState("");
-  const formStartedAtRef = useRef<number>(Date.now());
+  const formStartedAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    formStartedAtRef.current = Date.now();
+  }, []);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -160,7 +164,7 @@ export function RegistrationRequestForm() {
         contact_email: contactEmail.trim().toLowerCase(),
         notes: notes.trim(),
         hp_check: hpCheck,
-        form_started_at: formStartedAtRef.current,
+        form_started_at: formStartedAtRef.current ?? undefined,
       });
       setIsSubmitted(true);
     } catch (error: unknown) {

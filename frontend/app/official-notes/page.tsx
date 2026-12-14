@@ -77,6 +77,16 @@ export default function OfficialNotesPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [actionId, setActionId] = useState<number | null>(null);
   const [convertingNote, setConvertingNote] = useState<ConvertibleNote | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  useEffect(() => {
+    const initTimer = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingNote, setEditingNote] = useState<OfficialNote | null>(null);
@@ -364,7 +374,8 @@ export default function OfficialNotesPage() {
                 const isOverdue =
                   !note.is_resolved &&
                   Boolean(note.remind_at) &&
-                  new Date(note.remind_at as string).getTime() < Date.now();
+                  nowMs !== null &&
+                  new Date(note.remind_at as string).getTime() < nowMs;
                 return (
                 <div
                   key={note.id}

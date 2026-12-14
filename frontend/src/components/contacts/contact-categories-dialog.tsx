@@ -83,14 +83,16 @@ export function ContactCategoriesDialog({
   }
 
   useEffect(() => {
-    if (isOpen) {
+    if (!isOpen) return;
+    const t = window.setTimeout(() => {
       setNewName("");
       setEditingId(null);
       setEditingName("");
       setConfirmDeleteId(null);
       setErrorMessage("");
       void loadCategories();
-    }
+    }, 0);
+    return () => window.clearTimeout(t);
   }, [isOpen]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {

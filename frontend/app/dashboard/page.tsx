@@ -48,9 +48,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -342,8 +340,8 @@ export default function DashboardPage() {
     }
 
     if (isPureSystemAdmin) {
-      setIsLoading(false);
-      return;
+      const doneTimer = window.setTimeout(() => setIsLoading(false), 0);
+      return () => window.clearTimeout(doneTimer);
     }
 
     let isMounted = true;
