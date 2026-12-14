@@ -15,7 +15,9 @@ import {
   ListTodo,
   MapPin,
   PhoneCall,
+  Pin,
   Plus,
+  StickyNote,
   Timer,
 } from "lucide-react";
 import {
@@ -416,7 +418,13 @@ export default function DashboardPage() {
   const showRemindersPref = dashPrefs.show_reminders !== false;
   const showMeetingsPref = dashPrefs.show_meetings !== false;
   const showTasksPref = dashPrefs.show_tasks !== false;
+  const showNotesCardPref = dashPrefs.show_notes_card !== false;
   const showAgendaPref = dashPrefs.show_agenda !== false;
+  const visibleCardCount = [
+    showMeetingsPref,
+    showTasksPref,
+    showNotesCardPref,
+  ].filter(Boolean).length;
   const hasVisibleCountdown =
     showCountdownPref && Boolean(data.next_upcoming && upcomingCountdown);
   const hasVisibleReminders =
@@ -642,10 +650,10 @@ export default function DashboardPage() {
           </Link>
         )}
 
-      {(showMeetingsPref || showTasksPref) && (
+      {(showMeetingsPref || showTasksPref || showNotesCardPref) && (
       <div
         className={`grid grid-cols-1 gap-6 ${
-          showMeetingsPref && showTasksPref ? "lg:grid-cols-2" : ""
+          visibleCardCount >= 2 ? "lg:grid-cols-2" : ""
         }`}
       >
         {showMeetingsPref && (
@@ -926,6 +934,175 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+        )}
+
+        {showNotesCardPref && (
+          <Card className="border border-slate-200/80 shadow-sm">
+            <CardHeader className="border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <StickyNote
+                    aria-hidden="true"
+                    className="size-4 text-amber-600"
+                  />
+                  <CardTitle className="text-base font-semibold text-slate-800">
+                    Notlar ve Hatırlatmalar
+                  </CardTitle>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href="/official-notes"
+                    className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    {(data.unresolved_official_notes ?? 0).toLocaleString(
+                      "tr-TR"
+                    )}{" "}
+                    açık
+                  </Link>
+                  {canManageReminders && (
+                    <button
+                      type="button"
+                      onClick={openReminderModal}
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-600"
+                    >
+                      <Plus className="size-3" />
+                      Ekle
+                    </button>
+                  )}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.official_notes_list && data.official_notes_list.length > 0 ? (
+                <ul className="divide-y divide-slate-100">
+                  {data.official_notes_list.map((note) => {
+                    const isOverdue =
+                      Boolean(note.remind_at) &&
+                      nowMs !== null &&
+                      new Date(note.remind_at as string).getTime() <= nowMs;
+                    return (
+                      <li
+                        key={note.id}
+                        className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {note.is_pinned && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                <Pin className="size-2.5" />
+                                Sabitli
+                              </span>
+                            )}
+                            {note.priority === "urgent" && (
+                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                ACİL
+                              </span>
+                            )}
+                            {isOverdue && (
+                              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                                Zamanı Geçti
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openEditReminderModal({
+                                  id: note.id,
+                                  title: note.title,
+                                  content: note.content,
+                                  priority: note.priority,
+                                  remind_at: note.remind_at ?? "",
+                                  created_by: note.created_by ?? null,
+                                  created_by_name: note.created_by_name ?? null,
+                                })
+                              }
+                              className="truncate text-left text-sm font-medium text-slate-800 hover:text-amber-800 hover:underline"
+                              title="Notu düzenle"
+                            >
+                              {note.title}
+                            </button>
+                          </div>
+                          {note.content && (
+                            <p className="line-clamp-2 text-xs text-slate-600">
+                              {note.content}
+                            </p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                            {note.created_by_name && (
+                              <span>Ekleyen: {note.created_by_name}</span>
+                            )}
+                            {note.remind_at && (
+                              <span className="font-medium text-amber-800">
+                                Hatırlatma:{" "}
+                                {new Date(note.remind_at).toLocaleString(
+                                  "tr-TR",
+                                  {
+                                    day: "2-digit",
+                                    month: "2-digit",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  }
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {canManageReminders && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {isManager && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConvertingReminder({
+                                    id: note.id,
+                                    title: note.title,
+                                    content: note.content,
+                                    remind_at: note.remind_at,
+                                  })
+                                }
+                                title="Toplantı veya etkinliğe çevir"
+                                className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                              >
+                                <CalendarPlus className="size-3" />
+                                Çevir
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setResolvingReminder({
+                                  id: note.id,
+                                  title: note.title,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                            >
+                              <Check className="size-3" />
+                              Tamamla
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-10 text-center">
+                  <StickyNote
+                    aria-hidden="true"
+                    className="mb-3 size-9 text-slate-300"
+                  />
+                  <p className="text-sm font-semibold text-slate-700">
+                    Açık not veya hatırlatma bulunmuyor.
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Yeni not eklendiğinde burada listelenecek.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         )}
       </div>
       )}

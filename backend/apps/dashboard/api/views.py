@@ -86,7 +86,9 @@ class DashboardAPIView(APIView):
             remind_at__date=today,
             is_resolved=False,
         )
-        official_notes = OfficialNote.objects.filter(is_resolved=False)
+        official_notes = OfficialNote.objects.select_related("created_by").filter(
+            is_resolved=False
+        )
 
         institution_id = request.user.institution_id
         if not institution_id:
@@ -170,6 +172,8 @@ class DashboardAPIView(APIView):
                 "priority": note.priority,
                 "is_pinned": note.is_pinned,
                 "remind_at": note.remind_at.isoformat() if note.remind_at else None,
+                "created_by": note.created_by_id,
+                "created_by_name": _format_user_name(note.created_by),
             }
             for note in official_notes[:5]
         ]

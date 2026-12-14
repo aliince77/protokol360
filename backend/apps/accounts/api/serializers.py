@@ -139,6 +139,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "show_reminders",
             "show_meetings",
             "show_tasks",
+            "show_notes_card",
             "show_agenda",
         }
         cleaned = {}

@@ -27,6 +27,8 @@ export interface DashboardOfficialNote {
   priority: "normal" | "urgent";
   is_pinned: boolean;
   remind_at: string | null;
+  created_by?: number | null;
+  created_by_name?: string | null;
 }
 
 export interface DashboardUpcomingItem {

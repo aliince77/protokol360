@@ -71,6 +71,7 @@ export default function SettingsPage() {
       show_reminders: dashboardPrefs.show_reminders !== false,
       show_meetings: dashboardPrefs.show_meetings !== false,
       show_tasks: dashboardPrefs.show_tasks !== false,
+      show_notes_card: dashboardPrefs.show_notes_card !== false,
       show_agenda: dashboardPrefs.show_agenda !== false,
       [key]: dashboardPrefs[key] === false,
     };
@@ -366,6 +367,11 @@ export default function SettingsPage() {
                   key: "show_tasks",
                   label: "Görevler Kartı",
                   desc: "Bekleyen ve devam eden görevler listesi",
+                },
+                {
+                  key: "show_notes_card",
+                  label: "Notlar ve Hatırlatmalar Kartı",
+                  desc: "Ana sayfadaki açık not ve hatırlatmalar kartı",
                 },
                 {
                   key: "show_agenda",

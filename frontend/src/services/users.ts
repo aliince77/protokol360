@@ -20,6 +20,7 @@ export interface DashboardPreferences {
   show_reminders?: boolean;
   show_meetings?: boolean;
   show_tasks?: boolean;
+  show_notes_card?: boolean;
   show_agenda?: boolean;
 }
 
