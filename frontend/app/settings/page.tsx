@@ -3,7 +3,7 @@
 import axios from "axios";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Building2, Check, Copy, ImagePlus, KeyRound, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { Building2, Check, Copy, ImagePlus, KeyRound, LayoutGrid, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { useTheme } from "@/components/layout/theme-context";
@@ -24,9 +24,11 @@ import {
   enableTotp,
   getTwoFactorStatus,
   setupTotp,
+  updateDashboardPreferences,
   updateEmailOtpPreference,
   uploadInstitutionLogo,
   canManageUsersRole,
+  type DashboardPreferences,
   type TotpSetupResponse,
   type TwoFactorStatus,
 } from "@/services/users";
@@ -58,6 +60,32 @@ export default function SettingsPage() {
   const [isBusy, setIsBusy] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [isSavingDashboardPrefs, setIsSavingDashboardPrefs] = useState(false);
+
+  const dashboardPrefs = user?.dashboard_preferences ?? {};
+
+  async function handleToggleDashboardPref(key: keyof DashboardPreferences) {
+    if (!user) return;
+    const nextPrefs: DashboardPreferences = {
+      show_countdown: dashboardPrefs.show_countdown !== false,
+      show_reminders: dashboardPrefs.show_reminders !== false,
+      show_meetings: dashboardPrefs.show_meetings !== false,
+      show_tasks: dashboardPrefs.show_tasks !== false,
+      show_agenda: dashboardPrefs.show_agenda !== false,
+      [key]: dashboardPrefs[key] === false,
+    };
+    setIsSavingDashboardPrefs(true);
+    setErrorMessage("");
+    try {
+      const updated = await updateDashboardPreferences(nextPrefs);
+      setUser(updated);
+      setStatusMessage("Ana sayfa görünüm tercihiniz güncellendi.", "success");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Ana sayfa tercihleri güncellenemedi."));
+    } finally {
+      setIsSavingDashboardPrefs(false);
+    }
+  }
 
   const canManageInstitutionLogo =
     Boolean(user?.institution_id) && canManageUsersRole(user?.role);
@@ -299,6 +327,73 @@ export default function SettingsPage() {
                 );
               })}
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-teal-50 text-[#16877F]">
+                <LayoutGrid className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle className="text-base">Ana Sayfa Modül Tercihleri</CardTitle>
+                <CardDescription className="mt-1">
+                  Ana sayfada görmek istemediğiniz kartları gizleyerek çalışma alanınızı sadeleştirin.
+                </CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {(
+              [
+                {
+                  key: "show_countdown",
+                  label: "Sıradaki Toplantı Geri Sayımı",
+                  desc: "Yaklaşan ilk toplantı/etkinlik için kalan süre şeridi",
+                },
+                {
+                  key: "show_reminders",
+                  label: "Bugünün Not ve Hatırlatmaları",
+                  desc: "Ana sayfa üstündeki hızlı hatırlatma ve not şeridi",
+                },
+                {
+                  key: "show_meetings",
+                  label: "Toplantı & Etkinlik Kartı",
+                  desc: "Bugün, Bu Hafta, Bu Ay toplantı ve etkinlik listesi",
+                },
+                {
+                  key: "show_tasks",
+                  label: "Görevler Kartı",
+                  desc: "Bekleyen ve devam eden görevler listesi",
+                },
+                {
+                  key: "show_agenda",
+                  label: "Ajanda Takvimi",
+                  desc: "Sağ taraftaki aylık/haftalık/günlük ajanda takvimi",
+                },
+              ] as const
+            ).map((item) => {
+              const enabled = dashboardPrefs[item.key] !== false;
+              return (
+                <label
+                  key={item.key}
+                  className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2.5 transition-colors hover:bg-slate-50"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900">{item.label}</p>
+                    <p className="text-xs text-slate-500">{item.desc}</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    disabled={isSavingDashboardPrefs}
+                    onChange={() => void handleToggleDashboardPref(item.key)}
+                    className="size-4 shrink-0 accent-[#16877F]"
+                  />
+                </label>
+              );
+            })}
           </CardContent>
         </Card>
 

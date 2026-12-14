@@ -15,6 +15,14 @@ export {
 } from "@/lib/rbac";
 import { type ApplicationRole } from "@/lib/rbac";
 
+export interface DashboardPreferences {
+  show_countdown?: boolean;
+  show_reminders?: boolean;
+  show_meetings?: boolean;
+  show_tasks?: boolean;
+  show_agenda?: boolean;
+}
+
 export interface CurrentUser {
   id: number;
   username: string;
@@ -39,6 +47,7 @@ export interface CurrentUser {
   groups: string[];
   role: ApplicationRole | null;
   must_change_password?: boolean;
+  dashboard_preferences?: DashboardPreferences;
   last_seen_at?: string | null;
 }
 
@@ -80,6 +89,15 @@ export async function updateCurrentUserProfile(
 ): Promise<CurrentUser> {
   const response = await api.patch<CurrentUser>("/accounts/me/", payload, {
     headers: { "Content-Type": "multipart/form-data" },
+  });
+  return response.data;
+}
+
+export async function updateDashboardPreferences(
+  dashboard_preferences: DashboardPreferences
+): Promise<CurrentUser> {
+  const response = await api.patch<CurrentUser>("/accounts/me/", {
+    dashboard_preferences,
   });
   return response.data;
 }

@@ -411,19 +411,31 @@ export default function DashboardPage() {
       ? formatCountdown(data.next_upcoming.start_time, nowMs)
       : null;
   const activeReminders = data.today_reminders ?? [];
+  const dashPrefs = user?.dashboard_preferences ?? {};
+  const showCountdownPref = dashPrefs.show_countdown !== false;
+  const showRemindersPref = dashPrefs.show_reminders !== false;
+  const showMeetingsPref = dashPrefs.show_meetings !== false;
+  const showTasksPref = dashPrefs.show_tasks !== false;
+  const showAgendaPref = dashPrefs.show_agenda !== false;
+  const hasVisibleCountdown =
+    showCountdownPref && Boolean(data.next_upcoming && upcomingCountdown);
+  const hasVisibleReminders =
+    showRemindersPref && (activeReminders.length > 0 || canManageReminders);
 
   return (
-    <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px] xl:items-start">
+    <div
+      className={`grid grid-cols-1 gap-6 ${
+        showAgendaPref ? "xl:grid-cols-[1fr_380px] xl:items-start" : ""
+      }`}
+    >
       <div className="space-y-6">
-        {(Boolean(upcomingCountdown) ||
-          activeReminders.length > 0 ||
-          canManageReminders) && (
+        {(hasVisibleCountdown || hasVisibleReminders) && (
           <div
             className={`grid grid-cols-1 gap-4 ${
-              upcomingCountdown ? "lg:grid-cols-2" : ""
+              hasVisibleCountdown && hasVisibleReminders ? "lg:grid-cols-2" : ""
             }`}
           >
-            {data.next_upcoming && upcomingCountdown && (
+            {hasVisibleCountdown && data.next_upcoming && upcomingCountdown && (
               <Link
                 href="/meetings"
                 className="group flex items-center justify-between gap-4 rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 to-white p-4 shadow-xs transition-all hover:border-[#16877F]/50 hover:shadow-sm"
@@ -466,7 +478,7 @@ export default function DashboardPage() {
               </Link>
             )}
 
-            {(activeReminders.length > 0 || canManageReminders) && (
+            {hasVisibleReminders && (
               <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/80 to-white p-4 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
@@ -630,7 +642,13 @@ export default function DashboardPage() {
           </Link>
         )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      {(showMeetingsPref || showTasksPref) && (
+      <div
+        className={`grid grid-cols-1 gap-6 ${
+          showMeetingsPref && showTasksPref ? "lg:grid-cols-2" : ""
+        }`}
+      >
+        {showMeetingsPref && (
         <Card className="border border-slate-200/80 shadow-sm">
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
@@ -691,12 +709,14 @@ export default function DashboardPage() {
               return displayedMeetings.length > 0 ? (
               <ul className="divide-y divide-slate-100">
                 {displayedMeetings.map((meeting) => {
+                  const isCompletedItem =
+                    showCompletedMeetings || meeting.status === "completed";
                   const rowBody = (
                     <>
                       <time
                         className={`inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold tabular-nums ${
-                          showCompletedMeetings
-                            ? "bg-slate-100 text-slate-600"
+                          isCompletedItem
+                            ? "bg-emerald-50 text-emerald-700"
                             : "bg-teal-50 text-teal-800"
                         }`}
                         dateTime={meeting.start_time}
@@ -713,21 +733,33 @@ export default function DashboardPage() {
                         })}
                       </time>
                       <div className="min-w-0 flex-1 text-left">
-                        <p className="truncate font-medium text-slate-800 group-hover:text-[#16877F]">
-                          {meeting.title}
-                        </p>
-                        <span
-                          className={`mt-0.5 inline-block text-[11px] font-medium ${
-                            meeting.entry_type === "event"
-                              ? "text-amber-700"
-                              : "text-[#16877F]"
+                        <p
+                          className={`truncate font-medium group-hover:text-[#16877F] ${
+                            isCompletedItem
+                              ? "text-slate-500 line-through"
+                              : "text-slate-800"
                           }`}
                         >
-                          {meeting.entry_type === "event"
-                            ? "Etkinlik"
-                            : "Toplantı"}
-                          {showCompletedMeetings ? " · Tamamlandı" : ""}
-                        </span>
+                          {meeting.title}
+                        </p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-block text-[11px] font-medium ${
+                              meeting.entry_type === "event"
+                                ? "text-amber-700"
+                                : "text-[#16877F]"
+                            }`}
+                          >
+                            {meeting.entry_type === "event"
+                              ? "Etkinlik"
+                              : "Toplantı"}
+                          </span>
+                          {isCompletedItem && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                              Tamamlandı
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <ChevronRight
                         aria-hidden="true"
@@ -743,7 +775,7 @@ export default function DashboardPage() {
                           onClick={() => void openEditMeetingModal(meeting.id)}
                           title="Düzenlemek için tıklayın"
                           className={`group flex w-full cursor-pointer items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
-                            showCompletedMeetings ? "opacity-80" : ""
+                            isCompletedItem ? "bg-emerald-50/35 opacity-85" : ""
                           }`}
                         >
                           {rowBody}
@@ -752,7 +784,7 @@ export default function DashboardPage() {
                         <Link
                           href="/meetings"
                           className={`group flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
-                            showCompletedMeetings ? "opacity-80" : ""
+                            isCompletedItem ? "bg-emerald-50/35 opacity-85" : ""
                           }`}
                         >
                           {rowBody}
@@ -784,7 +816,9 @@ export default function DashboardPage() {
             })()}
           </CardContent>
         </Card>
+        )}
 
+        {showTasksPref && (
         <Card className="border border-slate-200/80 shadow-sm">
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
@@ -892,10 +926,14 @@ export default function DashboardPage() {
             )}
           </CardContent>
         </Card>
+        )}
       </div>
+      )}
       </div>
 
-      <AgendaCalendarPanel onDataChanged={() => void refreshDashboard()} />
+      {showAgendaPref && (
+        <AgendaCalendarPanel onDataChanged={() => void refreshDashboard()} />
+      )}
 
       <Dialog
         open={isReminderOpen}

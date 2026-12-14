@@ -77,6 +77,7 @@ class UserSerializer(serializers.ModelSerializer):
             "must_change_password",
             "email_otp_enabled",
             "totp_enabled",
+            "dashboard_preferences",
             "last_seen_at",
         )
 
@@ -127,7 +128,24 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "emergency_contact_phone",
             "photo",
             "remove_photo",
+            "dashboard_preferences",
         )
+
+    def validate_dashboard_preferences(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Geçersiz ana sayfa tercih formatı.")
+        allowed_keys = {
+            "show_countdown",
+            "show_reminders",
+            "show_meetings",
+            "show_tasks",
+            "show_agenda",
+        }
+        cleaned = {}
+        for key in allowed_keys:
+            if key in value:
+                cleaned[key] = bool(value[key])
+        return cleaned
 
     def validate_first_name(self, value):
         return normalize_tr_title(value)

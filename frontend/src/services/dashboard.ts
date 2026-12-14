@@ -8,6 +8,7 @@ export interface DashboardMeeting {
   title: string;
   meeting_date: string;
   start_time: string;
+  status?: "planned" | "in_progress" | "completed" | "cancelled";
 }
 
 export interface DashboardTask {

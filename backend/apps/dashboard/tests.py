@@ -147,7 +147,7 @@ class DashboardApiTests(APITestCase):
         self.assertEqual(len(response.data["today_meetings_list"]), 5)
         self.assertEqual(
             [meeting["title"] for meeting in response.data["today_meetings_list"]],
-            [f"Toplantı {index}" for index in range(2, 7)],
+            [f"Toplantı {index}" for index in range(1, 6)],
         )
         self.assertEqual(
             response.data["today_meetings_list"][0]["meeting_date"],

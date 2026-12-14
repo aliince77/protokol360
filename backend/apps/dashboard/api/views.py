@@ -44,8 +44,13 @@ class DashboardAPIView(APIView):
         meetings_range = request.query_params.get("meetings_range", "today")
         tasks_range = request.query_params.get("tasks_range", "all")
 
-        base_meetings = Meeting.objects.filter(status__in=["planned", "in_progress"])
-        today_meetings = base_meetings.filter(meeting_date=today)
+        active_meeting_q = Q(status__in=["planned", "in_progress"])
+        visible_meeting_q = active_meeting_q | Q(
+            status="completed", meeting_date=today
+        )
+
+        base_meetings = Meeting.objects.filter(visible_meeting_q)
+        today_meetings = Meeting.objects.filter(active_meeting_q, meeting_date=today)
         completed_base = Meeting.objects.filter(status="completed")
 
         meeting_bounds = _get_period_bounds(today, meetings_range)
@@ -127,13 +132,13 @@ class DashboardAPIView(APIView):
 
         scoped_meetings = scoped_meetings.order_by("meeting_date", "start_time")
         today_meetings_list = scoped_meetings.values(
-            "id", "entry_type", "title", "meeting_date", "start_time"
+            "id", "entry_type", "title", "meeting_date", "start_time", "status"
         )[:5]
         scoped_completed_meetings = scoped_completed_meetings.order_by(
             "-meeting_date", "-start_time"
         )
         completed_meetings_list = scoped_completed_meetings.values(
-            "id", "entry_type", "title", "meeting_date", "start_time"
+            "id", "entry_type", "title", "meeting_date", "start_time", "status"
         )[:5]
 
         scoped_tasks = scoped_tasks.order_by("status", "-created_at")
