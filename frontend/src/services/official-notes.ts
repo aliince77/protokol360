@@ -47,6 +47,11 @@ export async function getOfficialNotesPage(params?: {
   return response.data;
 }
 
+export async function getOfficialNote(id: number): Promise<OfficialNote> {
+  const response = await api.get<OfficialNote>(`/official-notes/${id}/`);
+  return response.data;
+}
+
 export async function createOfficialNote(
   payload: OfficialNotePayload
 ): Promise<OfficialNote> {

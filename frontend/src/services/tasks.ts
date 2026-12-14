@@ -97,6 +97,11 @@ export async function getTasksPage(params?: {
   return response.data;
 }
 
+export async function getTask(id: number): Promise<Task> {
+  const response = await api.get<Task>(`/tasks/${id}/`);
+  return response.data;
+}
+
 export async function createTask(payload: TaskPayload): Promise<Task> {
   const response = await api.post<Task>("/tasks/", payload);
   return response.data;

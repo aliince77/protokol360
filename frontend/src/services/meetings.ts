@@ -75,6 +75,11 @@ export async function getMeetingsPage(params?: {
   return response.data;
 }
 
+export async function getMeeting(id: number): Promise<Meeting> {
+  const response = await api.get<Meeting>(`/meetings/${id}/`);
+  return response.data;
+}
+
 export async function createMeeting(
   payload: MeetingPayload
 ): Promise<Meeting> {

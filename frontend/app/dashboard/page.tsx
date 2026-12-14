@@ -22,6 +22,29 @@ import {
   ConvertNoteToMeetingDialog,
   type ConvertibleNote,
 } from "@/components/official-notes/convert-note-to-meeting-dialog";
+import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
+import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import {
+  getContactOptions,
+  getContacts,
+  type Contact,
+  type ContactOption,
+} from "@/services/contacts";
+import {
+  getMeeting,
+  getMeetingLocations,
+  updateMeeting,
+  type Meeting,
+  type MeetingPayload,
+} from "@/services/meetings";
+import {
+  getTask,
+  getTaskAssignees,
+  updateTask,
+  type Task,
+  type TaskAssignee,
+  type TaskPayload,
+} from "@/services/tasks";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -48,10 +71,12 @@ import {
   getDashboard,
   type DashboardData,
   type DashboardPeriod,
+  type DashboardReminder,
 } from "@/services/dashboard";
 import {
   createOfficialNote,
   toggleOfficialNoteResolve,
+  updateOfficialNote,
   type OfficialNotePriority,
 } from "@/services/official-notes";
 
@@ -96,6 +121,7 @@ export default function DashboardPage() {
   } | null>(null);
   const [resolutionNote, setResolutionNote] = useState("");
   const [isReminderOpen, setIsReminderOpen] = useState(false);
+  const [editingReminderId, setEditingReminderId] = useState<number | null>(null);
   const [remTitle, setRemTitle] = useState("");
   const [remContent, setRemContent] = useState("");
   const [remDateTime, setRemDateTime] = useState("");
@@ -105,6 +131,19 @@ export default function DashboardPage() {
   const [remError, setRemError] = useState("");
   const [convertingReminder, setConvertingReminder] =
     useState<ConvertibleNote | null>(null);
+  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null);
+  const [isMeetingEditOpen, setIsMeetingEditOpen] = useState(false);
+  const [isSavingMeetingEdit, setIsSavingMeetingEdit] = useState(false);
+  const [meetingEditError, setMeetingEditError] = useState("");
+  const [meetingContacts, setMeetingContacts] = useState<Contact[]>([]);
+  const [meetingCategories, setMeetingCategories] = useState<ContactOption[]>([]);
+  const [meetingInstitutions, setMeetingInstitutions] = useState<ContactOption[]>([]);
+  const [meetingLocations, setMeetingLocations] = useState<string[]>([]);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [isTaskEditOpen, setIsTaskEditOpen] = useState(false);
+  const [isSavingTaskEdit, setIsSavingTaskEdit] = useState(false);
+  const [taskEditError, setTaskEditError] = useState("");
+  const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -136,6 +175,81 @@ export default function DashboardPage() {
     }
   }, [meetingsPeriod, tasksPeriod]);
 
+  async function openEditMeetingModal(meetingId: number) {
+    setMeetingEditError("");
+    try {
+      const [fullMeeting, contactsData, optionsData, locationsData] =
+        await Promise.all([
+          getMeeting(meetingId),
+          meetingContacts.length > 0 ? Promise.resolve(meetingContacts) : getContacts(),
+          meetingCategories.length > 0
+            ? Promise.resolve({
+                categories: meetingCategories,
+                institutions: meetingInstitutions,
+              })
+            : getContactOptions(),
+          meetingLocations.length > 0
+            ? Promise.resolve(meetingLocations)
+            : getMeetingLocations(),
+        ]);
+      setMeetingContacts(contactsData);
+      setMeetingCategories(optionsData.categories);
+      setMeetingInstitutions(optionsData.institutions);
+      setMeetingLocations(locationsData);
+      setEditingMeeting(fullMeeting);
+      setIsMeetingEditOpen(true);
+    } catch {
+      router.push("/meetings");
+    }
+  }
+
+  async function handleSaveMeetingEdit(payload: MeetingPayload) {
+    if (!editingMeeting) return;
+    setIsSavingMeetingEdit(true);
+    setMeetingEditError("");
+    try {
+      await updateMeeting(editingMeeting.id, payload);
+      setIsMeetingEditOpen(false);
+      setEditingMeeting(null);
+      await refreshDashboard();
+    } catch {
+      setMeetingEditError("Toplantı güncellenemedi.");
+    } finally {
+      setIsSavingMeetingEdit(false);
+    }
+  }
+
+  async function openEditTaskModal(taskId: number) {
+    setTaskEditError("");
+    try {
+      const [fullTask, assigneesData] = await Promise.all([
+        getTask(taskId),
+        taskAssignees.length > 0 ? Promise.resolve(taskAssignees) : getTaskAssignees(),
+      ]);
+      setTaskAssignees(assigneesData);
+      setEditingTask(fullTask);
+      setIsTaskEditOpen(true);
+    } catch {
+      router.push("/tasks");
+    }
+  }
+
+  async function handleSaveTaskEdit(payload: TaskPayload) {
+    if (!editingTask) return;
+    setIsSavingTaskEdit(true);
+    setTaskEditError("");
+    try {
+      await updateTask(editingTask.id, payload);
+      setIsTaskEditOpen(false);
+      setEditingTask(null);
+      await refreshDashboard();
+    } catch {
+      setTaskEditError("Görev güncellenemedi.");
+    } finally {
+      setIsSavingTaskEdit(false);
+    }
+  }
+
   async function handleConfirmResolveReminder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!resolvingReminder) return;
@@ -159,10 +273,26 @@ export default function DashboardPage() {
     const local = new Date(
       endOfWorkday.getTime() - endOfWorkday.getTimezoneOffset() * 60_000
     );
+    setEditingReminderId(null);
     setRemTitle("");
     setRemContent("");
     setRemDateTime(local.toISOString().slice(0, 16));
     setRemPriority("normal");
+    setRemError("");
+    setIsReminderOpen(true);
+  }
+
+  function openEditReminderModal(reminder: DashboardReminder) {
+    const parsed = reminder.remind_at ? new Date(reminder.remind_at) : new Date();
+    const validDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const local = new Date(
+      validDate.getTime() - validDate.getTimezoneOffset() * 60_000
+    );
+    setEditingReminderId(reminder.id);
+    setRemTitle(reminder.title);
+    setRemContent(reminder.content || "");
+    setRemDateTime(local.toISOString().slice(0, 16));
+    setRemPriority(reminder.priority);
     setRemError("");
     setIsReminderOpen(true);
   }
@@ -178,15 +308,21 @@ export default function DashboardPage() {
     try {
       const fallbackEndOfWorkday = new Date();
       fallbackEndOfWorkday.setHours(18, 0, 0, 0);
-      await createOfficialNote({
+      const payload = {
         title: remTitle.trim(),
         content: remContent.trim(),
         priority: remPriority,
         remind_at: remDateTime
           ? new Date(remDateTime).toISOString()
           : fallbackEndOfWorkday.toISOString(),
-      });
+      };
+      if (editingReminderId !== null) {
+        await updateOfficialNote(editingReminderId, payload);
+      } else {
+        await createOfficialNote(payload);
+      }
       setIsReminderOpen(false);
+      setEditingReminderId(null);
       await refreshDashboard();
     } catch {
       setRemError("Hatırlatma kaydedilemedi.");
@@ -388,9 +524,20 @@ export default function DashboardPage() {
                                   Zamanı Geçti
                                 </span>
                               )}
-                              <span className="truncate font-semibold text-slate-900">
-                                {reminder.title}
-                              </span>
+                              {isManager || reminder.created_by === user?.id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditReminderModal(reminder)}
+                                  title="Düzenlemek için tıklayın"
+                                  className="cursor-pointer truncate text-left font-semibold text-slate-900 transition-colors hover:text-[#16877F] hover:underline"
+                                >
+                                  {reminder.title}
+                                </button>
+                              ) : (
+                                <span className="truncate font-semibold text-slate-900">
+                                  {reminder.title}
+                                </span>
+                              )}
                               <span className="shrink-0 text-[11px] text-slate-400">
                                 {new Date(reminder.remind_at).toLocaleTimeString(
                                   "tr-TR",
@@ -545,14 +692,9 @@ export default function DashboardPage() {
                 : data.today_meetings_list;
               return displayedMeetings.length > 0 ? (
               <ul className="divide-y divide-slate-100">
-                {displayedMeetings.map((meeting) => (
-                  <li key={meeting.id}>
-                    <Link
-                      href="/meetings"
-                      className={`flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
-                        showCompletedMeetings ? "opacity-80" : ""
-                      }`}
-                    >
+                {displayedMeetings.map((meeting) => {
+                  const rowBody = (
+                    <>
                       <time
                         className={`inline-flex min-w-16 items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold tabular-nums ${
                           showCompletedMeetings
@@ -572,8 +714,8 @@ export default function DashboardPage() {
                           minute: "2-digit",
                         })}
                       </time>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-slate-800">
+                      <div className="min-w-0 flex-1 text-left">
+                        <p className="truncate font-medium text-slate-800 group-hover:text-[#16877F]">
                           {meeting.title}
                         </p>
                         <span
@@ -593,9 +735,34 @@ export default function DashboardPage() {
                         aria-hidden="true"
                         className="size-4 shrink-0 text-slate-300"
                       />
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={meeting.id}>
+                      {isManager ? (
+                        <button
+                          type="button"
+                          onClick={() => void openEditMeetingModal(meeting.id)}
+                          title="Düzenlemek için tıklayın"
+                          className={`group flex w-full cursor-pointer items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
+                            showCompletedMeetings ? "opacity-80" : ""
+                          }`}
+                        >
+                          {rowBody}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/meetings"
+                          className={`group flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
+                            showCompletedMeetings ? "opacity-80" : ""
+                          }`}
+                        >
+                          {rowBody}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="px-6 py-10 text-center">
@@ -656,14 +823,11 @@ export default function DashboardPage() {
           <CardContent className="px-0 pb-0">
             {data.pending_tasks_list.length > 0 ? (
               <ul className="divide-y divide-slate-100">
-                {data.pending_tasks_list.map((task) => (
-                  <li key={task.id}>
-                    <Link
-                      href="/tasks"
-                      className="flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-slate-800">
+                {data.pending_tasks_list.map((task) => {
+                  const taskBody = (
+                    <>
+                      <div className="min-w-0 flex-1 text-left">
+                        <p className="truncate font-medium text-slate-800 group-hover:text-[#16877F]">
                           {task.title}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">
@@ -688,9 +852,30 @@ export default function DashboardPage() {
                         aria-hidden="true"
                         className="size-4 shrink-0 text-slate-300"
                       />
-                    </Link>
-                  </li>
-                ))}
+                    </>
+                  );
+                  return (
+                    <li key={task.id}>
+                      {isManager ? (
+                        <button
+                          type="button"
+                          onClick={() => void openEditTaskModal(task.id)}
+                          title="Düzenlemek için tıklayın"
+                          className="group flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
+                        >
+                          {taskBody}
+                        </button>
+                      ) : (
+                        <Link
+                          href="/tasks"
+                          className="group flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
+                        >
+                          {taskBody}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <div className="px-6 py-10 text-center">
@@ -716,13 +901,24 @@ export default function DashboardPage() {
 
       <Dialog
         open={isReminderOpen}
-        onOpenChange={(open) => !isSavingReminder && setIsReminderOpen(open)}
+        onOpenChange={(open) => {
+          if (!isSavingReminder) {
+            setIsReminderOpen(open);
+            if (!open) setEditingReminderId(null);
+          }
+        }}
       >
         <DialogContent className="sm:max-w-md" showCloseButton={!isSavingReminder}>
           <DialogHeader>
-            <DialogTitle>Not / Hatırlatma Ekle</DialogTitle>
+            <DialogTitle>
+              {editingReminderId !== null
+                ? "Not / Hatırlatmayı Düzenle"
+                : "Not / Hatırlatma Ekle"}
+            </DialogTitle>
             <DialogDescription>
-              Siz kapatana kadar Ana Sayfa&apos;da kalacak not veya hatırlatma ekleyin.
+              {editingReminderId !== null
+                ? "Hatırlatma bilgilerini güncelleyin."
+                : "Siz kapatana kadar Ana Sayfa'da kalacak not veya hatırlatma ekleyin."}
             </DialogDescription>
           </DialogHeader>
 
@@ -816,7 +1012,11 @@ export default function DashboardPage() {
                 Vazgeç
               </Button>
               <Button type="submit" disabled={isSavingReminder}>
-                {isSavingReminder ? "Kaydediliyor..." : "Kaydet"}
+                {isSavingReminder
+                  ? "Kaydediliyor..."
+                  : editingReminderId !== null
+                    ? "Güncelle"
+                    : "Kaydet"}
               </Button>
             </DialogFooter>
           </form>
@@ -887,6 +1087,41 @@ export default function DashboardPage() {
         onConverted={async () => {
           await refreshDashboard();
         }}
+      />
+
+      <MeetingFormDialog
+        key={`dash-edit-meeting-${editingMeeting?.id ?? "none"}-${isMeetingEditOpen ? "open" : "closed"}`}
+        meeting={editingMeeting}
+        contacts={meetingContacts}
+        categories={meetingCategories}
+        institutions={meetingInstitutions}
+        locations={meetingLocations}
+        isSystemAdmin={isSystemAdminRole(user?.role)}
+        errorMessage={meetingEditError}
+        isOpen={isMeetingEditOpen}
+        isSaving={isSavingMeetingEdit}
+        onOpenChange={(open) => {
+          setIsMeetingEditOpen(open);
+          if (!open) setEditingMeeting(null);
+        }}
+        onSave={handleSaveMeetingEdit}
+        onContactCreated={(contact) =>
+          setMeetingContacts((prev) => [contact, ...prev])
+        }
+      />
+
+      <TaskFormDialog
+        key={`dash-edit-task-${editingTask?.id ?? "none"}-${isTaskEditOpen ? "open" : "closed"}`}
+        task={editingTask}
+        assignees={taskAssignees}
+        errorMessage={taskEditError}
+        isOpen={isTaskEditOpen}
+        isSaving={isSavingTaskEdit}
+        onOpenChange={(open) => {
+          setIsTaskEditOpen(open);
+          if (!open) setEditingTask(null);
+        }}
+        onSubmit={handleSaveTaskEdit}
       />
     </div>
   );

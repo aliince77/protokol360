@@ -40,7 +40,9 @@ import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import {
   createOfficialNote,
+  getOfficialNote,
   toggleOfficialNoteResolve,
+  updateOfficialNote,
   type OfficialNotePriority,
 } from "@/services/official-notes";
 import {
@@ -55,12 +57,18 @@ import {
 } from "@/services/dashboard";
 import {
   createMeeting,
+  getMeeting,
   getMeetingLocations,
+  updateMeeting,
+  type Meeting,
   type MeetingPayload,
 } from "@/services/meetings";
 import {
   createTask,
+  getTask,
   getTaskAssignees,
+  updateTask,
+  type Task,
   type TaskAssignee,
   type TaskPayload,
 } from "@/services/tasks";
@@ -115,6 +123,8 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
+  const [editingNoteDate, setEditingNoteDate] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [newTime, setNewTime] = useState("18:00");
   const [newPriority, setNewPriority] =
@@ -124,7 +134,9 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [formError, setFormError] = useState("");
 
   const [isMeetingOpen, setIsMeetingOpen] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<Meeting | null>(null);
   const [meetingContacts, setMeetingContacts] = useState<Contact[]>([]);
+  const [meetingCategories, setMeetingCategories] = useState<ContactOption[]>([]);
   const [meetingInstitutions, setMeetingInstitutions] = useState<
     ContactOption[]
   >([]);
@@ -133,6 +145,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [meetingError, setMeetingError] = useState("");
 
   const [isTaskOpen, setIsTaskOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
   const [isSavingTask, setIsSavingTask] = useState(false);
   const [taskError, setTaskError] = useState("");
@@ -286,6 +299,30 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     }
   }
 
+  async function openEditNoteModal(noteId: number) {
+    setFormError("");
+    try {
+      const fullNote = await getOfficialNote(noteId);
+      const parsed = fullNote.remind_at ? new Date(fullNote.remind_at) : null;
+      const valid = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+      setEditingNoteId(fullNote.id);
+      setEditingNoteDate(valid ? toIsoDate(valid) : selectedDate);
+      setNewTitle(fullNote.title);
+      setNewDescription(fullNote.content || "");
+      setNewPriority(fullNote.priority);
+      setNewTime(
+        valid
+          ? `${String(valid.getHours()).padStart(2, "0")}:${String(
+              valid.getMinutes()
+            ).padStart(2, "0")}`
+          : "18:00"
+      );
+      setIsAddOpen(true);
+    } catch {
+      // ignore fetch error
+    }
+  }
+
   async function handleCreateOfficialNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!newTitle.trim()) {
@@ -295,12 +332,20 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     setIsSaving(true);
     setFormError("");
     try {
-      await createOfficialNote({
+      const targetDate = editingNoteDate || selectedDate;
+      const payload = {
         title: newTitle.trim(),
         content: newDescription.trim(),
-        remind_at: new Date(`${selectedDate}T${newTime || "18:00"}:00`).toISOString(),
+        remind_at: new Date(`${targetDate}T${newTime || "18:00"}:00`).toISOString(),
         priority: newPriority,
-      });
+      };
+      if (editingNoteId !== null) {
+        await updateOfficialNote(editingNoteId, payload);
+      } else {
+        await createOfficialNote(payload);
+      }
+      setEditingNoteId(null);
+      setEditingNoteDate(null);
       setNewTitle("");
       setNewTime("18:00");
       setNewDescription("");
@@ -309,15 +354,13 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       await loadCalendar();
       onDataChanged?.();
     } catch {
-      setFormError("Makam notu eklenemedi.");
+      setFormError("Makam notu kaydedilemedi.");
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function openMeetingModal() {
-    setMeetingError("");
-    setIsMeetingOpen(true);
+  async function ensureMeetingOptionsLoaded() {
     if (meetingContacts.length === 0) {
       try {
         const [contactsData, optionsData, locationsData] = await Promise.all([
@@ -326,6 +369,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
           getMeetingLocations(),
         ]);
         setMeetingContacts(contactsData);
+        setMeetingCategories(optionsData.categories);
         setMeetingInstitutions(optionsData.institutions);
         setMeetingLocations(locationsData);
       } catch {
@@ -334,17 +378,43 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     }
   }
 
+  async function openMeetingModal() {
+    setMeetingError("");
+    setEditingMeeting(null);
+    setIsMeetingOpen(true);
+    await ensureMeetingOptionsLoaded();
+  }
+
+  async function openEditMeetingModal(meetingId: number) {
+    setMeetingError("");
+    try {
+      const [fullMeeting] = await Promise.all([
+        getMeeting(meetingId),
+        ensureMeetingOptionsLoaded(),
+      ]);
+      setEditingMeeting(fullMeeting);
+      setIsMeetingOpen(true);
+    } catch {
+      // ignore fetch error
+    }
+  }
+
   async function handleCreateMeeting(payload: MeetingPayload) {
     setIsSavingMeeting(true);
     setMeetingError("");
     try {
-      await createMeeting(payload);
+      if (editingMeeting) {
+        await updateMeeting(editingMeeting.id, payload);
+      } else {
+        await createMeeting(payload);
+      }
       if (payload.location && !meetingLocations.includes(payload.location)) {
         setMeetingLocations((prev) =>
           [...prev, payload.location].sort((a, b) => a.localeCompare(b, "tr"))
         );
       }
       setIsMeetingOpen(false);
+      setEditingMeeting(null);
       await loadCalendar();
       onDataChanged?.();
     } catch {
@@ -356,6 +426,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
 
   async function openTaskModal() {
     setTaskError("");
+    setEditingTask(null);
     setIsTaskOpen(true);
     if (taskAssignees.length === 0) {
       try {
@@ -367,12 +438,32 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     }
   }
 
+  async function openEditTaskModal(taskId: number) {
+    setTaskError("");
+    try {
+      const [fullTask, assigneesData] = await Promise.all([
+        getTask(taskId),
+        taskAssignees.length > 0 ? Promise.resolve(taskAssignees) : getTaskAssignees(),
+      ]);
+      setTaskAssignees(assigneesData);
+      setEditingTask(fullTask);
+      setIsTaskOpen(true);
+    } catch {
+      // ignore fetch error
+    }
+  }
+
   async function handleCreateTask(payload: TaskPayload) {
     setIsSavingTask(true);
     setTaskError("");
     try {
-      await createTask(payload);
+      if (editingTask) {
+        await updateTask(editingTask.id, payload);
+      } else {
+        await createTask(payload);
+      }
       setIsTaskOpen(false);
+      setEditingTask(null);
       await loadCalendar();
       onDataChanged?.();
     } catch {
@@ -640,6 +731,12 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
+                        setEditingNoteId(null);
+                        setEditingNoteDate(null);
+                        setNewTitle("");
+                        setNewDescription("");
+                        setNewTime("18:00");
+                        setNewPriority("normal");
                         setFormError("");
                         setIsAddOpen(true);
                       }}
@@ -694,16 +791,58 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <Link
-                          href={href}
-                          className={`block truncate font-medium hover:underline ${
-                            item.completed
-                              ? "text-slate-400 line-through"
-                              : "text-slate-800"
-                          }`}
-                        >
-                          {item.title}
-                        </Link>
+                        {item.type === "meeting" && canManageAgenda ? (
+                          <button
+                            type="button"
+                            onClick={() => void openEditMeetingModal(item.source_id)}
+                            title="Düzenlemek için tıklayın"
+                            className={`block w-full cursor-pointer truncate text-left font-medium hover:text-[#16877F] hover:underline ${
+                              item.completed
+                                ? "text-slate-400 line-through"
+                                : "text-slate-800"
+                            }`}
+                          >
+                            {item.title}
+                          </button>
+                        ) : item.type === "task" && canManageAgenda ? (
+                          <button
+                            type="button"
+                            onClick={() => void openEditTaskModal(item.source_id)}
+                            title="Düzenlemek için tıklayın"
+                            className={`block w-full cursor-pointer truncate text-left font-medium hover:text-[#16877F] hover:underline ${
+                              item.completed
+                                ? "text-slate-400 line-through"
+                                : "text-slate-800"
+                            }`}
+                          >
+                            {item.title}
+                          </button>
+                        ) : item.type === "official_note" &&
+                          (canManageAgenda || item.created_by === user?.id) ? (
+                          <button
+                            type="button"
+                            onClick={() => void openEditNoteModal(item.source_id)}
+                            title="Düzenlemek için tıklayın"
+                            className={`block w-full cursor-pointer truncate text-left font-medium hover:text-[#16877F] hover:underline ${
+                              item.completed
+                                ? "text-slate-400 line-through"
+                                : "text-slate-800"
+                            }`}
+                          >
+                            {item.title}
+                          </button>
+                        ) : (
+                          <Link
+                            href={href}
+                            className={`block truncate font-medium hover:underline ${
+                              item.completed
+                                ? "text-slate-400 line-through"
+                                : "text-slate-800"
+                            }`}
+                          >
+                            {item.title}
+                          </Link>
+                        )}
                         <p className="mt-0.5 truncate text-[11px] text-slate-500">
                           {item.time ? `${item.time} • ` : ""}
                           {item.type === "meeting"
@@ -755,18 +894,31 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
 
       <Dialog
         open={isAddOpen}
-        onOpenChange={(open) => !isSaving && setIsAddOpen(open)}
+        onOpenChange={(open) => {
+          if (!isSaving) {
+            setIsAddOpen(open);
+            if (!open) {
+              setEditingNoteId(null);
+              setEditingNoteDate(null);
+            }
+          }
+        }}
       >
         <DialogContent className="sm:max-w-md" showCloseButton={!isSaving}>
           <DialogHeader>
-            <DialogTitle>Not / Hatırlatma Ekle</DialogTitle>
+            <DialogTitle>
+              {editingNoteId !== null
+                ? "Not / Hatırlatmayı Düzenle"
+                : "Not / Hatırlatma Ekle"}
+            </DialogTitle>
             <DialogDescription>
-              {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("tr-TR", {
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-              })}{" "}
-              tarihi için hatırlatmalı not oluşturun.
+              {editingNoteId !== null
+                ? "Seçili not/hatırlatma bilgilerini güncelleyin."
+                : `${new Date(`${selectedDate}T00:00:00`).toLocaleDateString("tr-TR", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })} tarihi için hatırlatmalı not oluşturun.`}
             </DialogDescription>
           </DialogHeader>
 
@@ -868,9 +1020,10 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       </Dialog>
 
       <MeetingFormDialog
-        key={`cal-meeting-${selectedDate}-${isMeetingOpen ? "open" : "closed"}`}
-        meeting={null}
+        key={`cal-meeting-${editingMeeting?.id ?? "new"}-${selectedDate}-${isMeetingOpen ? "open" : "closed"}`}
+        meeting={editingMeeting}
         contacts={meetingContacts}
+        categories={meetingCategories}
         institutions={meetingInstitutions}
         locations={meetingLocations}
         isSystemAdmin={showInstitutionSelect}
@@ -878,7 +1031,10 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
         errorMessage={meetingError}
         isOpen={isMeetingOpen}
         isSaving={isSavingMeeting}
-        onOpenChange={setIsMeetingOpen}
+        onOpenChange={(open) => {
+          setIsMeetingOpen(open);
+          if (!open) setEditingMeeting(null);
+        }}
         onSave={handleCreateMeeting}
         onContactCreated={(contact) =>
           setMeetingContacts((prev) => [contact, ...prev])
@@ -886,15 +1042,18 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       />
 
       <TaskFormDialog
-        key={`cal-task-${selectedDate}-${isTaskOpen ? "open" : "closed"}`}
-        task={null}
+        key={`cal-task-${editingTask?.id ?? "new"}-${selectedDate}-${isTaskOpen ? "open" : "closed"}`}
+        task={editingTask}
         assignees={taskAssignees}
         lockAssigneeToUserId={!canManageAgenda ? (user?.id ?? null) : null}
         defaultDueDate={selectedDate}
         errorMessage={taskError}
         isOpen={isTaskOpen}
         isSaving={isSavingTask}
-        onOpenChange={setIsTaskOpen}
+        onOpenChange={(open) => {
+          setIsTaskOpen(open);
+          if (!open) setEditingTask(null);
+        }}
         onSubmit={handleCreateTask}
       />
     </>
