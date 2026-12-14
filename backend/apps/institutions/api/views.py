@@ -258,38 +258,77 @@ class PublicInstitutionRequestCreateView(APIView):
         ):
             applicant_recipients.append(req_obj.organization_email)
 
+        is_individual = req_obj.applicant_type == "individual"
+        applicant_full_name = (
+            f"{req_obj.contact_first_name} {req_obj.contact_last_name}".strip()
+        )
+
         try:
             send_protokol360_email(
-                subject="Protokol360 Kullanım Başvurunuz Alındı",
+                subject=(
+                    "Protokol360 Bireysel Kullanım Başvurunuz Alındı"
+                    if is_individual
+                    else "Protokol360 Kullanım Başvurunuz Alındı"
+                ),
                 recipient_list=applicant_recipients,
                 plain_text=(
-                    f"Sayın {req_obj.contact_first_name} {req_obj.contact_last_name},\n\n"
-                    f"{req_obj.organization_name} adına Protokol360 Kurumsal Yönetim Platformu "
-                    "üyelik başvurunuz başarıyla alınmıştır.\n\n"
-                    "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenip "
-                    "onaylanarak kullanıma açılacak ve giriş bilgileriniz yine bu e-posta "
-                    "adresi üzerinden tarafınıza iletilecektir.\n\n"
-                    "İlginiz ve güveniniz için teşekkür eder, iyi çalışmalar dileriz.\n\n"
-                    "Protokol360 Destek Ekibi"
+                    (
+                        f"Sayın {applicant_full_name},\n\n"
+                        "Protokol360 bireysel kullanım başvurunuz başarıyla alınmıştır.\n\n"
+                        "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenip "
+                        "onaylanarak kullanıma açılacak ve giriş bilgileriniz yine bu e-posta "
+                        "adresi üzerinden tarafınıza iletilecektir.\n\n"
+                        "İlginiz ve güveniniz için teşekkür eder, iyi çalışmalar dileriz.\n\n"
+                        "Protokol360 Destek Ekibi"
+                    )
+                    if is_individual
+                    else (
+                        f"Sayın {applicant_full_name},\n\n"
+                        f"{req_obj.organization_name} adına Protokol360 Kurumsal Yönetim Platformu "
+                        "üyelik başvurunuz başarıyla alınmıştır.\n\n"
+                        "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenip "
+                        "onaylanarak kullanıma açılacak ve giriş bilgileriniz yine bu e-posta "
+                        "adresi üzerinden tarafınıza iletilecektir.\n\n"
+                        "İlginiz ve güveniniz için teşekkür eder, iyi çalışmalar dileriz.\n\n"
+                        "Protokol360 Destek Ekibi"
+                    )
                 ),
                 badge="Başvurunuz Alındı",
-                title="Kurumsal Kullanım Başvurunuz İçin Teşekkür Ederiz",
-                greeting=f"Sayın {req_obj.contact_first_name} {req_obj.contact_last_name},",
-                paragraphs=[
-                    f"{req_obj.organization_name} adına Protokol360 Kurumsal Protokol, Görev ve İletişim Platformu üyelik başvurunuz başarıyla alınmıştır.",
-                    "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenerek onaylanacak ve hesabınız kullanıma açıldığında giriş bilgileriniz yine bu e-posta adresinize iletilecektir.",
-                    "Kurumsal iş süreçlerinizde Protokol360'ı tercih ettiğiniz için teşekkür eder, iyi çalışmalar dileriz.",
-                ],
-                details=[
-                    ("Kurum / Başvuran", req_obj.organization_name),
-                    ("Başvuru Türü", req_obj.get_applicant_type_display()),
-                    (
-                        "Yetkili Kişi",
-                        f"{req_obj.contact_first_name} {req_obj.contact_last_name}",
-                    ),
-                    ("İletişim E-posta", req_obj.contact_email),
-                    ("Durum", "İnceleme Bekliyor"),
-                ],
+                title=(
+                    "Bireysel Kullanım Başvurunuz İçin Teşekkür Ederiz"
+                    if is_individual
+                    else "Kurumsal Kullanım Başvurunuz İçin Teşekkür Ederiz"
+                ),
+                greeting=f"Sayın {applicant_full_name},",
+                paragraphs=(
+                    [
+                        "Protokol360 Platformu için bireysel kullanım başvurunuz başarıyla alınmıştır.",
+                        "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenerek onaylanacak ve hesabınız kullanıma açıldığında giriş bilgileriniz yine bu e-posta adresinize iletilecektir.",
+                        "İş ve zaman yönetiminizde Protokol360'ı tercih ettiğiniz için teşekkür eder, iyi çalışmalar dileriz.",
+                    ]
+                    if is_individual
+                    else [
+                        f"{req_obj.organization_name} adına Protokol360 Kurumsal Protokol, Görev ve İletişim Platformu üyelik başvurunuz başarıyla alınmıştır.",
+                        "Başvurunuz Sistem Yöneticimiz tarafından en kısa sürede incelenerek onaylanacak ve hesabınız kullanıma açıldığında giriş bilgileriniz yine bu e-posta adresinize iletilecektir.",
+                        "Kurumsal iş süreçlerinizde Protokol360'ı tercih ettiğiniz için teşekkür eder, iyi çalışmalar dileriz.",
+                    ]
+                ),
+                details=(
+                    [
+                        ("Başvuran", applicant_full_name),
+                        ("Başvuru Türü", req_obj.get_applicant_type_display()),
+                        ("İletişim E-posta", req_obj.contact_email),
+                        ("Durum", "İnceleme Bekliyor"),
+                    ]
+                    if is_individual
+                    else [
+                        ("Kurum / Başvuran", req_obj.organization_name),
+                        ("Başvuru Türü", req_obj.get_applicant_type_display()),
+                        ("Yetkili Kişi", applicant_full_name),
+                        ("İletişim E-posta", req_obj.contact_email),
+                        ("Durum", "İnceleme Bekliyor"),
+                    ]
+                ),
                 notice="Başvurunuz onaylandığında geçici şifreniz ve sisteme giriş bağlantınız otomatik olarak gönderilecektir.",
                 cta_label="Protokol360'ı Ziyaret Et →",
                 cta_url=PUBLIC_SITE_URL,

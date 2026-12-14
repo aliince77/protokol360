@@ -494,30 +494,66 @@ def provision_institution_user(
     assign_application_role(account, role)
 
     warnings: list[str] = []
+    is_individual = institution.institution_type == "individual"
+    full_name = account.get_full_name() or email
     try:
         send_protokol360_email(
-            subject=f"Protokol360 {role} Hesap Bilgileriniz",
+            subject=(
+                "Protokol360 Bireysel Hesap Bilgileriniz"
+                if is_individual
+                else f"Protokol360 {role} Hesap Bilgileriniz"
+            ),
             recipient_list=[email],
             plain_text=(
-                f"Merhaba {account.get_full_name() or email},\n\n"
-                f"{institution.name} için {role} hesabınız oluşturuldu.\n"
-                f"Kullanıcı adı (E-posta): {account.username}\n"
-                f"Geçici şifre: {temp_password}\n\n"
-                "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                (
+                    f"Merhaba {full_name},\n\n"
+                    "Protokol360 bireysel kullanım başvurunuz onaylanarak hesabınız oluşturuldu.\n"
+                    f"Kullanıcı adı (E-posta): {account.username}\n"
+                    f"Geçici şifre: {temp_password}\n\n"
+                    "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                )
+                if is_individual
+                else (
+                    f"Merhaba {full_name},\n\n"
+                    f"{institution.name} için {role} hesabınız oluşturuldu.\n"
+                    f"Kullanıcı adı (E-posta): {account.username}\n"
+                    f"Geçici şifre: {temp_password}\n\n"
+                    "Güvenliğiniz için ilk girişte şifrenizi değiştirmeniz istenecektir."
+                )
             ),
             badge="Hesabınız Onaylandı",
-            title=f"{institution.name} — {role} Hesap Bilgileriniz",
-            greeting=f"Merhaba {account.get_full_name() or email},",
-            paragraphs=[
-                f"{institution.name} için Protokol360 {role} hesabınız onaylanarak kullanıma açılmıştır.",
-                "Aşağıdaki geçici giriş bilgilerini kullanarak sisteme giriş yapabilirsiniz.",
-            ],
-            details=[
-                ("Kurum / Kuruluş", institution.name),
-                ("Yetki Rolü", role),
-                ("Kullanıcı Adı (E-posta)", account.username),
-                ("Geçici Şifre", temp_password),
-            ],
+            title=(
+                "Protokol360 — Bireysel Hesap Bilgileriniz"
+                if is_individual
+                else f"{institution.name} — {role} Hesap Bilgileriniz"
+            ),
+            greeting=f"Merhaba {full_name},",
+            paragraphs=(
+                [
+                    "Protokol360 bireysel kullanım başvurunuz onaylanarak hesabınız kullanıma açılmıştır.",
+                    "Aşağıdaki geçici giriş bilgilerini kullanarak sisteme giriş yapabilirsiniz.",
+                ]
+                if is_individual
+                else [
+                    f"{institution.name} için Protokol360 {role} hesabınız onaylanarak kullanıma açılmıştır.",
+                    "Aşağıdaki geçici giriş bilgilerini kullanarak sisteme giriş yapabilirsiniz.",
+                ]
+            ),
+            details=(
+                [
+                    ("Hesap Sahibi", full_name),
+                    ("Üyelik Türü", "Şahıs / Bireysel"),
+                    ("Kullanıcı Adı (E-posta)", account.username),
+                    ("Geçici Şifre", temp_password),
+                ]
+                if is_individual
+                else [
+                    ("Kurum / Kuruluş", institution.name),
+                    ("Yetki Rolü", role),
+                    ("Kullanıcı Adı (E-posta)", account.username),
+                    ("Geçici Şifre", temp_password),
+                ]
+            ),
             highlight_labels={"Geçici Şifre"},
             notice="Güvenliğiniz için ilk girişinizde kendi şifrenizi belirlemeniz istenecektir.",
             cta_label="Sisteme Giriş Yap →",
