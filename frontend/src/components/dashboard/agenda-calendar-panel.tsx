@@ -116,7 +116,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
 
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newTime, setNewTime] = useState("09:00");
+  const [newTime, setNewTime] = useState("18:00");
   const [newPriority, setNewPriority] =
     useState<OfficialNotePriority>("normal");
   const [newDescription, setNewDescription] = useState("");
@@ -288,8 +288,8 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
 
   async function handleCreateOfficialNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!newTitle.trim() || !newDescription.trim()) {
-      setFormError("Başlık ve not içeriği zorunludur.");
+    if (!newTitle.trim()) {
+      setFormError("Başlık zorunludur.");
       return;
     }
     setIsSaving(true);
@@ -298,10 +298,11 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       await createOfficialNote({
         title: newTitle.trim(),
         content: newDescription.trim(),
-        remind_at: new Date(`${selectedDate}T${newTime || "09:00"}:00`).toISOString(),
+        remind_at: new Date(`${selectedDate}T${newTime || "18:00"}:00`).toISOString(),
         priority: newPriority,
       });
       setNewTitle("");
+      setNewTime("18:00");
       setNewDescription("");
       setNewPriority("normal");
       setIsAddOpen(false);
@@ -831,12 +832,11 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                 htmlFor="agenda-desc"
                 className="text-sm font-medium text-slate-800"
               >
-                Not İçeriği
+                Not İçeriği (İsteğe bağlı)
               </label>
               <textarea
                 id="agenda-desc"
                 rows={3}
-                required
                 value={newDescription}
                 onChange={(e) => setNewDescription(e.target.value)}
                 placeholder="Not detayını yazın..."

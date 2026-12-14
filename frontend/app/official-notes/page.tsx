@@ -146,11 +146,13 @@ export default function OfficialNotesPage() {
   }, [page, search, onlyUrgent, resolvedFilter, router]);
 
   function openCreate() {
+    const endOfWorkday = new Date();
+    endOfWorkday.setHours(18, 0, 0, 0);
     setEditingNote(null);
     setTitle("");
     setContent("");
     setPriority("normal");
-    setRemindAt("");
+    setRemindAt(toLocalInputValue(endOfWorkday.toISOString()));
     setIsPinned(false);
     setFormError("");
     setIsFormOpen(true);
@@ -169,8 +171,8 @@ export default function OfficialNotesPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || !content.trim()) {
-      setFormError("Başlık ve not içeriği zorunludur.");
+    if (!title.trim()) {
+      setFormError("Başlık zorunludur.");
       return;
     }
     setIsSaving(true);
@@ -415,9 +417,11 @@ export default function OfficialNotesPage() {
                         </h3>
                       </div>
 
-                      <p className="whitespace-pre-wrap text-sm text-slate-700">
-                        {note.content}
-                      </p>
+                      {note.content && (
+                        <p className="whitespace-pre-wrap text-sm text-slate-700">
+                          {note.content}
+                        </p>
+                      )}
 
                       {note.is_resolved && note.resolution_note && (
                         <p className="rounded-lg border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1.5 text-xs text-emerald-900">
@@ -568,12 +572,11 @@ export default function OfficialNotesPage() {
                   htmlFor="note-content"
                   className="text-sm font-medium text-slate-800"
                 >
-                  Not İçeriği
+                  Not İçeriği (İsteğe bağlı)
                 </label>
                 <textarea
                   id="note-content"
                   rows={4}
-                  required
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Yarın saat 14:00 Muhtarlar toplantısında su deposu konusu gündeme alınacak."

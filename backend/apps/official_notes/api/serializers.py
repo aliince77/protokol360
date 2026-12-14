@@ -60,6 +60,7 @@ class OfficialNoteSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {
             "institution": {"required": False, "allow_null": True},
+            "content": {"required": False, "allow_blank": True},
         }
 
     def __init__(self, *args, **kwargs):

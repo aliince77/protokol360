@@ -8,7 +8,7 @@ class OfficialNote(models.Model):
     )
 
     title = models.CharField(max_length=255)
-    content = models.TextField()
+    content = models.TextField(blank=True, default="")
     institution = models.ForeignKey(
         "institutions.Institution",
         on_delete=models.PROTECT,

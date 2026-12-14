@@ -154,10 +154,10 @@ export default function DashboardPage() {
   }
 
   function openReminderModal() {
-    const nextHour = new Date();
-    nextHour.setHours(nextHour.getHours() + 1, 0, 0, 0);
+    const endOfWorkday = new Date();
+    endOfWorkday.setHours(18, 0, 0, 0);
     const local = new Date(
-      nextHour.getTime() - nextHour.getTimezoneOffset() * 60_000
+      endOfWorkday.getTime() - endOfWorkday.getTimezoneOffset() * 60_000
     );
     setRemTitle("");
     setRemContent("");
@@ -169,18 +169,22 @@ export default function DashboardPage() {
 
   async function handleCreateReminder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!remTitle.trim() || !remContent.trim()) {
-      setRemError("Başlık ve hatırlatma metni zorunludur.");
+    if (!remTitle.trim()) {
+      setRemError("Başlık zorunludur.");
       return;
     }
     setIsSavingReminder(true);
     setRemError("");
     try {
+      const fallbackEndOfWorkday = new Date();
+      fallbackEndOfWorkday.setHours(18, 0, 0, 0);
       await createOfficialNote({
         title: remTitle.trim(),
         content: remContent.trim(),
         priority: remPriority,
-        remind_at: remDateTime ? new Date(remDateTime).toISOString() : null,
+        remind_at: remDateTime
+          ? new Date(remDateTime).toISOString()
+          : fallbackEndOfWorkday.toISOString(),
       });
       setIsReminderOpen(false);
       await refreshDashboard();
@@ -394,9 +398,11 @@ export default function DashboardPage() {
                                 )}
                               </span>
                             </div>
-                            <p className="mt-0.5 line-clamp-1 text-slate-600">
-                              {reminder.content}
-                            </p>
+                            {reminder.content && (
+                              <p className="mt-0.5 line-clamp-1 text-slate-600">
+                                {reminder.content}
+                              </p>
+                            )}
                             {reminder.created_by_name && (
                               <p className="mt-1 text-[11px] font-medium text-amber-800/80">
                                 Ekleyen: {reminder.created_by_name}
@@ -782,12 +788,11 @@ export default function DashboardPage() {
                 htmlFor="dash-rem-content"
                 className="text-sm font-medium text-slate-800"
               >
-                Hatırlatma Metni
+                Hatırlatma Metni (İsteğe bağlı)
               </label>
               <textarea
                 id="dash-rem-content"
                 rows={3}
-                required
                 value={remContent}
                 onChange={(e) => setRemContent(e.target.value)}
                 placeholder="Hatırlatılacak detayı yazın..."
