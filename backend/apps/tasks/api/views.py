@@ -15,6 +15,7 @@ from apps.accounts.rbac import (
     scope_to_institution,
 )
 from apps.notifications.models import Notification
+from apps.notifications.push import send_web_push_to_users
 from apps.tasks.api.serializers import (
     TaskAssigneeSerializer,
     TaskCommentSerializer,
@@ -106,6 +107,12 @@ class TaskViewSet(viewsets.ModelViewSet):
                 message=task.title,
                 link="/tasks",
             )
+            send_web_push_to_users(
+                [task.assigned_to_id],
+                title="Yeni görev atandı",
+                body=task.title,
+                url="/tasks",
+            )
 
     def update(self, request, *args, **kwargs):
         if not kwargs.get("partial", False):
@@ -128,16 +135,23 @@ class TaskViewSet(viewsets.ModelViewSet):
             actor_name = (
                 f"{actor.first_name} {actor.last_name}".strip() or actor.username
             )
+            acceptance_msg = (
+                f"{actor_name} isimli kullanıcı kendisine atanan "
+                f"'{task.title}' görevini {local_dt.strftime('%d.%m.%Y')} tarihinde "
+                f"saat {local_dt.strftime('%H:%M')}'te kabul etti."
+            )
             Notification.objects.create(
                 recipient=task.created_by,
                 institution=task.institution,
                 title="Görev Kabul Edildi",
-                message=(
-                    f"{actor_name} isimli kullanıcı kendisine atanan "
-                    f"'{task.title}' görevini {local_dt.strftime('%d.%m.%Y')} tarihinde "
-                    f"saat {local_dt.strftime('%H:%M')}'te kabul etti."
-                ),
+                message=acceptance_msg,
                 link="/tasks",
+            )
+            send_web_push_to_users(
+                [task.created_by_id],
+                title="Görev Kabul Edildi",
+                body=acceptance_msg,
+                url="/tasks",
             )
 
     def partial_update(self, request, *args, **kwargs):
@@ -283,6 +297,12 @@ class TaskViewSet(viewsets.ModelViewSet):
                     )
                     for uid in recipients
                 ]
+            )
+            send_web_push_to_users(
+                recipients,
+                title=notif_title,
+                body=notif_msg,
+                url="/tasks",
             )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)

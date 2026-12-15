@@ -245,7 +245,7 @@ export function ContactFormDialog({
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl"
+        className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-xl"
         showCloseButton={!isSaving && !isCreatingOption}
       >
         <DialogHeader className="shrink-0">
@@ -258,10 +258,10 @@ export function ContactFormDialog({
         </DialogHeader>
 
         <form
-          className="flex min-h-0 flex-1 flex-col"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
           onSubmit={handleSubmit}
         >
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
+          <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto py-1 pr-1">
             <div className="space-y-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4">
               <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
                 <UserRound className="size-4 text-[#16877F]" />

@@ -89,7 +89,7 @@ export function TaskFormDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !isSaving && onOpenChange(open)}>
-      <DialogContent className="sm:max-w-lg" showCloseButton={!isSaving}>
+      <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg" showCloseButton={!isSaving}>
         <DialogHeader>
           <DialogTitle>{task ? "Görevi düzenle" : "Yeni görev oluştur"}</DialogTitle>
           <DialogDescription>

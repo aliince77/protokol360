@@ -48,6 +48,12 @@ def _sync_upcoming_meeting_notifications(user):
                 message=meeting.title,
                 link="/meetings",
             )
+            send_web_push_to_users(
+                [user.id],
+                title=title,
+                body=meeting.title,
+                url="/meetings",
+            )
 
 
 class NotificationViewSet(

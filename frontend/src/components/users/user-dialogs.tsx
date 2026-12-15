@@ -75,7 +75,7 @@ export function UserEditDialog({
       open={editingUser !== null}
       onOpenChange={(open) => !isSaving && !open && onClose()}
     >
-      <DialogContent className="sm:max-w-lg" showCloseButton={!isSaving}>
+      <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg" showCloseButton={!isSaving}>
         <DialogHeader>
           <DialogTitle>Kullanıcıyı Düzenle</DialogTitle>
           <DialogDescription>
@@ -266,7 +266,7 @@ export function UserCreateDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg"
         showCloseButton={!isSaving}
       >
         <DialogHeader>

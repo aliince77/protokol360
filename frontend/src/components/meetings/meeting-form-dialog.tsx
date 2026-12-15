@@ -462,7 +462,7 @@ export function MeetingFormDialog({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !isSaving && onOpenChange(open)}>
       <DialogContent
-        className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl"
+        className="flex max-h-[90vh] flex-col overflow-hidden sm:max-w-xl"
         showCloseButton={!isSaving}
       >
         <DialogHeader className="shrink-0">
@@ -482,9 +482,9 @@ export function MeetingFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleSubmit}>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto py-1 pr-1">
-            <fieldset className="space-y-2">
+        <form className="flex min-h-0 min-w-0 flex-1 flex-col" onSubmit={handleSubmit}>
+          <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto py-1 pr-1">
+            <fieldset className="min-w-0 space-y-2">
               <legend className="text-sm font-medium text-slate-700">
                 Kayıt Türü
               </legend>
@@ -600,10 +600,10 @@ export function MeetingFormDialog({
               )}
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-700">
                   Başlangıç
                   <Input
-                    className="bg-white"
+                    className="min-w-0 max-w-full bg-white"
                     onChange={(event) => {
                       const nextStart = event.target.value;
                       const parsedStart = new Date(nextStart);
@@ -628,10 +628,10 @@ export function MeetingFormDialog({
                     value={values.start_time}
                   />
                 </label>
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-700">
                   Bitiş
                   <Input
-                    className="bg-white"
+                    className="min-w-0 max-w-full bg-white"
                     onChange={(event) =>
                       updateField("end_time", event.target.value)
                     }
@@ -650,10 +650,10 @@ export function MeetingFormDialog({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="block space-y-2 text-sm font-medium text-slate-700">
+                <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-700">
                   Durum
                   <select
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="h-10 w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                     onChange={(event) => {
                       if (isMeetingStatus(event.target.value)) {
                         updateField("status", event.target.value);
@@ -675,7 +675,7 @@ export function MeetingFormDialog({
                   </select>
                 </label>
 
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   <label
                     htmlFor="meeting-location-select"
                     className="block text-sm font-medium text-slate-700"
@@ -684,7 +684,7 @@ export function MeetingFormDialog({
                   </label>
                   <select
                     id="meeting-location-select"
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="h-10 w-full min-w-0 max-w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-800 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                     value={isCustomLocation ? "__new__" : values.location}
                     onChange={(event) => {
                       const selected = event.target.value;
@@ -728,7 +728,7 @@ export function MeetingFormDialog({
               )}
             </div>
 
-            <fieldset className="space-y-3 rounded-2xl border border-teal-200/80 bg-teal-50/30 p-4">
+            <fieldset className="min-w-0 space-y-3 rounded-2xl border border-teal-200/80 bg-teal-50/30 p-4">
               <div className="flex items-center justify-between gap-2 border-b border-teal-200/70 pb-2">
                 <legend className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-900">
                   <Users className="size-4 text-[#16877F]" />

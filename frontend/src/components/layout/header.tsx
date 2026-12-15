@@ -95,39 +95,39 @@ export default function Header() {
     if (!user) return;
     let isMounted = true;
 
-    function fetchNotifications() {
-      Promise.all([getNotifications(), getUnreadNotificationCount()])
-        .then(([list, count]) => {
-          if (!isMounted) return;
-          const newestUnread = list.find((item) => !item.is_read);
-          if (
-            lastSeenNotifIdRef.current !== null &&
-            newestUnread &&
-            newestUnread.id > lastSeenNotifIdRef.current
-          ) {
-            playNotificationChime();
-            void showBrowserNotification(
-              newestUnread.title,
-              newestUnread.message || "Yeni bildiriminiz var.",
-              newestUnread.link || "/chat",
-              `p360-${newestUnread.id}`
-            );
-          }
-          if (list.length > 0) {
-            const maxId = Math.max(...list.map((item) => item.id));
-            lastSeenNotifIdRef.current =
-              lastSeenNotifIdRef.current === null
-                ? maxId
-                : Math.max(lastSeenNotifIdRef.current, maxId);
-          } else if (lastSeenNotifIdRef.current === null) {
-            lastSeenNotifIdRef.current = 0;
-          }
-          setNotifications(list);
-          setUnreadCount(count);
-        })
-        .catch(() => {
-          // Ignore silent notification polling errors
-        });
+    async function fetchNotifications() {
+      try {
+        const list = await getNotifications();
+        const count = await getUnreadNotificationCount();
+        if (!isMounted) return;
+        const newestUnread = list.find((item) => !item.is_read);
+        if (
+          lastSeenNotifIdRef.current !== null &&
+          newestUnread &&
+          newestUnread.id > lastSeenNotifIdRef.current
+        ) {
+          playNotificationChime();
+          void showBrowserNotification(
+            newestUnread.title,
+            newestUnread.message || "Yeni bildiriminiz var.",
+            newestUnread.link || "/chat",
+            `p360-${newestUnread.id}`
+          );
+        }
+        if (list.length > 0) {
+          const maxId = Math.max(...list.map((item) => item.id));
+          lastSeenNotifIdRef.current =
+            lastSeenNotifIdRef.current === null
+              ? maxId
+              : Math.max(lastSeenNotifIdRef.current, maxId);
+        } else if (lastSeenNotifIdRef.current === null) {
+          lastSeenNotifIdRef.current = 0;
+        }
+        setNotifications(list);
+        setUnreadCount(count);
+      } catch {
+        // Ignore silent notification polling errors
+      }
     }
 
     fetchNotifications();

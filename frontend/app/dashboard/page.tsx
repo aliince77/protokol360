@@ -715,7 +715,7 @@ export default function DashboardPage() {
                 ? (data.completed_meetings_list ?? [])
                 : data.today_meetings_list;
               return displayedMeetings.length > 0 ? (
-              <ul className="divide-y divide-slate-100">
+              <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
                 {displayedMeetings.map((meeting) => {
                   const isCompletedItem =
                     showCompletedMeetings || meeting.status === "completed";
@@ -862,7 +862,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="px-0 pb-0">
             {data.pending_tasks_list.length > 0 ? (
-              <ul className="divide-y divide-slate-100">
+              <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
                 {data.pending_tasks_list.map((task) => {
                   const taskBody = (
                     <>
@@ -974,7 +974,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               {data.official_notes_list && data.official_notes_list.length > 0 ? (
-                <ul className="divide-y divide-slate-100">
+                <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
                   {data.official_notes_list.map((note) => {
                     const isOverdue =
                       Boolean(note.remind_at) &&

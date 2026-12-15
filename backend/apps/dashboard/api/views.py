@@ -135,13 +135,13 @@ class DashboardAPIView(APIView):
         scoped_meetings = scoped_meetings.order_by("meeting_date", "start_time")
         today_meetings_list = scoped_meetings.values(
             "id", "entry_type", "title", "meeting_date", "start_time", "status"
-        )[:5]
+        )[:50]
         scoped_completed_meetings = scoped_completed_meetings.order_by(
             "-meeting_date", "-start_time"
         )
         completed_meetings_list = scoped_completed_meetings.values(
             "id", "entry_type", "title", "meeting_date", "start_time", "status"
-        )[:5]
+        )[:50]
 
         scoped_tasks = scoped_tasks.order_by("status", "-created_at")
         pending_tasks_list = [
@@ -158,7 +158,7 @@ class DashboardAPIView(APIView):
                 if task.assigned_to
                 else None,
             }
-            for task in scoped_tasks[:5]
+            for task in scoped_tasks[:50]
         ]
 
         official_notes = official_notes.order_by(
@@ -175,7 +175,7 @@ class DashboardAPIView(APIView):
                 "created_by": note.created_by_id,
                 "created_by_name": _format_user_name(note.created_by),
             }
-            for note in official_notes[:5]
+            for note in official_notes[:50]
         ]
 
         today_meetings = today_meetings.order_by("start_time")

@@ -16,6 +16,7 @@ from apps.accounts.rbac import (
     scope_to_institution,
 )
 from apps.notifications.models import Notification
+from apps.notifications.push import send_web_push_to_users
 from apps.official_notes.api.serializers import OfficialNoteSerializer
 from apps.official_notes.models import OfficialNote
 
@@ -106,18 +107,26 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
                 .exclude(pk=self.request.user.pk)
                 .distinct()
             )
-            Notification.objects.bulk_create(
-                [
-                    Notification(
-                        recipient=recipient,
-                        institution=note.institution,
-                        title="Acil Makam Notu",
-                        message=note.title,
-                        link="/official-notes",
-                    )
-                    for recipient in recipients
-                ]
-            )
+            recipient_list = list(recipients)
+            if recipient_list:
+                Notification.objects.bulk_create(
+                    [
+                        Notification(
+                            recipient=recipient,
+                            institution=note.institution,
+                            title="Acil Makam Notu",
+                            message=note.title,
+                            link="/official-notes",
+                        )
+                        for recipient in recipient_list
+                    ]
+                )
+                send_web_push_to_users(
+                    [recipient.id for recipient in recipient_list],
+                    title="Acil Makam Notu",
+                    body=note.title,
+                    url="/official-notes",
+                )
 
     @action(detail=True, methods=["post"], url_path="toggle-pin")
     def toggle_pin(self, request, pk=None):

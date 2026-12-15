@@ -112,7 +112,7 @@ export function InstitutionFormDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-xl"
         showCloseButton={!isSaving}
       >
         <DialogHeader>
