@@ -77,7 +77,7 @@ self.addEventListener("push", (event) => {
         body: payload.body,
         icon: "/icons/icon-192.png",
         badge: "/icons/icon-192.png",
-        tag: payload.tag || "protokol360-push",
+        tag: payload.tag || `protokol360-push-${Date.now()}`,
         renotify: true,
         data: { url: payload.url || "/chat" },
       }),
