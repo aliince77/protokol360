@@ -1,9 +1,11 @@
+from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 
+from apps.accounts.models import User
 from apps.accounts.rbac import (
     CanManageMeetings,
     IsApplicationUser,
@@ -12,6 +14,8 @@ from apps.accounts.rbac import (
 )
 from apps.meetings.models import Meeting, auto_complete_expired_meetings
 from apps.meetings.api.serializers import MeetingSerializer
+from apps.notifications.models import Notification
+from apps.notifications.push import send_web_push_to_users
 
 
 class MeetingViewSet(viewsets.ModelViewSet):
@@ -60,12 +64,42 @@ class MeetingViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         if is_system_admin(self.request.user):
-            serializer.save(created_by=self.request.user)
+            meeting = serializer.save(created_by=self.request.user)
         else:
-            serializer.save(
+            meeting = serializer.save(
                 created_by=self.request.user,
                 institution=self.request.user.institution,
             )
+        if meeting.institution_id:
+            recipients = list(
+                User.objects.filter(
+                    institution_id=meeting.institution_id,
+                    is_active=True,
+                ).exclude(pk=self.request.user.pk)
+            )
+            if recipients:
+                local_dt = timezone.localtime(meeting.start_time)
+                label = "Etkinlik" if meeting.entry_type == "event" else "Toplantı"
+                title = f"Yeni {label} Eklendi"
+                message = f"{meeting.title} ({local_dt.strftime('%d.%m.%Y %H:%M')})"
+                Notification.objects.bulk_create(
+                    [
+                        Notification(
+                            recipient=recipient,
+                            institution=meeting.institution,
+                            title=title,
+                            message=message,
+                            link="/meetings",
+                        )
+                        for recipient in recipients
+                    ]
+                )
+                send_web_push_to_users(
+                    [recipient.id for recipient in recipients],
+                    title=title,
+                    body=message,
+                    url="/meetings",
+                )
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):

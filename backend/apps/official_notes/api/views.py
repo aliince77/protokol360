@@ -7,10 +7,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.accounts.rbac import (
-    INSTITUTION_ADMIN,
     IsApplicationUser,
-    PRIVATE_SECRETARY,
-    SYSTEM_ADMIN,
     can_manage_official_notes,
     is_system_admin,
     scope_to_institution,
@@ -93,29 +90,36 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
                 created_by=self.request.user,
                 institution=self.request.user.institution,
             )
-        if note.priority == "urgent" and note.institution_id:
-            recipients = (
+        if note.institution_id:
+            recipient_list = list(
                 User.objects.filter(
                     institution_id=note.institution_id,
                     is_active=True,
-                    groups__name__in=[
-                        SYSTEM_ADMIN,
-                        INSTITUTION_ADMIN,
-                        PRIVATE_SECRETARY,
-                    ],
-                )
-                .exclude(pk=self.request.user.pk)
-                .distinct()
+                ).exclude(pk=self.request.user.pk)
             )
-            recipient_list = list(recipients)
             if recipient_list:
+                if note.priority == "urgent":
+                    notif_title = "Acil Makam Notu"
+                elif note.remind_at:
+                    notif_title = "Yeni Hatırlatma Eklendi"
+                else:
+                    notif_title = "Yeni Not / Hatırlatma Eklendi"
+
+                if note.remind_at:
+                    local_dt = timezone.localtime(note.remind_at)
+                    notif_message = (
+                        f"{note.title} ({local_dt.strftime('%d.%m.%Y %H:%M')})"
+                    )
+                else:
+                    notif_message = note.title
+
                 Notification.objects.bulk_create(
                     [
                         Notification(
                             recipient=recipient,
                             institution=note.institution,
-                            title="Acil Makam Notu",
-                            message=note.title,
+                            title=notif_title,
+                            message=notif_message,
                             link="/official-notes",
                         )
                         for recipient in recipient_list
@@ -123,8 +127,8 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
                 )
                 send_web_push_to_users(
                     [recipient.id for recipient in recipient_list],
-                    title="Acil Makam Notu",
-                    body=note.title,
+                    title=notif_title,
+                    body=notif_message,
                     url="/official-notes",
                 )
 
