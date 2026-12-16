@@ -120,6 +120,7 @@ export default function Header() {
           newestUnread.id > lastSeenNotifIdRef.current
         ) {
           playNotificationChime();
+          window.dispatchEvent(new CustomEvent("protokol360:data-updated"));
           void showBrowserNotification(
             newestUnread.title,
             newestUnread.message || "Yeni bildiriminiz var.",

@@ -178,6 +178,25 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   }, [activeRange]);
 
   useEffect(() => {
+    function handleDataUpdated() {
+      void loadCalendar().catch(() => {
+        // Keep existing calendar items on background refresh
+      });
+    }
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        handleDataUpdated();
+      }
+    }
+    window.addEventListener("protokol360:data-updated", handleDataUpdated);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("protokol360:data-updated", handleDataUpdated);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [loadCalendar]);
+
+  useEffect(() => {
     let isMounted = true;
     const startStr = toIsoDate(activeRange.start);
     const endStr = toIsoDate(activeRange.end);

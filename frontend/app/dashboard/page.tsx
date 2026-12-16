@@ -175,6 +175,23 @@ export default function DashboardPage() {
     }
   }, [meetingsPeriod, tasksPeriod]);
 
+  useEffect(() => {
+    function handleDataUpdated() {
+      void refreshDashboard();
+    }
+    function handleVisibilityChange() {
+      if (document.visibilityState === "visible") {
+        void refreshDashboard();
+      }
+    }
+    window.addEventListener("protokol360:data-updated", handleDataUpdated);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => {
+      window.removeEventListener("protokol360:data-updated", handleDataUpdated);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [refreshDashboard]);
+
   async function openEditMeetingModal(meetingId: number) {
     setMeetingEditError("");
     try {
