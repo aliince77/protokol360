@@ -2,7 +2,7 @@
 
 import axios from "axios";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
@@ -146,6 +146,8 @@ export default function DashboardPage() {
   const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isLiveHighlighted, setIsLiveHighlighted] = useState(false);
+  const liveHighlightTimeoutRef = useRef<number | null>(null);
 
   const isManager = canManageOperationsRole(user?.role);
   const canManageReminders = Boolean(user);
@@ -178,6 +180,13 @@ export default function DashboardPage() {
   useEffect(() => {
     function handleDataUpdated() {
       void refreshDashboard();
+      setIsLiveHighlighted(true);
+      if (liveHighlightTimeoutRef.current) {
+        window.clearTimeout(liveHighlightTimeoutRef.current);
+      }
+      liveHighlightTimeoutRef.current = window.setTimeout(() => {
+        setIsLiveHighlighted(false);
+      }, 4_000);
     }
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
@@ -189,6 +198,9 @@ export default function DashboardPage() {
     return () => {
       window.removeEventListener("protokol360:data-updated", handleDataUpdated);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (liveHighlightTimeoutRef.current) {
+        window.clearTimeout(liveHighlightTimeoutRef.current);
+      }
     };
   }, [refreshDashboard]);
 
@@ -674,12 +686,23 @@ export default function DashboardPage() {
         }`}
       >
         {showMeetingsPref && (
-        <Card className="border border-slate-200/80 shadow-sm">
+        <Card
+          className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
+            isLiveHighlighted ? "ring-2 ring-[#16877F]/50 shadow-md" : ""
+          }`}
+        >
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base font-semibold text-slate-800">
-                {getPeriodTitle(meetingsPeriod, "Toplantı & Etkinlik")}
-              </CardTitle>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base font-semibold text-slate-800">
+                  {getPeriodTitle(meetingsPeriod, "Toplantı & Etkinlik")}
+                </CardTitle>
+                {isLiveHighlighted && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#16877F] animate-pulse">
+                    Güncellendi
+                  </span>
+                )}
+              </div>
               <Link
                 href="/meetings"
                 className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100"
@@ -844,12 +867,23 @@ export default function DashboardPage() {
         )}
 
         {showTasksPref && (
-        <Card className="border border-slate-200/80 shadow-sm">
+        <Card
+          className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
+            isLiveHighlighted ? "ring-2 ring-[#16877F]/50 shadow-md" : ""
+          }`}
+        >
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base font-semibold text-slate-800">
-                {getPeriodTitle(tasksPeriod, "Görevler")}
-              </CardTitle>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base font-semibold text-slate-800">
+                  {getPeriodTitle(tasksPeriod, "Görevler")}
+                </CardTitle>
+                {isLiveHighlighted && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#16877F] animate-pulse">
+                    Güncellendi
+                  </span>
+                )}
+              </div>
               <Link
                 href="/tasks"
                 className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-200"
@@ -954,7 +988,11 @@ export default function DashboardPage() {
         )}
 
         {showNotesCardPref && (
-          <Card className="border border-slate-200/80 shadow-sm">
+          <Card
+            className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
+              isLiveHighlighted ? "ring-2 ring-amber-400/70 shadow-md" : ""
+            }`}
+          >
             <CardHeader className="border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -965,6 +1003,11 @@ export default function DashboardPage() {
                   <CardTitle className="text-base font-semibold text-slate-800">
                     Notlar ve Hatırlatmalar
                   </CardTitle>
+                  {isLiveHighlighted && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 animate-pulse">
+                      Güncellendi
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Link

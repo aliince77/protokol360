@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound } from "lucide-react";
+import { Bell, BellRing, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,8 +67,17 @@ export default function Header() {
     text: string;
     tone: "success" | "error";
   } | null>(null);
+  const [bellPulse, setBellPulse] = useState(false);
+  const [liveToast, setLiveToast] = useState<{
+    id: number;
+    title: string;
+    message: string;
+    link: string;
+  } | null>(null);
   const lastSeenNotifIdRef = useRef<number | null>(null);
   const baseTitleRef = useRef<string>("Protokol360");
+  const pulseTimeoutRef = useRef<number | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -121,6 +130,25 @@ export default function Header() {
         ) {
           playNotificationChime();
           window.dispatchEvent(new CustomEvent("protokol360:data-updated"));
+          setBellPulse(true);
+          if (pulseTimeoutRef.current) {
+            window.clearTimeout(pulseTimeoutRef.current);
+          }
+          pulseTimeoutRef.current = window.setTimeout(() => {
+            setBellPulse(false);
+          }, 4_000);
+          setLiveToast({
+            id: newestUnread.id,
+            title: newestUnread.title,
+            message: newestUnread.message || "Yeni bir güncelleme eklendi.",
+            link: newestUnread.link || "/dashboard",
+          });
+          if (toastTimeoutRef.current) {
+            window.clearTimeout(toastTimeoutRef.current);
+          }
+          toastTimeoutRef.current = window.setTimeout(() => {
+            setLiveToast(null);
+          }, 6_000);
           void showBrowserNotification(
             newestUnread.title,
             newestUnread.message || "Yeni bildiriminiz var.",
@@ -162,6 +190,12 @@ export default function Header() {
       window.clearInterval(interval);
       window.removeEventListener("focus", handleWake);
       document.removeEventListener("visibilitychange", handleWake);
+      if (pulseTimeoutRef.current) {
+        window.clearTimeout(pulseTimeoutRef.current);
+      }
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
     };
   }, [user]);
 
@@ -329,7 +363,18 @@ export default function Header() {
               size="icon"
               variant="ghost"
             >
-              <Bell aria-hidden="true" className="size-[18px]" />
+              {bellPulse && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 rounded-xl ring-2 ring-[#16877F]/70 animate-ping"
+                />
+              )}
+              <Bell
+                aria-hidden="true"
+                className={`size-[18px] transition-colors ${
+                  bellPulse ? "text-[#16877F]" : ""
+                }`}
+              />
               {unreadCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
                   {unreadCount > 9 ? "9+" : unreadCount}
@@ -687,6 +732,42 @@ export default function Header() {
           )}
         </DialogContent>
       </Dialog>
+      {liveToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 z-50 flex w-[calc(100%-2rem)] max-w-sm items-start gap-3 rounded-2xl border border-teal-200 bg-white/95 p-3.5 shadow-xl backdrop-blur animate-in fade-in slide-in-from-top-2 duration-300 sm:right-6"
+        >
+          <span className="relative mt-1 flex size-2.5 shrink-0">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const target = liveToast.link || "/dashboard";
+              setLiveToast(null);
+              router.push(target);
+            }}
+            className="min-w-0 flex-1 text-left"
+          >
+            <p className="text-xs font-semibold text-[#10243A]">
+              {liveToast.title}
+            </p>
+            <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
+              {liveToast.message}
+            </p>
+          </button>
+          <button
+            type="button"
+            aria-label="Bildirimi kapat"
+            onClick={() => setLiveToast(null)}
+            className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
     </header>
   );
 }

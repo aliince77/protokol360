@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   CalendarDays,
   Check,
@@ -168,6 +168,9 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const activeRangeKey = `${toIsoDate(activeRange.start)}:${toIsoDate(activeRange.end)}`;
   const isLoading = loadedRangeKey !== activeRangeKey;
 
+  const [isLiveHighlighted, setIsLiveHighlighted] = useState(false);
+  const liveHighlightTimeoutRef = useRef<number | null>(null);
+
   const loadCalendar = useCallback(async () => {
     const startStr = toIsoDate(activeRange.start);
     const endStr = toIsoDate(activeRange.end);
@@ -182,10 +185,19 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
       void loadCalendar().catch(() => {
         // Keep existing calendar items on background refresh
       });
+      setIsLiveHighlighted(true);
+      if (liveHighlightTimeoutRef.current) {
+        window.clearTimeout(liveHighlightTimeoutRef.current);
+      }
+      liveHighlightTimeoutRef.current = window.setTimeout(() => {
+        setIsLiveHighlighted(false);
+      }, 4_000);
     }
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
-        handleDataUpdated();
+        void loadCalendar().catch(() => {
+          // Keep existing calendar items on background refresh
+        });
       }
     }
     window.addEventListener("protokol360:data-updated", handleDataUpdated);
@@ -193,6 +205,9 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     return () => {
       window.removeEventListener("protokol360:data-updated", handleDataUpdated);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (liveHighlightTimeoutRef.current) {
+        window.clearTimeout(liveHighlightTimeoutRef.current);
+      }
     };
   }, [loadCalendar]);
 
@@ -518,12 +533,21 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
 
   return (
     <>
-      <Card className="border border-slate-200/80 shadow-sm">
+      <Card
+        className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
+          isLiveHighlighted ? "ring-2 ring-[#16877F]/50 shadow-md" : ""
+        }`}
+      >
         <CardHeader className="space-y-3 border-b border-slate-100 pb-4">
           <div className="flex items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2 text-base font-semibold text-slate-800">
               <CalendarDays className="size-4 text-[#16877F]" />
               Ajanda
+              {isLiveHighlighted && (
+                <span className="inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#16877F] animate-pulse">
+                  Güncellendi
+                </span>
+              )}
             </CardTitle>
 
             <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
