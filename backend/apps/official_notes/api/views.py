@@ -95,7 +95,7 @@ class OfficialNoteViewSet(viewsets.ModelViewSet):
                 User.objects.filter(
                     institution_id=note.institution_id,
                     is_active=True,
-                ).exclude(pk=self.request.user.pk)
+                )
             )
             if recipient_list:
                 if note.priority == "urgent":

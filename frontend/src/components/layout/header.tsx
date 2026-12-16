@@ -91,6 +91,19 @@ export default function Header() {
       unreadCount > 0 ? `(${unreadCount}) ${baseTitleRef.current}` : baseTitleRef.current;
   }, [unreadCount]);
 
+  function refreshNotificationsNow() {
+    if (!user) return;
+    getNotifications()
+      .then(async (list) => {
+        const count = await getUnreadNotificationCount();
+        setNotifications(list);
+        setUnreadCount(count);
+      })
+      .catch(() => {
+        // Ignore silent refresh errors
+      });
+  }
+
   useEffect(() => {
     if (!user) return;
     let isMounted = true;
@@ -301,7 +314,13 @@ export default function Header() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={(open) => {
+            if (open) {
+              refreshNotificationsNow();
+            }
+          }}
+        >
           <DropdownMenuTrigger asChild>
             <Button
               aria-label="Bildirimler"

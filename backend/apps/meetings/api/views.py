@@ -75,7 +75,7 @@ class MeetingViewSet(viewsets.ModelViewSet):
                 User.objects.filter(
                     institution_id=meeting.institution_id,
                     is_active=True,
-                ).exclude(pk=self.request.user.pk)
+                )
             )
             if recipients:
                 local_dt = timezone.localtime(meeting.start_time)
