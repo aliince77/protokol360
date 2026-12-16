@@ -28,24 +28,33 @@ def send_web_push_to_users(user_ids, title: str, body: str = "", url: str = "/ch
         logger.debug("pywebpush not installed; skipping web push")
         return
 
-    from apps.notifications.models import PushSubscription
+    from django.db.models import Count
+
+    from apps.notifications.models import Notification, PushSubscription
 
     subscriptions = list(PushSubscription.objects.filter(user_id__in=ids))
     if not subscriptions:
         return
 
-    payload = json.dumps(
-        {
-            "title": title,
-            "body": body or "Yeni bir bildiriminiz var.",
-            "url": url or "/chat",
-        }
+    unread_counts = dict(
+        Notification.objects.filter(recipient_id__in=ids, is_read=False)
+        .values("recipient_id")
+        .annotate(total=Count("id"))
+        .values_list("recipient_id", "total")
     )
     vapid_private_key = settings.VAPID_PRIVATE_KEY
     vapid_claims = {"sub": getattr(settings, "VAPID_SUBJECT", "mailto:bilgi.protokol360@gmail.com")}
     stale_ids = []
 
     for sub in subscriptions:
+        payload = json.dumps(
+            {
+                "title": title,
+                "body": body or "Yeni bir bildiriminiz var.",
+                "url": url or "/chat",
+                "unread_count": unread_counts.get(sub.user_id, 1),
+            }
+        )
         try:
             webpush(
                 subscription_info={

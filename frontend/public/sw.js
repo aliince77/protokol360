@@ -62,15 +62,27 @@ self.addEventListener("push", (event) => {
     }
   }
 
+  const badgeCount =
+    typeof payload.unread_count === "number" && payload.unread_count > 0
+      ? payload.unread_count
+      : 1;
+  const badgePromise =
+    self.navigator && typeof self.navigator.setAppBadge === "function"
+      ? self.navigator.setAppBadge(badgeCount).catch(() => {})
+      : Promise.resolve();
+
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      tag: payload.tag || "protokol360-push",
-      renotify: true,
-      data: { url: payload.url || "/chat" },
-    })
+    Promise.all([
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        tag: payload.tag || "protokol360-push",
+        renotify: true,
+        data: { url: payload.url || "/chat" },
+      }),
+      badgePromise,
+    ])
   );
 });
 

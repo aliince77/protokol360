@@ -98,6 +98,18 @@ export default function Header() {
     }
     document.title =
       unreadCount > 0 ? `(${unreadCount}) ${baseTitleRef.current}` : baseTitleRef.current;
+
+    if (typeof navigator !== "undefined") {
+      const nav = navigator as Navigator & {
+        setAppBadge?: (contents?: number) => Promise<void>;
+        clearAppBadge?: () => Promise<void>;
+      };
+      if (unreadCount > 0 && typeof nav.setAppBadge === "function") {
+        void nav.setAppBadge(unreadCount).catch(() => {});
+      } else if (unreadCount === 0 && typeof nav.clearAppBadge === "function") {
+        void nav.clearAppBadge().catch(() => {});
+      }
+    }
   }, [unreadCount]);
 
   function refreshNotificationsNow() {
