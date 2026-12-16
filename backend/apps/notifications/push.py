@@ -66,7 +66,7 @@ def send_web_push_to_users(user_ids, title: str, body: str = "", url: str = "/ch
                 },
                 data=payload,
                 vapid_private_key=vapid_private_key,
-                vapid_claims=vapid_claims,
+                vapid_claims=dict(vapid_claims),
                 ttl=86400,
             )
         except WebPushException as exc:
