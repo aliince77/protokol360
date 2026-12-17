@@ -111,8 +111,18 @@ api.interceptors.response.use(
       const nextAccess = await refreshAccessToken();
       originalRequest.headers.set("Authorization", `Bearer ${nextAccess}`);
       return api(originalRequest);
-    } catch {
-      forceLogoutToLogin();
+    } catch (refreshError) {
+      const refreshStatus = axios.isAxiosError(refreshError)
+        ? refreshError.response?.status
+        : undefined;
+      if (
+        refreshStatus === 400 ||
+        refreshStatus === 401 ||
+        (refreshError instanceof Error &&
+          refreshError.message === "Missing refresh token")
+      ) {
+        forceLogoutToLogin();
+      }
       return Promise.reject(error);
     }
   }
