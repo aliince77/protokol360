@@ -1076,7 +1076,7 @@ export default function DashboardPage() {
                                   created_by_name: note.created_by_name ?? null,
                                 })
                               }
-                              className="truncate text-left text-sm font-medium text-slate-800 hover:text-amber-800 hover:underline"
+                              className="line-clamp-2 text-left text-sm font-medium text-slate-800 hover:text-amber-800 hover:underline"
                               title="Notu düzenle"
                             >
                               {note.title}
@@ -1092,7 +1092,7 @@ export default function DashboardPage() {
                               <span>Ekleyen: {note.created_by_name}</span>
                             )}
                             {note.remind_at && (
-                              <span className="font-medium text-amber-800">
+                              <span className="whitespace-nowrap font-medium text-amber-800">
                                 Hatırlatma:{" "}
                                 {new Date(note.remind_at).toLocaleString(
                                   "tr-TR",
@@ -1122,10 +1122,10 @@ export default function DashboardPage() {
                                   })
                                 }
                                 title="Toplantı veya etkinliğe çevir"
-                                className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-teal-800 hover:bg-teal-100"
+                                aria-label="Toplantı veya etkinliğe çevir"
+                                className="inline-flex size-8 items-center justify-center rounded-full border border-teal-200 bg-teal-50 text-teal-800 transition-colors hover:bg-teal-100"
                               >
-                                <CalendarPlus className="size-3" />
-                                Çevir
+                                <CalendarPlus className="size-3.5" aria-hidden="true" />
                               </button>
                             )}
                             <button
@@ -1136,10 +1136,11 @@ export default function DashboardPage() {
                                   title: note.title,
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                              title="Tamamlandı olarak işaretle"
+                              aria-label="Tamamlandı olarak işaretle"
+                              className="inline-flex size-8 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100"
                             >
-                              <Check className="size-3" />
-                              Tamamla
+                              <Check className="size-3.5" aria-hidden="true" />
                             </button>
                           </div>
                         )}
