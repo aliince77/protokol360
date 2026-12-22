@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import {
+  CheckCircle2,
   Image as ImageIcon,
   Lightbulb,
   MessageSquareWarning,
+  Send,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -49,6 +51,8 @@ export function SupportFeedbacksPanel() {
   const [filter, setFilter] = useState<"all" | FeedbackStatus>("all");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [noteDrafts, setNoteDrafts] = useState<Record<number, string>>({});
+  const [sentReplyId, setSentReplyId] = useState<number | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -77,6 +81,25 @@ export function SupportFeedbacksPanel() {
         status: nextStatus,
       });
       setItems((prev) => prev.map((x) => (x.id === item.id ? updated : x)));
+      setSentReplyId(item.id);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSendReply(item: SupportFeedbackItem) {
+    const draft = (noteDrafts[item.id] ?? item.admin_note ?? "").trim();
+    if (!draft) return;
+    setBusyId(item.id);
+    try {
+      const nextStatus: FeedbackStatus =
+        item.status === "new" ? "resolved" : item.status;
+      const updated = await updateSupportFeedback(item.id, {
+        status: nextStatus,
+        admin_note: draft,
+      });
+      setItems((prev) => prev.map((x) => (x.id === item.id ? updated : x)));
+      setSentReplyId(item.id);
     } finally {
       setBusyId(null);
     }
@@ -213,6 +236,43 @@ export function SupportFeedbacksPanel() {
                         </button>
                       )}
                     </div>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <input
+                        type="text"
+                        maxLength={1000}
+                        value={noteDrafts[item.id] ?? item.admin_note ?? ""}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setNoteDrafts((prev) => ({
+                            ...prev,
+                            [item.id]: val,
+                          }));
+                          if (sentReplyId === item.id) setSentReplyId(null);
+                        }}
+                        placeholder="Kullanıcıya yanıt yazın (örn: Sorununuz çözüldü, ilginiz için teşekkür ederiz)..."
+                        className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#16877F]"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={
+                          busyId === item.id ||
+                          !(noteDrafts[item.id] ?? item.admin_note ?? "").trim()
+                        }
+                        onClick={() => void handleSendReply(item)}
+                        className="h-8 shrink-0 gap-1.5 px-2.5 text-xs text-[#16877F] hover:bg-teal-50"
+                      >
+                        <Send className="size-3" />
+                        Yanıtla & Bildir
+                      </Button>
+                    </div>
+                    {sentReplyId === item.id && (
+                      <p className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                        <CheckCircle2 className="size-3.5" />
+                        Kullanıcıya bildirim gönderildi.
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">

@@ -668,7 +668,37 @@ class SupportFeedbackViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(
                 "Geri bildirim durumunu yalnızca Sistem Yöneticisi güncelleyebilir."
             )
-        serializer.save()
+        prev_status = serializer.instance.status
+        prev_note = (serializer.instance.admin_note or "").strip()
+        feedback = serializer.save()
+        next_note = (feedback.admin_note or "").strip()
+
+        status_changed = feedback.status != prev_status
+        note_changed = bool(next_note) and next_note != prev_note
+
+        if (status_changed or note_changed) and feedback.author_id != self.request.user.pk:
+            status_label = feedback.get_status_display()
+            title = f"Geri Bildirim Yanıtı ({status_label})"
+            if next_note:
+                body = f"{feedback.subject}: {next_note[:220]}"
+            else:
+                body = (
+                    f"'{feedback.subject}' başlıklı bildiriminizin durumu "
+                    f"'{status_label}' olarak güncellendi."
+                )
+            Notification.objects.create(
+                recipient=feedback.author,
+                institution=feedback.institution,
+                title=title,
+                message=body,
+                link="/dashboard",
+            )
+            send_web_push_to_users(
+                [feedback.author_id],
+                title=title,
+                body=body,
+                url="/dashboard",
+            )
 
     def perform_destroy(self, instance):
         if (
