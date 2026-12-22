@@ -475,7 +475,7 @@ export default function DashboardPage() {
             {hasVisibleCountdown && data.next_upcoming && upcomingCountdown && (
               <Link
                 href="/meetings"
-                className="group flex items-center justify-between gap-4 rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 to-white p-4 shadow-xs transition-all hover:border-[#16877F]/50 hover:shadow-sm"
+                className="group flex items-center justify-between gap-4 rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 to-white p-4 shadow-xs transition-all hover:border-[#16877F]/50 hover:shadow-sm dark:border-teal-800/50 dark:from-teal-950/40 dark:to-slate-900"
               >
                 <div className="flex min-w-0 items-center gap-3.5">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#16877F] text-white shadow-xs">
@@ -516,7 +516,7 @@ export default function DashboardPage() {
             )}
 
             {hasVisibleReminders && (
-              <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/80 to-white p-4 shadow-xs">
+              <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50/80 to-white p-4 shadow-xs dark:border-amber-700/40 dark:from-amber-950/35 dark:to-slate-900">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-amber-800">
                     <BellRing className="size-3.5" />
