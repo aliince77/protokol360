@@ -250,7 +250,12 @@ class ContactViewSet(viewsets.ModelViewSet):
         else:
             serializer.save(owner_institution=self.request.user.institution)
 
-    @action(detail=False, methods=["get"], url_path="export")
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="export",
+        permission_classes=[IsApplicationUser, CanManageContacts],
+    )
     def export(self, request):
         contacts = self.filter_queryset(self.get_queryset())
         headers = [
@@ -276,6 +281,22 @@ class ContactViewSet(viewsets.ModelViewSet):
             ]
             for c in contacts
         ]
+        export_format = (
+            request.query_params.get("format")
+            or request.query_params.get("export_format")
+            or "xlsx"
+        ).lower()
+        record_audit_log(
+            action="export",
+            model_name="Rehber Dışa Aktarım",
+            object_id="",
+            object_repr=f"{len(rows)} kişi ({export_format})",
+            description=f"Rehber listesi {export_format} formatında dışa aktarıldı ({len(rows)} kayıt).",
+            user=request.user,
+            institution=request.user.institution,
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request),
+        )
         return build_tabular_export_response(
             request,
             filename_stem="rehber",
@@ -284,7 +305,12 @@ class ContactViewSet(viewsets.ModelViewSet):
             rows=rows,
         )
 
-    @action(detail=False, methods=["get"], url_path="import-template")
+    @action(
+        detail=False,
+        methods=["get"],
+        url_path="import-template",
+        permission_classes=[IsApplicationUser, CanManageContacts],
+    )
     def import_template(self, request):
         headers = [
             "Ad",

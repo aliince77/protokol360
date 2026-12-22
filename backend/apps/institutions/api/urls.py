@@ -7,6 +7,7 @@ from apps.institutions.api.views import (
     PlatformReviewViewSet,
     PublicInstitutionRequestCreateView,
     PublicShowcaseAPIView,
+    SupportFeedbackViewSet,
 )
 
 requests_router = SimpleRouter()
@@ -14,6 +15,9 @@ requests_router.register("", InstitutionRequestViewSet, basename="institution-re
 
 reviews_router = SimpleRouter()
 reviews_router.register("", PlatformReviewViewSet, basename="platform-review")
+
+feedbacks_router = SimpleRouter()
+feedbacks_router.register("", SupportFeedbackViewSet, basename="support-feedback")
 
 router = SimpleRouter()
 router.register("", InstitutionViewSet, basename="institution")
@@ -31,4 +35,5 @@ urlpatterns = [
     ),
     path("requests/", include(requests_router.urls)),
     path("reviews/", include(reviews_router.urls)),
+    path("feedbacks/", include(feedbacks_router.urls)),
 ] + router.urls

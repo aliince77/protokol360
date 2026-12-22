@@ -290,3 +290,70 @@ export async function togglePublishPlatformReview(
 export async function deletePlatformReview(id: number): Promise<void> {
   await api.delete(`/institutions/reviews/${id}/`);
 }
+
+export type FeedbackType = "request" | "suggestion" | "complaint";
+export type FeedbackStatus = "new" | "reviewing" | "resolved" | "dismissed";
+
+export interface SupportFeedbackItem {
+  id: number;
+  author: number;
+  author_name: string;
+  author_role: string | null;
+  institution: number | null;
+  institution_name: string | null;
+  feedback_type: FeedbackType;
+  feedback_type_label: string;
+  subject: string;
+  description: string;
+  screenshot: string | null;
+  status: FeedbackStatus;
+  status_label: string;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getSupportFeedbacks(): Promise<SupportFeedbackItem[]> {
+  const response = await api.get<SupportFeedbackItem[]>("/institutions/feedbacks/");
+  return response.data;
+}
+
+export async function createSupportFeedback(payload: {
+  feedback_type: FeedbackType;
+  subject: string;
+  description: string;
+  screenshot?: File | null;
+}): Promise<SupportFeedbackItem> {
+  const formData = new FormData();
+  formData.append("feedback_type", payload.feedback_type);
+  formData.append("subject", payload.subject);
+  formData.append("description", payload.description);
+  if (payload.screenshot) {
+    formData.append("screenshot", payload.screenshot);
+  }
+  const response = await api.post<SupportFeedbackItem>(
+    "/institutions/feedbacks/",
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+  return response.data;
+}
+
+export async function updateSupportFeedback(
+  id: number,
+  payload: { status?: FeedbackStatus; admin_note?: string }
+): Promise<SupportFeedbackItem> {
+  const response = await api.patch<SupportFeedbackItem>(
+    `/institutions/feedbacks/${id}/`,
+    payload
+  );
+  return response.data;
+}
+
+export async function deleteSupportFeedback(id: number): Promise<void> {
+  await api.delete(`/institutions/feedbacks/${id}/`);
+}

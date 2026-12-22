@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlatformReviewsPanel } from "@/components/institutions/platform-reviews-panel";
+import { SupportFeedbacksPanel } from "@/components/institutions/support-feedbacks-panel";
 import {
   Card,
   CardAction,
@@ -395,6 +396,8 @@ export function SystemAdminDashboard() {
       </Card>
 
       <PlatformReviewsPanel />
+
+      <SupportFeedbacksPanel />
 
       <Dialog
         open={rejectTarget !== null}

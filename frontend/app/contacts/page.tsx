@@ -660,6 +660,7 @@ export default function ContactsPage() {
             <ContactRound aria-hidden="true" className="size-4 text-[#16877F]" />
             {totalCount.toLocaleString("tr-TR")} kişi
           </div>
+          {canManageContacts && (
           <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/90 bg-slate-50/80 p-1">
             <Button
               type="button"
@@ -693,31 +694,28 @@ export default function ContactsPage() {
               <Printer className="size-3.5" aria-hidden="true" />
               PDF / Yazdır
             </Button>
-            {canManageContacts && (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsImportOpen(true)}
-                  className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
-                >
-                  <Upload className="size-3.5 text-[#16877F]" aria-hidden="true" />
-                  Yükle
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsCategoriesOpen(true)}
-                  className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
-                >
-                  <Tag className="size-3.5 text-[#16877F]" aria-hidden="true" />
-                  Kategoriler
-                </Button>
-              </>
-            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsImportOpen(true)}
+              className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+            >
+              <Upload className="size-3.5 text-[#16877F]" aria-hidden="true" />
+              Yükle
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsCategoriesOpen(true)}
+              className="h-8 gap-1.5 text-xs text-slate-700 hover:bg-white"
+            >
+              <Tag className="size-3.5 text-[#16877F]" aria-hidden="true" />
+              Kategoriler
+            </Button>
           </div>
+          )}
           {canManageContacts && (
             <Button
               className="gap-2 shadow-sm"

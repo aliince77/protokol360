@@ -27,7 +27,12 @@ from apps.accounts.rbac import (
     assign_application_role,
     get_application_role,
 )
-from apps.institutions.models import Institution, InstitutionRequest, PlatformReview
+from apps.institutions.models import (
+    Institution,
+    InstitutionRequest,
+    PlatformReview,
+    SupportFeedback,
+)
 
 
 def resize_institution_logo(uploaded_file, max_size: tuple[int, int] = (256, 256)) -> ContentFile:
@@ -784,3 +789,84 @@ class PlatformReviewSerializer(serializers.ModelSerializer):
                 "Değerlendirme yorumu en az 10 karakter olmalıdır."
             )
         return cleaned
+
+
+class SupportFeedbackSerializer(serializers.ModelSerializer):
+    author_name = serializers.SerializerMethodField()
+    author_role = serializers.SerializerMethodField()
+    institution_name = serializers.CharField(
+        source="institution.name", read_only=True, allow_null=True
+    )
+    feedback_type_label = serializers.CharField(
+        source="get_feedback_type_display", read_only=True
+    )
+    status_label = serializers.CharField(
+        source="get_status_display", read_only=True
+    )
+
+    class Meta:
+        model = SupportFeedback
+        fields = (
+            "id",
+            "author",
+            "author_name",
+            "author_role",
+            "institution",
+            "institution_name",
+            "feedback_type",
+            "feedback_type_label",
+            "subject",
+            "description",
+            "screenshot",
+            "status",
+            "status_label",
+            "admin_note",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "author",
+            "institution",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_author_name(self, obj):
+        full = f"{obj.author.first_name} {obj.author.last_name}".strip()
+        return full or obj.author.username
+
+    def get_author_role(self, obj):
+        return get_application_role(obj.author)
+
+    def validate_subject(self, value):
+        cleaned = " ".join((value or "").strip().split())
+        if len(cleaned) < 3:
+            raise serializers.ValidationError(
+                "Konu başlığı en az 3 karakter olmalıdır."
+            )
+        return cleaned
+
+    def validate_description(self, value):
+        cleaned = (value or "").strip()
+        if len(cleaned) < 10:
+            raise serializers.ValidationError(
+                "Açıklama en az 10 karakter olmalıdır."
+            )
+        return cleaned
+
+    def validate_screenshot(self, value):
+        if not value:
+            return value
+        max_bytes = 5 * 1024 * 1024
+        if value.size > max_bytes:
+            raise serializers.ValidationError(
+                "Ekran görüntüsü en fazla 5 MB olabilir."
+            )
+        allowed_exts = (".png", ".jpg", ".jpeg", ".webp")
+        name_lower = (value.name or "").lower()
+        if not name_lower.endswith(allowed_exts):
+            raise serializers.ValidationError(
+                "Yalnızca PNG, JPG veya WEBP görselleri yüklenebilir."
+            )
+        return value

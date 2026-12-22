@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bell, BellRing, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock3, LogOut, Palette, Settings, Star, Trash2, UserRound, X } from "lucide-react";
+import { Bell, BellRing, Building2, Check, CheckCheck, CheckCircle2, ChevronDown, Clock3, ImagePlus, Lightbulb, LogOut, Palette, Settings, Star, Trash2, UserRound, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +24,11 @@ import { MobileSidebar } from "./sidebar";
 import { useCurrentUser } from "./current-user-context";
 import { useTheme } from "./theme-context";
 import { clearAuthTokens } from "@/lib/auth";
-import { createPlatformReview } from "@/services/institutions";
+import {
+  createPlatformReview,
+  createSupportFeedback,
+  type FeedbackType,
+} from "@/services/institutions";
 import {
   clearReadNotifications,
   getNotifications,
@@ -60,10 +64,20 @@ export default function Header() {
     };
   }, []);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [modalTab, setModalTab] = useState<"review" | "feedback">("review");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [isReviewSaving, setIsReviewSaving] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState<{
+    text: string;
+    tone: "success" | "error";
+  } | null>(null);
+  const [fbType, setFbType] = useState<FeedbackType>("suggestion");
+  const [fbSubject, setFbSubject] = useState("");
+  const [fbDescription, setFbDescription] = useState("");
+  const [fbFile, setFbFile] = useState<File | null>(null);
+  const [fbPreviewUrl, setFbPreviewUrl] = useState<string | null>(null);
+  const [fbStatus, setFbStatus] = useState<{
     text: string;
     tone: "success" | "error";
   } | null>(null);
@@ -260,6 +274,71 @@ export default function Header() {
     } catch {
       setReviewFeedback({
         text: "Değerlendirme gönderilemedi. Lütfen tekrar deneyin.",
+        tone: "error",
+      });
+    } finally {
+      setIsReviewSaving(false);
+    }
+  }
+
+  function handleSelectScreenshot(file: File | null) {
+    if (fbPreviewUrl) {
+      URL.revokeObjectURL(fbPreviewUrl);
+    }
+    if (!file) {
+      setFbFile(null);
+      setFbPreviewUrl(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFbStatus({
+        text: "Ekran görüntüsü en fazla 5 MB olabilir.",
+        tone: "error",
+      });
+      return;
+    }
+    setFbStatus(null);
+    setFbFile(file);
+    setFbPreviewUrl(URL.createObjectURL(file));
+  }
+
+  async function handleSupportFeedbackSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanedSubject = fbSubject.trim();
+    const cleanedDesc = fbDescription.trim();
+    if (cleanedSubject.length < 3) {
+      setFbStatus({
+        text: "Lütfen en az 3 karakterlik bir konu başlığı yazın.",
+        tone: "error",
+      });
+      return;
+    }
+    if (cleanedDesc.length < 10) {
+      setFbStatus({
+        text: "Lütfen en az 10 karakterlik bir açıklama yazın.",
+        tone: "error",
+      });
+      return;
+    }
+    setIsReviewSaving(true);
+    setFbStatus(null);
+    try {
+      await createSupportFeedback({
+        feedback_type: fbType,
+        subject: cleanedSubject,
+        description: cleanedDesc,
+        screenshot: fbFile,
+      });
+      setFbStatus({
+        text: "Geri bildiriminiz Sistem Yöneticisine başarıyla iletildi. Katkınız için teşekkür ederiz!",
+        tone: "success",
+      });
+      setFbSubject("");
+      setFbDescription("");
+      handleSelectScreenshot(null);
+    } catch {
+      setFbStatus({
+        text: "Geri bildirim gönderilemedi. Lütfen tekrar deneyin.",
         tone: "error",
       });
     } finally {
@@ -643,19 +722,58 @@ export default function Header() {
           if (!isReviewSaving) setIsReviewOpen(open);
         }}
       >
-        <DialogContent className="sm:max-w-md" showCloseButton={!isReviewSaving}>
+        <DialogContent
+          className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg"
+          showCloseButton={!isReviewSaving}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Star className="size-5 fill-amber-400 text-amber-500" />
-              Protokol360’ı Değerlendirin
+              {modalTab === "review" ? (
+                <>
+                  <Star className="size-5 fill-amber-400 text-amber-500" />
+                  Protokol360’ı Değerlendirin
+                </>
+              ) : (
+                <>
+                  <Lightbulb className="size-5 text-[#16877F]" />
+                  İstek, Öneri ve Şikayet
+                </>
+              )}
             </DialogTitle>
             <DialogDescription>
-              Görüşleriniz bizim için çok değerli. Seçilen değerlendirmeler
-              tanıtım ön sayfamızda referans olarak yayınlanır.
+              {modalTab === "review"
+                ? "Görüşleriniz bizim için çok değerli. Seçilen değerlendirmeler tanıtım ön sayfamızda referans olarak yayınlanır."
+                : "Yeni özellik talebi, iyileştirme önerisi veya karşılaştığınız bir hatayı ekran görüntüsüyle birlikte iletin."}
             </DialogDescription>
           </DialogHeader>
 
-          {reviewFeedback?.tone === "success" ? (
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setModalTab("review")}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                modalTab === "review"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Puan & Yorum
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalTab("feedback")}
+              className={`cursor-pointer rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                modalTab === "feedback"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              İstek / Öneri / Şikayet
+            </button>
+          </div>
+
+          {modalTab === "review" ? (
+            reviewFeedback?.tone === "success" ? (
             <div className="space-y-4 py-2">
               <div
                 role="status"
@@ -738,6 +856,169 @@ export default function Header() {
                 </Button>
                 <Button type="submit" disabled={isReviewSaving}>
                   {isReviewSaving ? "Gönderiliyor..." : "Değerlendirmeyi Gönder"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )
+          ) : fbStatus?.tone === "success" ? (
+            <div className="space-y-4 py-2">
+              <div
+                role="status"
+                className="flex flex-col items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-5 text-center"
+              >
+                <CheckCircle2
+                  className="size-9 text-emerald-600"
+                  aria-hidden="true"
+                />
+                <p className="text-sm font-semibold text-emerald-900">
+                  Geri Bildiriminiz Alındı
+                </p>
+                <p className="text-xs leading-relaxed text-emerald-800">
+                  {fbStatus.text}
+                </p>
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setFbStatus(null)}
+                >
+                  Yeni Bildirim Gönder
+                </Button>
+                <Button type="button" onClick={() => setIsReviewOpen(false)}>
+                  Kapat
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => void handleSupportFeedbackSubmit(e)}
+              onPaste={(e) => {
+                const items = e.clipboardData?.items;
+                if (!items) return;
+                for (const item of Array.from(items)) {
+                  if (item.type.startsWith("image/")) {
+                    const pastedFile = item.getAsFile();
+                    if (pastedFile) {
+                      handleSelectScreenshot(pastedFile);
+                    }
+                    break;
+                  }
+                }
+              }}
+              className="space-y-3.5"
+            >
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700">
+                  Bildirim Türü
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: "request", label: "İstek" },
+                      { id: "suggestion", label: "Öneri" },
+                      { id: "complaint", label: "Şikayet / Hata" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setFbType(opt.id)}
+                      className={`cursor-pointer rounded-xl border px-2.5 py-2 text-xs font-semibold transition-colors ${
+                        fbType === opt.id
+                          ? "border-[#16877F] bg-teal-50 text-[#16877F]"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+                Konu *
+                <input
+                  type="text"
+                  required
+                  maxLength={160}
+                  value={fbSubject}
+                  onChange={(e) => setFbSubject(e.target.value)}
+                  placeholder="Örn: Toplantı listesinde filtreleme talebi"
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-900 outline-none focus:border-[#16877F]"
+                />
+              </label>
+
+              <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+                Açıklama *
+                <textarea
+                  rows={4}
+                  required
+                  maxLength={2000}
+                  value={fbDescription}
+                  onChange={(e) => setFbDescription(e.target.value)}
+                  placeholder="Talebinizi, önerinizi veya yaşadığınız sorunu detaylıca yazın..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-[#16877F]"
+                />
+              </label>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700">
+                  Ekran Görüntüsü (İsteğe Bağlı — PNG/JPG/WEBP, maks. 5 MB)
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 hover:border-[#16877F] hover:bg-teal-50/40">
+                    <ImagePlus className="size-4 text-[#16877F]" />
+                    <span>{fbFile ? "Görseli Değiştir" : "Görsel Seç veya Ctrl+V ile Yapıştır"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="sr-only"
+                      onChange={(e) =>
+                        handleSelectScreenshot(e.target.files?.[0] || null)
+                      }
+                    />
+                  </label>
+                  {fbFile && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectScreenshot(null)}
+                      className="text-xs font-medium text-rose-600 hover:underline"
+                    >
+                      Kaldır
+                    </button>
+                  )}
+                </div>
+                {fbPreviewUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={fbPreviewUrl}
+                    alt="Ekran görüntüsü önizleme"
+                    className="mt-2 max-h-36 rounded-xl border border-slate-200 object-contain"
+                  />
+                )}
+              </div>
+
+              {fbStatus && (
+                <p
+                  role="status"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {fbStatus.text}
+                </p>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isReviewSaving}
+                  onClick={() => setIsReviewOpen(false)}
+                >
+                  Kapat
+                </Button>
+                <Button type="submit" disabled={isReviewSaving}>
+                  {isReviewSaving ? "Gönderiliyor..." : "Geri Bildirimi Gönder"}
                 </Button>
               </DialogFooter>
             </form>

@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -35,10 +35,16 @@ from apps.institutions.api.serializers import (
     InstitutionSerializer,
     PlatformReviewSerializer,
     PublicInstitutionRequestSerializer,
+    SupportFeedbackSerializer,
     provision_institution_user,
     resize_institution_logo,
 )
-from apps.institutions.models import Institution, InstitutionRequest, PlatformReview
+from apps.institutions.models import (
+    Institution,
+    InstitutionRequest,
+    PlatformReview,
+    SupportFeedback,
+)
 from apps.notifications.models import Notification
 from apps.notifications.push import send_web_push_to_users
 
@@ -603,3 +609,72 @@ class PlatformReviewViewSet(viewsets.ModelViewSet):
             instance.delete()
             return
         raise PermissionDenied("Bu değerlendirmeyi silme yetkiniz yok.")
+
+
+class SupportFeedbackViewSet(viewsets.ModelViewSet):
+    serializer_class = SupportFeedbackSerializer
+    permission_classes = [IsApplicationUser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    pagination_class = None
+
+    def get_queryset(self):
+        qs = SupportFeedback.objects.select_related("author", "institution").all()
+        if is_system_admin(self.request.user):
+            return qs
+        return qs.filter(author=self.request.user)
+
+    def perform_create(self, serializer):
+        feedback = serializer.save(
+            author=self.request.user,
+            institution=self.request.user.institution,
+            status=SupportFeedback.STATUS_NEW,
+            admin_note="",
+        )
+        sys_admin_ids = list(
+            User.objects.filter(
+                Q(groups__name=SYSTEM_ADMIN) | Q(is_superuser=True),
+                is_active=True,
+            )
+            .exclude(pk=self.request.user.pk)
+            .values_list("id", flat=True)
+            .distinct()
+        )
+        if sys_admin_ids:
+            author_name = (
+                self.request.user.get_full_name() or self.request.user.username
+            )
+            title = f"Yeni {feedback.get_feedback_type_display()}: {feedback.subject[:80]}"
+            body = f"{author_name}: {feedback.description[:120]}"
+            Notification.objects.bulk_create(
+                [
+                    Notification(
+                        recipient_id=uid,
+                        title=title,
+                        message=body,
+                        link="/institutions",
+                    )
+                    for uid in sys_admin_ids
+                ]
+            )
+            send_web_push_to_users(
+                sys_admin_ids,
+                title=title,
+                body=body,
+                url="/institutions",
+            )
+
+    def perform_update(self, serializer):
+        if not is_system_admin(self.request.user):
+            raise PermissionDenied(
+                "Geri bildirim durumunu yalnızca Sistem Yöneticisi güncelleyebilir."
+            )
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if (
+            is_system_admin(self.request.user)
+            or instance.author_id == self.request.user.pk
+        ):
+            instance.delete()
+            return
+        raise PermissionDenied("Bu geri bildirimi silme yetkiniz yok.")

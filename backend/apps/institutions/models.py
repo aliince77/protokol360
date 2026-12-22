@@ -120,3 +120,66 @@ class PlatformReview(models.Model):
 
     def __str__(self):
         return f"{self.author} ({self.rating}/5)"
+
+
+class SupportFeedback(models.Model):
+    TYPE_REQUEST = "request"
+    TYPE_SUGGESTION = "suggestion"
+    TYPE_COMPLAINT = "complaint"
+    TYPE_CHOICES = [
+        (TYPE_REQUEST, "İstek"),
+        (TYPE_SUGGESTION, "Öneri"),
+        (TYPE_COMPLAINT, "Şikayet / Hata"),
+    ]
+
+    STATUS_NEW = "new"
+    STATUS_REVIEWING = "reviewing"
+    STATUS_RESOLVED = "resolved"
+    STATUS_DISMISSED = "dismissed"
+    STATUS_CHOICES = [
+        (STATUS_NEW, "Yeni"),
+        (STATUS_REVIEWING, "İnceleniyor"),
+        (STATUS_RESOLVED, "Çözüldü"),
+        (STATUS_DISMISSED, "Reddedildi"),
+    ]
+
+    author = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.CASCADE,
+        related_name="support_feedbacks",
+    )
+    institution = models.ForeignKey(
+        Institution,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="support_feedbacks",
+    )
+    feedback_type = models.CharField(
+        max_length=20,
+        choices=TYPE_CHOICES,
+        default=TYPE_SUGGESTION,
+    )
+    subject = models.CharField(max_length=160)
+    description = models.TextField(max_length=2000)
+    screenshot = models.ImageField(
+        upload_to="feedbacks/",
+        null=True,
+        blank=True,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_NEW,
+        db_index=True,
+    )
+    admin_note = models.TextField(max_length=1000, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "support_feedbacks"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.get_feedback_type_display()}: {self.subject}"
