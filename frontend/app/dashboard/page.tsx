@@ -816,7 +816,7 @@ export default function DashboardPage() {
                     </>
                   );
                   return (
-                    <li key={meeting.id}>
+                    <li key={meeting.id} className="even:bg-slate-50/60">
                       {isManager ? (
                         <button
                           type="button"
@@ -946,7 +946,7 @@ export default function DashboardPage() {
                     </>
                   );
                   return (
-                    <li key={task.id}>
+                    <li key={task.id} className="even:bg-slate-50/60">
                       {isManager ? (
                         <button
                           type="button"
@@ -1034,7 +1034,7 @@ export default function DashboardPage() {
             </CardHeader>
             <CardContent>
               {data.official_notes_list && data.official_notes_list.length > 0 ? (
-                <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
+                <ul className="max-h-[460px] space-y-2 overflow-y-auto overflow-x-hidden pr-1">
                   {data.official_notes_list.map((note) => {
                     const isOverdue =
                       Boolean(note.remind_at) &&
@@ -1043,53 +1043,62 @@ export default function DashboardPage() {
                     return (
                       <li
                         key={note.id}
-                        className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1 sm:flex-row sm:items-center sm:justify-between"
+                        className={`flex flex-col gap-1.5 rounded-xl border px-3 py-2.5 transition-colors ${
+                          note.priority === "urgent"
+                            ? "border-red-200/80 bg-red-50/30"
+                            : "border-slate-100 odd:bg-white even:bg-slate-50/60"
+                        }`}
                       >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {note.is_pinned && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                                <Pin className="size-2.5" />
-                                Sabitli
-                              </span>
-                            )}
-                            {note.priority === "urgent" && (
-                              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
-                                ACİL
-                              </span>
-                            )}
-                            {isOverdue && (
-                              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
-                                Zamanı Geçti
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openEditReminderModal({
-                                  id: note.id,
-                                  title: note.title,
-                                  content: note.content,
-                                  priority: note.priority,
-                                  remind_at: note.remind_at ?? "",
-                                  created_by: note.created_by ?? null,
-                                  created_by_name: note.created_by_name ?? null,
-                                })
-                              }
-                              className="line-clamp-2 text-left text-sm font-medium text-slate-800 hover:text-amber-800 hover:underline"
-                              title="Notu düzenle"
-                            >
-                              {note.title}
-                            </button>
-                          </div>
+                        <div className="min-w-0 space-y-1">
+                          {(note.is_pinned || note.priority === "urgent" || isOverdue) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {note.is_pinned && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  <Pin className="size-2.5" />
+                                  Sabitli
+                                </span>
+                              )}
+                              {note.priority === "urgent" && (
+                                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                                  ACİL
+                                </span>
+                              )}
+                              {isOverdue && (
+                                <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800">
+                                  Zamanı Geçti
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openEditReminderModal({
+                                id: note.id,
+                                title: note.title,
+                                content: note.content,
+                                priority: note.priority,
+                                remind_at: note.remind_at ?? "",
+                                created_by: note.created_by ?? null,
+                                created_by_name: note.created_by_name ?? null,
+                              })
+                            }
+                            className="line-clamp-2 w-full text-left text-sm font-medium text-slate-800 hover:text-amber-800 hover:underline"
+                            title="Notu düzenle"
+                          >
+                            {note.title}
+                          </button>
                           {note.content && (
                             <p className="line-clamp-2 text-xs text-slate-600">
                               {note.content}
                             </p>
                           )}
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500">
                             {note.created_by_name && (
-                              <span>Ekleyen: {note.created_by_name}</span>
+                              <span className="truncate">Ekleyen: {note.created_by_name}</span>
                             )}
                             {note.remind_at && (
                               <span className="whitespace-nowrap font-medium text-amber-800">
@@ -1106,44 +1115,44 @@ export default function DashboardPage() {
                               </span>
                             )}
                           </div>
-                        </div>
 
-                        {canManageReminders && (
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {isManager && (
+                          {canManageReminders && (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {isManager && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConvertingReminder({
+                                      id: note.id,
+                                      title: note.title,
+                                      content: note.content,
+                                      remind_at: note.remind_at,
+                                    })
+                                  }
+                                  title="Toplantı veya etkinliğe çevir"
+                                  aria-label="Toplantı veya etkinliğe çevir"
+                                  className="inline-flex size-7 items-center justify-center rounded-full border border-teal-200 bg-teal-50 text-teal-800 transition-colors hover:bg-teal-100"
+                                >
+                                  <CalendarPlus className="size-3.5" aria-hidden="true" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setConvertingReminder({
+                                  setResolvingReminder({
                                     id: note.id,
                                     title: note.title,
-                                    content: note.content,
-                                    remind_at: note.remind_at,
                                   })
                                 }
-                                title="Toplantı veya etkinliğe çevir"
-                                aria-label="Toplantı veya etkinliğe çevir"
-                                className="inline-flex size-8 items-center justify-center rounded-full border border-teal-200 bg-teal-50 text-teal-800 transition-colors hover:bg-teal-100"
+                                title="Tamamlandı olarak işaretle"
+                                aria-label="Tamamlandı olarak işaretle"
+                                className="inline-flex size-7 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100"
                               >
-                                <CalendarPlus className="size-3.5" aria-hidden="true" />
+                                <Check className="size-3.5" aria-hidden="true" />
                               </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setResolvingReminder({
-                                  id: note.id,
-                                  title: note.title,
-                                })
-                              }
-                              title="Tamamlandı olarak işaretle"
-                              aria-label="Tamamlandı olarak işaretle"
-                              className="inline-flex size-8 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 transition-colors hover:bg-emerald-100"
-                            >
-                              <Check className="size-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
+                            </div>
+                          )}
+                        </div>
                       </li>
                     );
                   })}
