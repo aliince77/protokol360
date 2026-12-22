@@ -64,6 +64,7 @@ export default function Header() {
     };
   }, []);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
+  const [isPushHelpOpen, setIsPushHelpOpen] = useState(false);
   const [modalTab, setModalTab] = useState<"review" | "feedback">("review");
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
@@ -505,12 +506,14 @@ export default function Header() {
                   </span>
                 )}
                 {pushPermission === "denied" && (
-                  <span
-                    title="Tarayıcı adres çubuğundaki kilit simgesinden bildirim iznini açabilirsiniz."
-                    className="inline-flex items-center rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700"
+                  <button
+                    type="button"
+                    onClick={() => setIsPushHelpOpen(true)}
+                    title="Bildirim iznini nasıl açacağınızı görmek için tıklayın"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700 underline decoration-red-400/70 underline-offset-2 hover:bg-red-100"
                   >
-                    Tarayıcıdan Engelli
-                  </span>
+                    Tarayıcıdan Engelli?
+                  </button>
                 )}
                 {pushPermission === "unsupported" && (
                   <span
@@ -1025,6 +1028,65 @@ export default function Header() {
           )}
         </DialogContent>
       </Dialog>
+      <Dialog open={isPushHelpOpen} onOpenChange={setIsPushHelpOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BellRing className="size-5 text-[#16877F]" />
+              Bildirim İzni Nasıl Açılır?
+            </DialogTitle>
+            <DialogDescription>
+              Bildirim izni daha önce engellendiği için tarayıcı ayarlarından tek
+              seferlik izin vermeniz gerekir.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs leading-relaxed text-slate-700">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="font-semibold text-slate-900">
+                Android (Ana Ekrana Eklenen Uygulama)
+              </p>
+              <ol className="mt-1 list-decimal space-y-1 pl-4">
+                <li>
+                  Ana ekrandaki <strong>Protokol360</strong> simgesine basılı
+                  tutun → <strong>Uygulama bilgisi (i)</strong>.
+                </li>
+                <li>
+                  <strong>Bildirimler</strong> bölümünden izni{" "}
+                  <strong>Açık</strong> yapın.
+                </li>
+              </ol>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="font-semibold text-slate-900">
+                Android Chrome / Bilgisayar Tarayıcısı
+              </p>
+              <ol className="mt-1 list-decimal space-y-1 pl-4">
+                <li>
+                  Adres çubuğunun solundaki{" "}
+                  <strong>kilit / ayarlar simgesine</strong> dokunun.
+                </li>
+                <li>
+                  <strong>İzinler → Bildirimler → İzin ver</strong> seçin ve
+                  sayfayı yenileyin.
+                </li>
+              </ol>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
+              <p className="font-semibold text-slate-900">iPhone (iOS)</p>
+              <p className="mt-1">
+                <strong>Ayarlar → Bildirimler → Protokol360</strong> yolundan{" "}
+                <strong>Bildirimlere İzin Ver</strong> seçeneğini açın.
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" onClick={() => setIsPushHelpOpen(false)}>
+              Anladım
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {liveToast && (
         <div
           role="status"
