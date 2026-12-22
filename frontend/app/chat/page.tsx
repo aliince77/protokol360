@@ -514,7 +514,7 @@ export default function ChatPage() {
             <MessageCircle className="size-4 text-slate-400" />
           </div>
 
-          <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2]/65 p-4">
+          <div className="flex-1 space-y-2 overflow-y-auto bg-[#efeae2]/65 p-4 dark:bg-[#0b141a]">
             {messages.length === 0 ? (
               <div className="flex h-full items-center justify-center">
                 <span className="rounded-xl bg-white/90 px-4 py-2 text-xs text-slate-600 shadow-xs">
@@ -554,7 +554,7 @@ export default function ChatPage() {
                           msg.is_urgent
                             ? "border-red-300 bg-red-50 text-slate-900"
                             : isMine
-                              ? "border-emerald-200/80 bg-[#d9fdd3] text-slate-900"
+                              ? "border-emerald-200/80 bg-[#d9fdd3] text-slate-900 dark:border-emerald-800/60 dark:bg-[#005c4b] dark:text-slate-100"
                               : "border-slate-200/80 bg-white text-slate-900"
                         }`}
                       >
