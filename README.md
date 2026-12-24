@@ -1,372 +1,180 @@
 <p align="center">
-  <img src="docs/brand/protokol360-logo.svg" alt="Protokol360 — Kurumun tüm akışı, tek merkezde." width="560">
+  <img src="docs/brand/protokol360-logo.svg" alt="Protokol360 — Complete institutional workflow in one hub." width="540">
 </p>
-
-# Protokol360
-
-> **Kurumun tüm akışı, tek merkezde.**
-
-> Kurumlar için modern Özel Kalem, Sekretarya, Protokol, Rehber, Toplantı ve Ajanda Yönetim Sistemi
-
-![Python](https://img.shields.io/badge/Python-3.14-blue)
-![Django](https://img.shields.io/badge/Django-5.x-green)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-blue)
-![Next.js](https://img.shields.io/badge/Next.js-16-black)
-![License](https://img.shields.io/badge/License-MIT-orange)
-
----
-
-# Proje Hakkında
-
-Protokol360;
-
-Kaymakamlıklar, Valilikler, Belediye Başkanlıkları, Kamu Kurumları, Üniversiteler ve kurumsal yönetim birimlerinin günlük operasyonlarını tek platform üzerinden yönetebilmesi amacıyla geliştirilen kurumsal bir yönetim sistemidir.
-
-Proje;
-
-- Özel Kalem
-- Sekretarya
-- Yönetici Asistanlığı
-- Telefon Trafik Yönetimi
-- Toplantı Planlama
-- Kurumsal Rehber
-- Görev Takibi
-- Ajanda Yönetimi
-
-ihtiyaçlarını tek noktada toplamayı hedeflemektedir.
-
----
-
-## Kurumsal Kimlik
 
 <p align="center">
-  <img src="docs/brand/protokol360-mark.svg" alt="Protokol360 amblemi" width="128">
+  <strong><a href="README.md">English</a> &nbsp;|&nbsp; <a href="README.tr.md">Türkçe</a></strong>
 </p>
 
-- **Ana slogan:** Kurumun tüm akışı, tek merkezde.
-- **Destekleyici mesaj:** Protokolde düzen, yönetimde bütünlük.
-- **Platform tanımı:** Kurumsal yönetim platformu.
+# Protokol360 — Multi-Tenant Executive & Protocol Management SaaS
 
-| Marka rengi | HEX | Kullanım |
-| --- | --- | --- |
-| Kurumsal lacivert | `#10243A` | Ana renk ve güven vurgusu |
-| Bağlantı turkuazı | `#27A99A` | Etkileşim ve süreklilik |
-| Saten altın | `#C5A66A` | Ölçülü vurgu |
-| Açık yüzey | `#F7F9FC` | Açık zemin ve kontrast |
+> **Enterprise-grade operations platform for executive offices, public institutions, municipalities, and leadership teams.**  
+> Live Production: **[protokol360.com](https://protokol360.com)**
 
-Logo dosyaları: [yatay logo](docs/brand/protokol360-logo.svg) · [amblem](docs/brand/protokol360-mark.svg) · [kurumsal kimlik rehberi](docs/brand/brand-guide.md)
-
----
-
-# Vizyon
-
-Kurum yöneticilerinin günlük iş akışlarını dijitalleştirerek;
-
-- Verimliliği artırmak
-- Bilgi kaybını önlemek
-- Kurumsal hafıza oluşturmak
-- Telefon ve toplantı trafiğini yönetmek
-- Görev ve sorumluluk takibini kolaylaştırmak
-
-amacıyla geliştirilmiştir.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-6.1-092E20?logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-3.18-A30000)
+![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 ---
 
-# Hedef Kullanıcılar
+## Executive Summary
 
-- Valilikler
-- Kaymakamlıklar
-- Belediyeler
-- İl Müdürlükleri
-- Üniversiteler
-- Kamu Kuruluşları
-- Özel Kurumlar
-- Genel Müdürlükler
-- Yönetim Kurulları
+**Protokol360** is a full-stack, multi-tenant SaaS platform engineered to centralize the daily workflow of executive offices (governorships, district governorates, municipalities, corporate boards, and private secretariats). It replaces fragmented spreadsheets, messaging apps, and paper logs with a unified, audit-logged, mobile-ready Progressive Web App (PWA).
+
+Built with **Django REST Framework + PostgreSQL** on the backend and **Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS v4, Shadcn/UI)** on the frontend, deployed in a containerized **Docker Compose + Nginx + Let's Encrypt SSL** production stack.
 
 ---
 
-# Temel Özellikler
+## Key Engineering & Security Highlights
 
-## Kullanıcı Yönetimi
-
-- Kullanıcı yönetimi
-- Rol yönetimi
-- Yetkilendirme sistemi
-- JWT Authentication
-- Kurum bazlı erişim kontrolü
-- `GET /api/v1/accounts/me/` ile oturum açmış kullanıcının profil ve rol bilgisi
-
-### Uygulama Rolleri
-
-| Rol | Yetki kapsamı |
-| --- | --- |
-| Sistem Yöneticisi | Tüm kurumlarda tam erişim ve kullanıcı yönetimi |
-| Kurum Yöneticisi | Kendi kurumunda tam erişim ve kullanıcı yönetimi |
-| Özel Kalem | Kendi kurumunda operasyonel kayıtları yönetme |
-| Personel | Kendi kurumundaki kayıtları görüntüleme |
-| Görüntüleyici | Salt okunur erişim |
-
-Kullanıcı yönetiminde kayıtlar silinmek yerine devre dışı bırakılır. Geçmiş
-rehber ve bağımsız ajanda kayıtlarında kurum sahipliği otomatik atanmaz;
-kurum ataması yapılana kadar bu kayıtlar yalnızca Sistem Yöneticisine görünür.
-Personelin kendisine atanmış görevlerde durum ve yorum güncelleme kuralı, görev
-API'si uygulamaya eklendiğinde devreye alınmalıdır.
+- **Strict Multi-Tenant Data Isolation:** Every operational model and API queryset is scoped to the authenticated user's institution (`scope_to_institution`), preventing cross-tenant data access even on direct object lookups.
+- **6-Tier Role-Based Access Control (RBAC):** Fine-grained permissions across `System Admin`, `Institution Admin`, `Institution System Admin`, `Private Secretary`, `Staff`, and `Viewer` roles, with soft-deactivation instead of destructive user deletion.
+- **Authentication & 2FA Hardening:**
+  - JWT (`SimpleJWT`) with automatic silent refresh and resilience against transient mobile network drops on device wake-up.
+  - Optional **TOTP Authenticator (QR code)** and **Email OTP** two-factor verification.
+  - HTTPS enforcement (`SECURE_SSL_REDIRECT`, HSTS preload), strict CORS, and scoped DRF rate throttling (`anon`, `user`, `auth`, `public_request`).
+- **Cross-Platform PWA & Web Push Notifications:**
+  - Installable on **iOS (Safari Home Screen)** and **Android (Chrome WebAPK)** with a custom Service Worker (`sw.js`).
+  - Real-time **VAPID Web Push** (`pywebpush`) supporting Apple Push, Google FCM, and Windows WNS with per-subscription `aud` isolation, unique notification stacking tags, and **PWA App Icon Badging** (`setAppBadge`).
+- **Auditability & Export Safety:**
+  - Full `AuditLog` trail for sensitive actions and bulk exports.
+  - Tabular `.xlsx` and `.csv` export engine with **CSV/Excel formula-injection neutralization**.
+- **Automated CI & Production Backups:**
+  - GitHub Actions CI running Django test suites alongside Frontend ESLint, `tsc --noEmit`, Node unit tests, and Vitest component tests.
+  - Automated daily `pg_dump | gzip` PostgreSQL backups with 14-day retention.
 
 ---
 
-## Kurum Yönetimi
+## Core Platform Modules
 
-- Kurum oluşturma
-- Kurum güncelleme
-- Kurum bazlı kullanıcı yönetimi
-- Çoklu kurum desteği
-
----
-
-## Kurumsal Rehber
-
-- Kişi yönetimi
-- Kurum rehberi
-- Ünvan yönetimi
-- Favori kişiler
-- Akıllı arama
-- Kategori bazlı filtreleme
+| Module | Capabilities |
+| :--- | :--- |
+| **Executive Dashboard & Live Agenda** | Next-meeting countdown, daily reminder strip, user-customizable dashboard cards (`dashboard_preferences`), interactive Month/Week/Day calendar, and live auto-refresh on incoming updates. |
+| **Meetings & Events** | Dual `Meeting` / `Event` tracking, category-based bulk participant selection, automatic completion after end time, location history, and instant push/bell alerts. |
+| **Visits & Guests** | Dedicated **Incoming Guests** & **Outgoing Visits** log with delegation headcount, contact directory linking, status tracking, calendar integration, and Excel/CSV export. |
+| **Official Notes & Reminders** | Pinned & urgent executive notes, default end-of-day reminder scheduling, resolution notes, and 1-click conversion into a scheduled Meeting or Event. |
+| **Tasks & Progress Tracking** | Task delegation, acceptance timestamps, percentage progress updates, comment threads, and real-time assignee notifications. |
+| **Corporate Directory** | Turkish-aware fuzzy search (`İ/I` normalization), favorites, category management, `.xlsx`/`.csv` column-mapping bulk importer, and manager-restricted exports. |
+| **Call Traffic & Callbacks** | Incoming, outgoing, and missed call logging with dedicated callback queue badges. |
+| **Internal Real-Time Chat** | Direct 1-to-1 and institution-wide broadcast channels, urgent message flags, and customizable quick-reply templates. |
+| **Multi-Tenant Onboarding** | Public registration portal (Institution / Company / Individual) with admin approval workflow, transactional onboarding emails (Brevo SMTP), and showcase review moderation. |
+| **Support Feedback & Reviews** | In-app star ratings and bug/feature feedback with file upload & `Ctrl+V` clipboard screenshot paste, plus admin reply notifications. |
+| **5-Theme UI System** | Light, Dark, Ocean, Emerald, and Amber themes with full dark-mode surface and contrast support. |
 
 ---
 
-## Telefon Trafik Yönetimi
-
-- Gelen aramalar
-- Giden aramalar
-- Arama notları
-- Geri arama planlaması
-- Çağrı geçmişi
-
----
-
-## Toplantı Yönetimi
-
-- Toplantı planlama
-- Katılımcı yönetimi
-- Toplantı notları
-- Toplantı sonuçları
-- Karar kayıtları
-- Kurum kapsamlı yönetim ekranı ve `GET/POST /api/v1/meetings/` API'si
-- İptal edilen toplantılar geçmiş için korunur
-- İptal işlemi: `POST /api/v1/meetings/{id}/cancel/`
-
----
-
-## Dijital Ajanda
-
-- Günlük planlama
-- Haftalık planlama
-- Aylık görünüm
-- Yönetici ajandası
-- Hatırlatma sistemi
-
----
-
-## Görev Takibi
-
-- Görev oluşturma
-- Görev atama
-- Durum takibi
-- Öncelik yönetimi
-
----
-
-## Dashboard
-
-- Günün programı
-- Yaklaşan toplantılar
-- Bekleyen görevler
-- Geri aranacak kişiler
-- Kurumsal özet raporlar
-
----
-
-## Raporlama
-
-- Toplantı raporları
-- Telefon raporları
-- Kullanıcı raporları
-- Kurum raporları
-
----
-
-# Sistem Mimarisi
+## System Architecture
 
 ```text
-┌──────────────────┐
-│     Next.js      │
-│    Frontend      │
-└────────┬─────────┘
-         │
-         │ REST API
-         │ JWT
-         ▼
-┌──────────────────┐
-│      Django      │
-│       DRF        │
-└────────┬─────────┘
-         │
-         ▼
-┌──────────────────┐
-│    PostgreSQL    │
-└──────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│                  Nginx 1.27 (TLS / HTTPS)                │
+│         Reverse Proxy • Static/Media • Security Headers  │
+└───────────────┬──────────────────────────┬───────────────┘
+                │                          │
+                ▼                          ▼
+┌───────────────────────────┐  ┌───────────────────────────┐
+│   Next.js 16 Frontend     │  │  Django 6.1 + DRF API     │
+│   React 19 • TypeScript   │  │  SimpleJWT • RBAC • Push  │
+│   Tailwind v4 • PWA/SW    │  │  Gunicorn • 13 Apps       │
+└───────────────────────────┘  └─────────────┬─────────────┘
+                                             │
+                                             ▼
+                               ┌───────────────────────────┐
+                               │      PostgreSQL 16        │
+                               │  Daily Automated Backups  │
+                               └───────────────────────────┘
 ```
 
 ---
 
-# Teknoloji Yığını
+## Tech Stack
 
-## Backend
-
-- Python
-- Django
-- Django REST Framework
-- Simple JWT
-
-## Frontend
-
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- Shadcn/UI
-
-## Veritabanı
-
-- PostgreSQL
-
-## Cache
-
-- Redis (Planlanıyor)
-
-## Bildirim Sistemi
-
-- Celery (Planlanıyor)
-
-## Container
-
-- Docker
-- Docker Compose
+- **Backend:** Python 3.13, Django 6.1, Django REST Framework 3.18, SimpleJWT 5.5, PyWebPush 2.5, Pillow 12, Gunicorn 23
+- **Frontend:** Next.js 16.5 (Turbopack, standalone), React 19.3, TypeScript 5, Tailwind CSS v4, Shadcn/UI, Radix UI, Zustand, TanStack Query, Axios
+- **Database & Infrastructure:** PostgreSQL 16, Docker & Docker Compose, Nginx 1.27, Let's Encrypt SSL, GitHub Actions CI
 
 ---
 
-# Proje Yapısı
+## Repository Structure
 
 ```text
 protokol360/
-
 ├── backend/
-│
 │   ├── apps/
-│   │
-│   ├── accounts/
-│   ├── institutions/
-│   ├── contacts/
-│   ├── calls/
-│   ├── meetings/
-│   ├── agendas/
-│   ├── tasks/
-│   ├── notifications/
-│   └── auditlogs/
-│
-│   ├── config/
+│   │   ├── accounts/        # Custom user, JWT, TOTP/Email 2FA, RBAC, preferences
+│   │   ├── agendas/         # Personal & institutional agenda items
+│   │   ├── auditlogs/       # Audit trail & formula-safe XLSX/CSV exporters
+│   │   ├── calls/           # Call traffic & callback queue
+│   │   ├── chat/            # Direct & broadcast internal messaging + templates
+│   │   ├── contacts/        # Directory, categories, Excel/CSV importer
+│   │   ├── dashboard/       # Aggregated metrics & unified calendar API
+│   │   ├── institutions/    # Multi-tenant orgs, onboarding requests, reviews, feedback
+│   │   ├── meetings/        # Meetings & events, participants, auto-completion
+│   │   ├── notifications/   # In-app notifications & VAPID Web Push
+│   │   ├── official_notes/  # Executive notes, reminders & meeting conversion
+│   │   ├── tasks/           # Task delegation, acceptance & progress comments
+│   │   └── visits/          # Incoming guests & outgoing visits tracking
+│   ├── config/              # Settings (base/dev/prod) & root URLs
 │   └── manage.py
-│
 ├── frontend/
-│
-├── infrastructure/
-│
-└── docs/
-    └── brand/
-        ├── brand-guide.md
-        ├── protokol360-logo.svg
-        └── protokol360-mark.svg
+│   ├── app/                 # Next.js App Router pages & layouts
+│   ├── public/              # Service Worker (sw.js), PWA icons & assets
+│   └── src/
+│       ├── components/      # Modular UI & domain dialogs
+│       ├── services/        # Typed API clients & token refresh interceptors
+│       ├── store/           # Zustand auth & theme stores
+│       └── lib/             # RBAC helpers, Turkish text/phone utils, QR generator
+├── deploy/nginx/            # Production Nginx reverse-proxy configuration
+├── docs/brand/              # SVG logos & brand guidelines
+└── docker-compose.prod.yml  # Production multi-container orchestration
 ```
 
 ---
 
-# Tamamlanan Modüller
+## Local Development Setup
 
-- [x] Django Kurulumu
-- [x] Custom User Model
-- [x] Kurum Yönetimi
-- [x] JWT Authentication
-- [x] Django REST Framework
-- [x] User-Institution İlişkisi
-- [x] Role Management (Groups)
-- [x] Audit Log Altyapısı
-- [x] Kurumsal Rehber (Temel)
+### 1. Backend (Django)
+```bash
+cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate | Linux/macOS: source venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py runserver
+```
 
----
+### 2. Frontend (Next.js)
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-# Geliştirme Yol Haritası
+### 3. Running Tests & Quality Checks
+```bash
+# Backend test suite
+python backend/manage.py test
 
-## Faz 1
-
-- Kullanıcı Yönetimi
-- Kurum Yönetimi
-- Rehber Modülü
-
-## Faz 2
-
-- Arama Yönetimi
-- Çağrı Geçmişi
-- Geri Arama Sistemi
-
-## Faz 3
-
-- Toplantı Yönetimi
-- Toplantı Notları
-- Yönetici Bilgilendirmeleri
-
-## Faz 4
-
-- Ajandashboard
-- Raporlama
-- İleri Düzey Yetkilendirme
-
-## Faz 6
-
-- Mobil Uygulama
-- Push Notification
-- Outlook Entegrasyonu
-- Exchange Entegrasyonu
-- SMS Entegrasyonu
+# Frontend lint, typecheck & unit/UI tests
+cd frontend && npm run lint && npx tsc --noEmit && npm test -- --run
+```
 
 ---
 
-# Güvenlik
+## Author & Freelance Availability
 
-- JWT Authentication
-- Refresh Token
-- Role Based Access Control (RBAC)
-- Audit Log
-- User Activity Tracking
-- Kurum Bazlı Veri İzolasyonu
-- Günlük Veritabanı Yedekleme
+**Ali İnce** — Full-Stack Software Engineer (`Python / Django` • `Next.js / TypeScript` • `PostgreSQL` • `Docker`)
+
+- Designed and built **Protokol360** end-to-end from system architecture, multi-tenant RBAC, and Web Push infrastructure to responsive UI/UX and production Docker deployment.
+- **Available for international freelance & contract projects** (SaaS platforms, admin dashboards, multi-tenant portals, API architecture, and legacy-to-modern migrations).
 
 ---
 
-# Lisans
+## License
 
-Bu proje aktif geliştirme aşamasındadır.
-
-Copyright © 2026 Protokol360
-
-Tüm hakları saklıdır.
-
----
-
-# Geliştirici
-
-**Ali ince**
-
-Python • Django • PostgreSQL • Next.js
-
-Protokol ve Kurumsal Yönetim Çözümleri
+Copyright © 2026 Protokol360. All rights reserved.
