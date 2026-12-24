@@ -39,6 +39,8 @@ import { Input } from "@/components/ui/input";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import { VisitFormDialog } from "@/components/visits/visit-form-dialog";
+import { createVisit, type VisitPayload } from "@/services/visits";
 import {
   createOfficialNote,
   getOfficialNote,
@@ -146,6 +148,9 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
   const [meetingError, setMeetingError] = useState("");
 
   const [isTaskOpen, setIsTaskOpen] = useState(false);
+  const [isVisitOpen, setIsVisitOpen] = useState(false);
+  const [isSavingVisit, setIsSavingVisit] = useState(false);
+  const [visitError, setVisitError] = useState("");
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskAssignees, setTaskAssignees] = useState<TaskAssignee[]>([]);
   const [isSavingTask, setIsSavingTask] = useState(false);
@@ -418,6 +423,34 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
     setEditingMeeting(null);
     setIsMeetingOpen(true);
     await ensureMeetingOptionsLoaded();
+  }
+
+  async function openVisitModal() {
+    setVisitError("");
+    setIsVisitOpen(true);
+    if (meetingContacts.length === 0) {
+      try {
+        const contactsData = await getContacts();
+        setMeetingContacts(contactsData);
+      } catch {
+        // Keep empty contacts if fetch fails
+      }
+    }
+  }
+
+  async function handleCreateVisit(payload: VisitPayload) {
+    setIsSavingVisit(true);
+    setVisitError("");
+    try {
+      await createVisit(payload);
+      setIsVisitOpen(false);
+      await loadCalendar();
+      onDataChanged?.();
+    } catch {
+      setVisitError("Ziyaret kaydı oluşturulamadı. Lütfen alanları kontrol edin.");
+    } finally {
+      setIsSavingVisit(false);
+    }
   }
 
   async function openEditMeetingModal(meetingId: number) {
@@ -777,6 +810,12 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                         Toplantı / Etkinlik Ekle
                       </DropdownMenuItem>
                     )}
+                    {canManageAgenda && (
+                      <DropdownMenuItem onSelect={() => void openVisitModal()}>
+                        <UserCheck className="size-4 text-indigo-600" />
+                        Ziyaret / Misafir Ekle
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onSelect={() => void openTaskModal()}>
                       <ListTodo className="size-4 text-slate-600" />
                       Görev Ekle
@@ -1115,6 +1154,17 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
           if (!open) setEditingTask(null);
         }}
         onSubmit={handleCreateTask}
+      />
+
+      <VisitFormDialog
+        isOpen={isVisitOpen}
+        onOpenChange={setIsVisitOpen}
+        visit={null}
+        contacts={meetingContacts}
+        defaultDate={selectedDate}
+        isSaving={isSavingVisit}
+        errorMessage={visitError}
+        onSave={handleCreateVisit}
       />
     </>
   );

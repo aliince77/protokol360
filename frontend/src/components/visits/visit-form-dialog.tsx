@@ -27,6 +27,7 @@ interface VisitFormDialogProps {
   onOpenChange: (open: boolean) => void;
   visit: VisitItem | null;
   contacts: Contact[];
+  defaultDate?: string;
   isSaving: boolean;
   errorMessage: string;
   onSave: (payload: VisitPayload) => Promise<void>;
@@ -37,6 +38,7 @@ export function VisitFormDialog({
   onOpenChange,
   visit,
   contacts,
+  defaultDate,
   isSaving,
   errorMessage,
   onSave,
@@ -81,7 +83,7 @@ export function VisitFormDialog({
         setVisitorTitle("");
         setPhone("");
         setGuestCount("1");
-        setVisitDate(`${yyyy}-${mm}-${dd}`);
+        setVisitDate(defaultDate || `${yyyy}-${mm}-${dd}`);
         setVisitTime("");
         setLocation("Makam");
         setPurpose("");
@@ -90,7 +92,7 @@ export function VisitFormDialog({
       }
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [isOpen, visit]);
+  }, [isOpen, visit, defaultDate]);
 
   function handleContactSelect(selectedId: string) {
     setContactId(selectedId);
