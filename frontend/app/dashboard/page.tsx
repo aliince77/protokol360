@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation";
 import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   BellRing,
   CalendarDays,
   CalendarPlus,
@@ -19,6 +21,7 @@ import {
   Plus,
   StickyNote,
   Timer,
+  UserCheck,
 } from "lucide-react";
 import {
   ConvertNoteToMeetingDialog,
@@ -448,11 +451,13 @@ export default function DashboardPage() {
   const showMeetingsPref = dashPrefs.show_meetings !== false;
   const showTasksPref = dashPrefs.show_tasks !== false;
   const showNotesCardPref = dashPrefs.show_notes_card !== false;
+  const showVisitsPref = dashPrefs.show_visits !== false;
   const showAgendaPref = dashPrefs.show_agenda !== false;
   const visibleCardCount = [
     showMeetingsPref,
     showTasksPref,
     showNotesCardPref,
+    showVisitsPref,
   ].filter(Boolean).length;
   const hasVisibleCountdown =
     showCountdownPref && Boolean(data.next_upcoming && upcomingCountdown);
@@ -679,7 +684,7 @@ export default function DashboardPage() {
           </Link>
         )}
 
-      {(showMeetingsPref || showTasksPref || showNotesCardPref) && (
+      {(showMeetingsPref || showTasksPref || showNotesCardPref || showVisitsPref) && (
       <div
         className={`grid grid-cols-1 gap-6 ${
           visibleCardCount >= 2 ? "lg:grid-cols-2" : ""
@@ -1168,6 +1173,106 @@ export default function DashboardPage() {
                   </p>
                   <p className="mt-1 text-sm text-slate-500">
                     Yeni not eklendiğinde burada listelenecek.
+                  </p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {showVisitsPref && (
+          <Card
+            className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
+              isLiveHighlighted ? "ring-2 ring-indigo-400/60 shadow-md" : ""
+            }`}
+          >
+            <CardHeader className="border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <UserCheck
+                    aria-hidden="true"
+                    className="size-4 text-indigo-600"
+                  />
+                  <CardTitle className="text-base font-semibold text-slate-800">
+                    Ziyaret & Misafirler
+                  </CardTitle>
+                  {isLiveHighlighted && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 animate-pulse">
+                      Güncellendi
+                    </span>
+                  )}
+                </div>
+                <Link
+                  href="/visits"
+                  className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                >
+                  {(data.upcoming_visits_count ?? 0).toLocaleString("tr-TR")}{" "}
+                  planlanan
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {data.upcoming_visits_list &&
+              data.upcoming_visits_list.length > 0 ? (
+                <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
+                  {data.upcoming_visits_list.map((visit) => (
+                    <li key={visit.id} className="even:bg-slate-50/60">
+                      <Link
+                        href="/visits"
+                        className="group flex items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-slate-50/80"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                visit.direction === "incoming"
+                                  ? "bg-teal-50 text-teal-800"
+                                  : "bg-indigo-50 text-indigo-800"
+                              }`}
+                            >
+                              {visit.direction === "incoming" ? (
+                                <ArrowDownLeft className="size-2.5" />
+                              ) : (
+                                <ArrowUpRight className="size-2.5" />
+                              )}
+                              {visit.direction_label}
+                            </span>
+                            {visit.guest_count > 1 && (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                {visit.guest_count} kişi
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-sm font-medium text-slate-800 group-hover:text-[#16877F]">
+                            {visit.visitor_name}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {new Date(
+                              `${visit.visit_date}T00:00:00`
+                            ).toLocaleDateString("tr-TR")}
+                            {visit.visit_time ? ` • ${visit.visit_time}` : ""}
+                            {visit.location ? ` • ${visit.location}` : ""}
+                          </p>
+                        </div>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-slate-300"
+                        />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-10 text-center">
+                  <UserCheck
+                    aria-hidden="true"
+                    className="mb-3 size-9 text-slate-300"
+                  />
+                  <p className="text-sm font-semibold text-slate-700">
+                    Planlanan ziyaret veya misafir kaydı yok.
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Yeni kayıt eklendiğinde burada listelenecek.
                   </p>
                 </div>
               )}

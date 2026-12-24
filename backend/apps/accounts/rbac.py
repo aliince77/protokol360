@@ -98,6 +98,15 @@ def can_manage_official_notes(user):
     }
 
 
+def can_manage_visits(user):
+    return get_application_role(user) in {
+        SYSTEM_ADMIN,
+        INSTITUTION_ADMIN,
+        INSTITUTION_SYSTEM_ADMIN,
+        PRIVATE_SECRETARY,
+    }
+
+
 def is_personnel(user):
     return get_application_role(user) == PERSONNEL
 
@@ -184,6 +193,13 @@ class CanManageOfficialNotes(BasePermission):
 
     def has_permission(self, request, view):
         return can_manage_official_notes(request.user)
+
+
+class CanManageVisits(BasePermission):
+    message = "Ziyaret ve misafir kayıtlarını yönetme yetkiniz yok."
+
+    def has_permission(self, request, view):
+        return can_manage_visits(request.user)
 
 
 class CanManageUsers(BasePermission):

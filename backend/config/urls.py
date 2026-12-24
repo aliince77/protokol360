@@ -34,6 +34,7 @@ urlpatterns = [
     path('api/v1/contacts/', include('apps.contacts.api.urls')),
     path('api/v1/calls/', include('apps.calls.api.urls')),
     path('api/v1/meetings/', include('apps.meetings.api.urls')),
+    path('api/v1/visits/', include('apps.visits.api.urls')),
     path('api/v1/tasks/', include('apps.tasks.api.urls')),
     path('api/v1/chat/', include('apps.chat.api.urls')),
     path('api/v1/agendas/', include('apps.agendas.api.urls')),

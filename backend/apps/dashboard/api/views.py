@@ -12,6 +12,7 @@ from apps.meetings.models import Meeting, auto_complete_expired_meetings
 from apps.official_notes.models import OfficialNote
 from apps.tasks.models import Task
 from apps.agendas.models import AgendaItem
+from apps.visits.models import Visit
 
 
 def _format_user_name(user):
@@ -106,6 +107,8 @@ class DashboardAPIView(APIView):
                     "today_agenda_items": 0,
                     "unresolved_official_notes": 0,
                     "official_notes_list": [],
+                    "upcoming_visits_count": 0,
+                    "upcoming_visits_list": [],
                     "next_upcoming": None,
                     "today_reminders": [],
                 }
@@ -210,6 +213,27 @@ class DashboardAPIView(APIView):
             for note in today_remind_notes.order_by("-priority", "remind_at")
         ]
 
+        upcoming_visits = Visit.objects.filter(
+            institution_id=institution_id,
+            status=Visit.STATUS_PLANNED,
+            visit_date__gte=today,
+        ).order_by("visit_date", "visit_time", "-created_at")
+        upcoming_visits_list = [
+            {
+                "id": visit.id,
+                "direction": visit.direction,
+                "direction_label": visit.get_direction_display(),
+                "visitor_name": visit.visitor_name,
+                "visitor_title": visit.visitor_title or None,
+                "guest_count": visit.guest_count,
+                "visit_date": visit.visit_date.isoformat(),
+                "visit_time": visit.visit_time.strftime("%H:%M") if visit.visit_time else None,
+                "location": visit.location or None,
+                "status": visit.status,
+            }
+            for visit in upcoming_visits[:50]
+        ]
+
         return Response(
             {
                 "today_meetings": today_meetings.count(),
@@ -228,6 +252,8 @@ class DashboardAPIView(APIView):
                 ),
                 "unresolved_official_notes": official_notes.count(),
                 "official_notes_list": official_notes_list,
+                "upcoming_visits_count": upcoming_visits.count(),
+                "upcoming_visits_list": upcoming_visits_list,
                 "next_upcoming": next_upcoming,
                 "today_reminders": today_reminders,
             }
@@ -355,6 +381,29 @@ class DashboardCalendarAPIView(APIView):
                     "priority": task.priority,
                     "completed": task.status == "completed",
                     "subtitle": assignee_name,
+                }
+            )
+
+        visits = Visit.objects.filter(
+            institution_id=institution_id,
+            status=Visit.STATUS_PLANNED,
+            visit_date__gte=start_date,
+            visit_date__lte=end_date,
+        ).order_by("visit_date", "visit_time")
+        for visit in visits:
+            items.append(
+                {
+                    "id": f"visit-{visit.id}",
+                    "source_id": visit.id,
+                    "type": "visit",
+                    "entry_type": visit.direction,
+                    "title": visit.visitor_name,
+                    "date": visit.visit_date.isoformat(),
+                    "time": visit.visit_time.strftime("%H:%M") if visit.visit_time else None,
+                    "status": visit.status,
+                    "priority": None,
+                    "completed": visit.status == "completed",
+                    "subtitle": visit.location or visit.visitor_title or None,
                 }
             )
 

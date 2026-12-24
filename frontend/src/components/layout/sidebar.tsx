@@ -16,6 +16,7 @@ import {
   Settings,
   Smartphone,
   StickyNote,
+  UserCheck,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -79,6 +80,12 @@ export const navigation: NavigationItem[] = [
     href: "/meetings",
     section: "Planlama",
     icon: CalendarDays,
+  },
+  {
+    title: "Ziyaret & Misafir",
+    href: "/visits",
+    section: "Planlama",
+    icon: UserCheck,
   },
   {
     title: "Ajanda",

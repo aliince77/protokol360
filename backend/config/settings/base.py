@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "apps.contacts",
     'apps.calls',
     'apps.meetings',
+    'apps.visits',
     'apps.agendas',
     'apps.tasks',
     'apps.chat',

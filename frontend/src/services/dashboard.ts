@@ -49,6 +49,19 @@ export interface DashboardReminder {
   created_by_name?: string | null;
 }
 
+export interface DashboardVisit {
+  id: number;
+  direction: "incoming" | "outgoing";
+  direction_label: string;
+  visitor_name: string;
+  visitor_title?: string | null;
+  guest_count: number;
+  visit_date: string;
+  visit_time?: string | null;
+  location?: string | null;
+  status: string;
+}
+
 export interface DashboardData {
   today_meetings: number;
   meetings_range_count?: number;
@@ -62,17 +75,19 @@ export interface DashboardData {
   today_agenda_items: number;
   unresolved_official_notes?: number;
   official_notes_list?: DashboardOfficialNote[];
+  upcoming_visits_count?: number;
+  upcoming_visits_list?: DashboardVisit[];
   next_upcoming?: DashboardUpcomingItem | null;
   today_reminders?: DashboardReminder[];
 }
 
-export type CalendarItemType = "meeting" | "official_note" | "task";
+export type CalendarItemType = "meeting" | "official_note" | "task" | "visit";
 
 export interface CalendarItem {
   id: string;
   source_id: number;
   type: CalendarItemType;
-  entry_type?: "meeting" | "event";
+  entry_type?: "meeting" | "event" | "incoming" | "outgoing";
   title: string;
   date: string;
   time: string | null;

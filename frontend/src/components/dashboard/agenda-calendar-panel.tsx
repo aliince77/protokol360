@@ -11,6 +11,7 @@ import {
   ListTodo,
   Plus,
   StickyNote,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { canManageOperationsRole } from "@/services/users";
@@ -640,6 +641,7 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                     (i) => i.type === "official_note"
                   );
                   const hasTask = dayItems.some((i) => i.type === "task");
+                  const hasVisit = dayItems.some((i) => i.type === "visit");
                   const isSelected = iso === selectedDate;
                   const isToday = iso === todayIso;
 
@@ -676,6 +678,13 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                           <span
                             className={`size-1.5 rounded-full ${
                               isSelected ? "bg-slate-200" : "bg-slate-500"
+                            }`}
+                          />
+                        )}
+                        {hasVisit && (
+                          <span
+                            className={`size-1.5 rounded-full ${
+                              isSelected ? "bg-indigo-200" : "bg-indigo-500"
                             }`}
                           />
                         )}
@@ -821,13 +830,17 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                             ? "bg-teal-50 text-[#16877F]"
                             : item.type === "official_note"
                               ? "bg-amber-50 text-amber-700"
-                              : "bg-slate-200/70 text-slate-700"
+                              : item.type === "visit"
+                                ? "bg-indigo-50 text-indigo-700"
+                                : "bg-slate-200/70 text-slate-700"
                         }`}
                       >
                         {item.type === "meeting" ? (
                           <CalendarDays className="size-3.5" />
                         ) : item.type === "official_note" ? (
                           <StickyNote className="size-3.5" />
+                        ) : item.type === "visit" ? (
+                          <UserCheck className="size-3.5" />
                         ) : (
                           <ListTodo className="size-3.5" />
                         )}
@@ -894,7 +907,11 @@ export function AgendaCalendarPanel({ onDataChanged }: AgendaCalendarPanelProps)
                               : "Toplantı"
                             : item.type === "official_note"
                               ? "Not / Hatırlatma"
-                              : "Görev"}
+                              : item.type === "visit"
+                                ? item.entry_type === "incoming"
+                                  ? "Gelen Misafir"
+                                  : "Yapılan Ziyaret"
+                                : "Görev"}
                           {item.subtitle ? ` • ${item.subtitle}` : ""}
                         </p>
                         {item.type === "official_note" && item.created_by_name && (
