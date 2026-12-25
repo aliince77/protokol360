@@ -192,6 +192,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                         User.objects.filter(
                             institution_id=OuterRef("pk"), is_active=True
                         )
+                        .order_by()
                         .values("institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
@@ -201,6 +202,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 ),
                 last_seen_max=Subquery(
                     User.objects.filter(institution_id=OuterRef("pk"))
+                    .order_by()
                     .values("institution_id")
                     .annotate(m=Max("last_seen_at"))
                     .values("m")[:1],
@@ -208,6 +210,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 ),
                 last_login_max=Subquery(
                     User.objects.filter(institution_id=OuterRef("pk"))
+                    .order_by()
                     .values("institution_id")
                     .annotate(m=Max("last_login"))
                     .values("m")[:1],
@@ -216,6 +219,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 meetings_count=Coalesce(
                     Subquery(
                         Meeting.objects.filter(institution_id=OuterRef("pk"))
+                        .order_by()
                         .values("institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
@@ -226,6 +230,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 tasks_count=Coalesce(
                     Subquery(
                         Task.objects.filter(institution_id=OuterRef("pk"))
+                        .order_by()
                         .values("institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
@@ -236,6 +241,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 notes_count=Coalesce(
                     Subquery(
                         OfficialNote.objects.filter(institution_id=OuterRef("pk"))
+                        .order_by()
                         .values("institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
@@ -246,6 +252,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 visits_count=Coalesce(
                     Subquery(
                         Visit.objects.filter(institution_id=OuterRef("pk"))
+                        .order_by()
                         .values("institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
@@ -255,8 +262,9 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 ),
                 contacts_count=Coalesce(
                     Subquery(
-                        Contact.objects.filter(institution_id=OuterRef("pk"))
-                        .values("institution_id")
+                        Contact.objects.filter(owner_institution_id=OuterRef("pk"))
+                        .order_by()
+                        .values("owner_institution_id")
                         .annotate(c=Count("id"))
                         .values("c")[:1],
                         output_field=IntegerField(),
