@@ -3,7 +3,7 @@
 import axios from "axios";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Building2, Check, Copy, Globe, ImagePlus, KeyRound, LayoutGrid, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Check, Copy, Globe, ImagePlus, KeyRound, LayoutGrid, Mail, Palette, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { useTheme } from "@/components/layout/theme-context";
@@ -29,6 +29,7 @@ import {
   updateInstitutionReferencePermission,
   uploadInstitutionLogo,
   canManageUsersRole,
+  type DashboardCardKey,
   type DashboardPreferences,
   type TotpSetupResponse,
   type TwoFactorStatus,
@@ -43,6 +44,37 @@ function extractError(error: unknown, fallback: string): string {
   );
   const first = values.find((v): v is string => typeof v === "string");
   return first ?? fallback;
+}
+
+const DEFAULT_CARD_ORDER: DashboardCardKey[] = [
+  "meetings",
+  "tasks",
+  "notes",
+  "visits",
+];
+
+const CARD_ORDER_META: Record<
+  DashboardCardKey,
+  { label: string; prefKey: keyof DashboardPreferences }
+> = {
+  meetings: { label: "Toplantı & Etkinlik Kartı", prefKey: "show_meetings" },
+  tasks: { label: "Görevler Kartı", prefKey: "show_tasks" },
+  notes: { label: "Notlar ve Hatırlatmalar Kartı", prefKey: "show_notes_card" },
+  visits: { label: "Ziyaret & Misafir Kartı", prefKey: "show_visits" },
+};
+
+function normalizeCardOrder(raw?: DashboardCardKey[]): DashboardCardKey[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_CARD_ORDER;
+  const result: DashboardCardKey[] = [];
+  for (const key of raw) {
+    if (DEFAULT_CARD_ORDER.includes(key) && !result.includes(key)) {
+      result.push(key);
+    }
+  }
+  for (const key of DEFAULT_CARD_ORDER) {
+    if (!result.includes(key)) result.push(key);
+  }
+  return result;
 }
 
 export default function SettingsPage() {
@@ -65,10 +97,34 @@ export default function SettingsPage() {
   const [isSavingDashboardPrefs, setIsSavingDashboardPrefs] = useState(false);
 
   const dashboardPrefs = user?.dashboard_preferences ?? {};
+  const cardOrder = normalizeCardOrder(dashboardPrefs.card_order);
+  const isDefaultCardOrder = cardOrder.every(
+    (key, idx) => key === DEFAULT_CARD_ORDER[idx]
+  );
+
+  async function saveDashboardPrefs(
+    nextPrefs: DashboardPreferences,
+    message: string
+  ) {
+    setIsSavingDashboardPrefs(true);
+    setErrorMessage("");
+    try {
+      const updated = await updateDashboardPreferences(nextPrefs);
+      setUser(updated);
+      setStatusMessage(message, "success");
+    } catch (error) {
+      const errMsg = extractError(error, "Ana sayfa tercihleri güncellenemedi.");
+      setErrorMessage(errMsg);
+      setStatusMessage(errMsg, "error");
+    } finally {
+      setIsSavingDashboardPrefs(false);
+    }
+  }
 
   async function handleToggleDashboardPref(key: keyof DashboardPreferences) {
     if (!user) return;
     const nextPrefs: DashboardPreferences = {
+      ...dashboardPrefs,
       show_countdown: dashboardPrefs.show_countdown !== false,
       show_reminders: dashboardPrefs.show_reminders !== false,
       show_meetings: dashboardPrefs.show_meetings !== false,
@@ -79,17 +135,37 @@ export default function SettingsPage() {
       show_agenda: dashboardPrefs.show_agenda !== false,
       [key]: dashboardPrefs[key] === false,
     };
-    setIsSavingDashboardPrefs(true);
-    setErrorMessage("");
-    try {
-      const updated = await updateDashboardPreferences(nextPrefs);
-      setUser(updated);
-      setStatusMessage("Ana sayfa görünüm tercihiniz güncellendi.", "success");
-    } catch (error) {
-      setErrorMessage(extractError(error, "Ana sayfa tercihleri güncellenemedi."));
-    } finally {
-      setIsSavingDashboardPrefs(false);
-    }
+    await saveDashboardPrefs(
+      nextPrefs,
+      "Ana sayfa görünüm tercihiniz güncellendi."
+    );
+  }
+
+  async function handleMoveCard(index: number, direction: -1 | 1) {
+    if (!user) return;
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= cardOrder.length) return;
+    const nextOrder = [...cardOrder];
+    const [moved] = nextOrder.splice(index, 1);
+    nextOrder.splice(targetIndex, 0, moved);
+    await saveDashboardPrefs(
+      {
+        ...dashboardPrefs,
+        card_order: nextOrder,
+      },
+      "Ana sayfa kart sırası güncellendi."
+    );
+  }
+
+  async function handleResetCardOrder() {
+    if (!user || isDefaultCardOrder) return;
+    await saveDashboardPrefs(
+      {
+        ...dashboardPrefs,
+        card_order: DEFAULT_CARD_ORDER,
+      },
+      "Kart sıralaması varsayılana döndürüldü."
+    );
   }
 
   const canManageInstitutionLogo =
@@ -440,6 +516,86 @@ export default function SettingsPage() {
                 </label>
               );
             })}
+
+            <div className="border-t border-slate-200/80 pt-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    Kart Sıralaması (PC &amp; Mobil)
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Yukarı/aşağı oklarıyla ana sayfa kartlarının sırasını belirleyin.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSavingDashboardPrefs || isDefaultCardOrder}
+                  onClick={() => void handleResetCardOrder()}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  Varsayılan Sıra
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                {cardOrder.map((cardKey, idx) => {
+                  const meta = CARD_ORDER_META[cardKey];
+                  const isHidden = dashboardPrefs[meta.prefKey] === false;
+                  return (
+                    <div
+                      key={cardKey}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 px-3.5 py-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-teal-50 text-xs font-bold text-[#16877F]">
+                          {idx + 1}
+                        </span>
+                        <span className="truncate text-sm font-medium text-slate-900">
+                          {meta.label}
+                        </span>
+                        {isHidden && (
+                          <span className="shrink-0 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            Gizli
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          disabled={isSavingDashboardPrefs || idx === 0}
+                          onClick={() => void handleMoveCard(idx, -1)}
+                          title="Yukarı taşı"
+                          aria-label={`${meta.label} yukarı taşı`}
+                          className="size-8"
+                        >
+                          <ArrowUp className="size-3.5" aria-hidden="true" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          disabled={
+                            isSavingDashboardPrefs || idx === cardOrder.length - 1
+                          }
+                          onClick={() => void handleMoveCard(idx, 1)}
+                          title="Aşağı taşı"
+                          aria-label={`${meta.label} aşağı taşı`}
+                          className="size-8"
+                        >
+                          <ArrowDown className="size-3.5" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </CardContent>
         </Card>
 
