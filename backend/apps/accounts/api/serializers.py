@@ -141,6 +141,7 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "show_tasks",
             "show_notes_card",
             "show_visits",
+            "show_pin_bar",
             "show_agenda",
         }
         cleaned = {}
@@ -159,6 +160,41 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
                     if item not in valid_order:
                         valid_order.append(item)
                 cleaned["card_order"] = valid_order
+        if "pinned_items" in value:
+            raw_pins = value.get("pinned_items")
+            allowed_kinds = {"custom", "meeting", "note", "task", "visit"}
+            if isinstance(raw_pins, list):
+                cleaned_pins = []
+                for item in raw_pins[:30]:
+                    if not isinstance(item, dict):
+                        continue
+                    title = str(item.get("title") or "").strip()[:160]
+                    if not title:
+                        continue
+                    item_id = str(item.get("id") or "").strip()[:64]
+                    if not item_id:
+                        continue
+                    kind = str(item.get("kind") or "custom").strip()
+                    if kind not in allowed_kinds:
+                        kind = "custom"
+                    subtitle = str(item.get("subtitle") or "").strip()[:200]
+                    link = str(item.get("link") or "").strip()[:120]
+                    if link and not link.startswith("/"):
+                        link = ""
+                    source_id = item.get("source_id")
+                    if not isinstance(source_id, int):
+                        source_id = None
+                    cleaned_pins.append(
+                        {
+                            "id": item_id,
+                            "kind": kind,
+                            "source_id": source_id,
+                            "title": title,
+                            "subtitle": subtitle,
+                            "link": link,
+                        }
+                    )
+                cleaned["pinned_items"] = cleaned_pins
         return cleaned
 
     def validate_first_name(self, value):

@@ -16,6 +16,16 @@ export {
 import { type ApplicationRole } from "@/lib/rbac";
 
 export type DashboardCardKey = "meetings" | "tasks" | "notes" | "visits";
+export type PinnedItemKind = "custom" | "meeting" | "note" | "task" | "visit";
+
+export interface PinnedDashboardItem {
+  id: string;
+  kind: PinnedItemKind;
+  source_id?: number | null;
+  title: string;
+  subtitle?: string;
+  link?: string;
+}
 
 export interface DashboardPreferences {
   show_countdown?: boolean;
@@ -24,8 +34,10 @@ export interface DashboardPreferences {
   show_tasks?: boolean;
   show_notes_card?: boolean;
   show_visits?: boolean;
+  show_pin_bar?: boolean;
   show_agenda?: boolean;
   card_order?: DashboardCardKey[];
+  pinned_items?: PinnedDashboardItem[];
 }
 
 export interface CurrentUser {

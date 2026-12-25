@@ -9,6 +9,8 @@ import {
   isSystemAdminRole,
   updateDashboardPreferences,
   type DashboardCardKey,
+  type PinnedDashboardItem,
+  type PinnedItemKind,
 } from "@/services/users";
 import {
   ArrowDownLeft,
@@ -28,6 +30,7 @@ import {
   StickyNote,
   Timer,
   UserCheck,
+  X,
 } from "lucide-react";
 import {
   ConvertNoteToMeetingDialog,
@@ -144,6 +147,15 @@ export default function DashboardPage() {
   const [localCardOrder, setLocalCardOrder] = useState<DashboardCardKey[] | null>(
     null
   );
+  const [localPinnedItems, setLocalPinnedItems] = useState<
+    PinnedDashboardItem[] | null
+  >(null);
+  const [draggedPinId, setDraggedPinId] = useState<string | null>(null);
+  const [dragOverPinId, setDragOverPinId] = useState<string | null>(null);
+  const [isPinModalOpen, setIsPinModalOpen] = useState(false);
+  const [pinTitle, setPinTitle] = useState("");
+  const [pinSubtitle, setPinSubtitle] = useState("");
+  const [pinKind, setPinKind] = useState<PinnedItemKind>("custom");
   const isPureSystemAdmin = isSystemAdminRole(user?.role) && !user?.institution_id;
   const [data, setData] = useState<DashboardData | null>(null);
   const [meetingsPeriod, setMeetingsPeriod] =
@@ -494,7 +506,78 @@ export default function DashboardPage() {
   const showTasksPref = dashPrefs.show_tasks !== false;
   const showNotesCardPref = dashPrefs.show_notes_card !== false;
   const showVisitsPref = dashPrefs.show_visits !== false;
+  const showPinBarPref = dashPrefs.show_pin_bar !== false;
   const showAgendaPref = dashPrefs.show_agenda !== false;
+  const pinnedItems: PinnedDashboardItem[] =
+    localPinnedItems ??
+    (Array.isArray(dashPrefs.pinned_items) ? dashPrefs.pinned_items : []);
+
+  function persistPinnedItems(nextPins: PinnedDashboardItem[]) {
+    setLocalPinnedItems(nextPins);
+    void updateDashboardPreferences({
+      ...dashPrefs,
+      pinned_items: nextPins,
+    })
+      .then((updatedUser) => setUser(updatedUser))
+      .catch(() => {
+        // Keep local pinned items on transient failure
+      });
+  }
+
+  function addPinnedItem(item: Omit<PinnedDashboardItem, "id">) {
+    const duplicate = pinnedItems.some(
+      (p) =>
+        p.kind === item.kind &&
+        ((item.source_id && p.source_id === item.source_id) ||
+          p.title.toLowerCase() === item.title.toLowerCase())
+    );
+    if (duplicate) return;
+    const newItem: PinnedDashboardItem = {
+      ...item,
+      id: `${item.kind}-${item.source_id ?? `${pinnedItems.length + 1}-${nowMs ?? 0}`}`,
+    };
+    persistPinnedItems([newItem, ...pinnedItems].slice(0, 30));
+  }
+
+  function removePinnedItem(pinId: string) {
+    persistPinnedItems(pinnedItems.filter((p) => p.id !== pinId));
+  }
+
+  function handlePinSwap(targetId: string) {
+    if (!draggedPinId || draggedPinId === targetId) return;
+    if (dragOverPinId !== targetId) setDragOverPinId(targetId);
+    const nextPins = [...pinnedItems];
+    const fromIdx = nextPins.findIndex((p) => p.id === draggedPinId);
+    const toIdx = nextPins.findIndex((p) => p.id === targetId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    const [moved] = nextPins.splice(fromIdx, 1);
+    nextPins.splice(toIdx, 0, moved);
+    setLocalPinnedItems(nextPins);
+  }
+
+  function handleCreateCustomPin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cleanedTitle = pinTitle.trim();
+    if (!cleanedTitle) return;
+    const linkMap: Record<PinnedItemKind, string> = {
+      custom: "",
+      meeting: "/meetings",
+      note: "/official-notes",
+      task: "/tasks",
+      visit: "/visits",
+    };
+    addPinnedItem({
+      kind: pinKind,
+      source_id: null,
+      title: cleanedTitle,
+      subtitle: pinSubtitle.trim(),
+      link: linkMap[pinKind],
+    });
+    setPinTitle("");
+    setPinSubtitle("");
+    setPinKind("custom");
+    setIsPinModalOpen(false);
+  }
   const visibleCardCount = [
     showMeetingsPref,
     showTasksPref,
@@ -604,6 +687,136 @@ export default function DashboardPage() {
       }`}
     >
       <div className="space-y-6">
+        {showPinBarPref && (
+          <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex size-6 items-center justify-center rounded-lg bg-[#16877F]/12 text-[#16877F]">
+                  <Pin className="size-3.5" aria-hidden="true" />
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  Sabitlenenler ({pinnedItems.length})
+                </span>
+                <span className="hidden text-[11px] text-slate-400 sm:inline">
+                  • Siz kaldırıncaya kadar burada kalır, sürükleyerek sıralayın
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPinModalOpen(true)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-[#16877F] transition-colors hover:bg-teal-100"
+              >
+                <Plus className="size-3" />
+                Sabitle
+              </button>
+            </div>
+
+            {pinnedItems.length > 0 ? (
+              <ul className="max-h-[196px] space-y-1.5 overflow-y-auto overflow-x-hidden pr-1">
+                {pinnedItems.map((pin) => {
+                  const kindMeta: Record<
+                    PinnedItemKind,
+                    { label: string; cls: string }
+                  > = {
+                    meeting: {
+                      label: "Toplantı",
+                      cls: "bg-teal-50 text-teal-800 border-teal-200",
+                    },
+                    note: {
+                      label: "Not",
+                      cls: "bg-amber-50 text-amber-800 border-amber-200",
+                    },
+                    task: {
+                      label: "Görev",
+                      cls: "bg-sky-50 text-sky-800 border-sky-200",
+                    },
+                    visit: {
+                      label: "Ziyaret",
+                      cls: "bg-indigo-50 text-indigo-800 border-indigo-200",
+                    },
+                    custom: {
+                      label: "Sabit",
+                      cls: "bg-slate-100 text-slate-700 border-slate-200",
+                    },
+                  };
+                  const meta = kindMeta[pin.kind] || kindMeta.custom;
+                  return (
+                    <li
+                      key={pin.id}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        setDraggedPinId(pin.id);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        handlePinSwap(pin.id);
+                      }}
+                      onDragEnd={() => {
+                        setDraggedPinId(null);
+                        setDragOverPinId(null);
+                        persistPinnedItems(pinnedItems);
+                      }}
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs transition-all duration-200 odd:bg-slate-50/70 even:bg-white ${
+                        draggedPinId === pin.id
+                          ? "scale-[0.99] opacity-55 ring-2 ring-[#16877F]/50"
+                          : dragOverPinId === pin.id && draggedPinId
+                            ? "ring-2 ring-[#16877F]"
+                            : "border-slate-200/80"
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <span
+                          title="Sürükleyerek sırayı değiştirin"
+                          className="shrink-0 cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                        >
+                          <GripVertical className="size-3.5" aria-hidden="true" />
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${meta.cls}`}
+                        >
+                          {meta.label}
+                        </span>
+                        {pin.link ? (
+                          <Link
+                            href={pin.link}
+                            className="truncate font-medium text-slate-800 hover:text-[#16877F] hover:underline"
+                          >
+                            {pin.title}
+                          </Link>
+                        ) : (
+                          <span className="truncate font-medium text-slate-800">
+                            {pin.title}
+                          </span>
+                        )}
+                        {pin.subtitle && (
+                          <span className="hidden truncate text-[11px] text-slate-500 sm:inline">
+                            — {pin.subtitle}
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removePinnedItem(pin.id)}
+                        title="Sabitlenenlerden kaldır"
+                        aria-label="Sabitlenenlerden kaldır"
+                        className="shrink-0 cursor-pointer rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-500">
+                Her gün görmek istediğiniz düzenli toplantı, not veya hatırlatmaları{" "}
+                <strong>+ Sabitle</strong> ile buraya ekleyebilirsiniz.
+              </p>
+            )}
+          </div>
+        )}
+
         {(hasVisibleCountdown || hasVisibleReminders) && (
           <div
             className={`grid grid-cols-1 gap-4 ${
@@ -1277,6 +1490,23 @@ export default function DashboardPage() {
 
                           {canManageReminders && (
                             <div className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  addPinnedItem({
+                                    kind: "note",
+                                    source_id: note.id,
+                                    title: note.title,
+                                    subtitle: note.content || "",
+                                    link: "/official-notes",
+                                  })
+                                }
+                                title="Üst Sabitlenenler şeridine ekle"
+                                aria-label="Üst Sabitlenenler şeridine ekle"
+                                className="inline-flex size-7 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-800 transition-colors hover:bg-amber-100"
+                              >
+                                <Pin className="size-3.5" aria-hidden="true" />
+                              </button>
                               {isManager && (
                                 <button
                                   type="button"
@@ -1637,6 +1867,139 @@ export default function DashboardPage() {
           await refreshDashboard();
         }}
       />
+
+      <Dialog open={isPinModalOpen} onOpenChange={setIsPinModalOpen}>
+        <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pin className="size-4 text-[#16877F]" />
+              Sabitlenenler Çubuğuna Ekle
+            </DialogTitle>
+            <DialogDescription>
+              Siz kaldırıncaya kadar en üstte kalacak düzenli toplantı, not veya
+              hatırlatma ekleyin.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => handleCreateCustomPin(e)}
+          >
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-slate-700">
+                Tür
+              </span>
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+                {(
+                  [
+                    { id: "custom", label: "Sabit" },
+                    { id: "meeting", label: "Toplantı" },
+                    { id: "note", label: "Not" },
+                    { id: "task", label: "Görev" },
+                    { id: "visit", label: "Ziyaret" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPinKind(opt.id)}
+                    className={`cursor-pointer rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                      pinKind === opt.id
+                        ? "border-[#16877F] bg-teal-50 text-[#16877F]"
+                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+              Başlık *
+              <Input
+                required
+                maxLength={160}
+                value={pinTitle}
+                onChange={(e) => setPinTitle(e.target.value)}
+                placeholder="Örn: Haftalık Koordinasyon Toplantısı"
+              />
+            </label>
+
+            <label className="block space-y-1.5 text-xs font-medium text-slate-700">
+              Açıklama / Periyot (İsteğe bağlı)
+              <Input
+                maxLength={200}
+                value={pinSubtitle}
+                onChange={(e) => setPinSubtitle(e.target.value)}
+                placeholder="Örn: Her Pazartesi 09:30 • Makam"
+              />
+            </label>
+
+            {(data.today_meetings_list.length > 0 ||
+              (data.official_notes_list &&
+                data.official_notes_list.length > 0)) && (
+              <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  Mevcut Kayıtlardan Hızlı Sabitle
+                </p>
+                <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                  {data.today_meetings_list.slice(0, 6).map((m) => (
+                    <button
+                      key={`pin-m-${m.id}`}
+                      type="button"
+                      onClick={() => {
+                        addPinnedItem({
+                          kind: "meeting",
+                          source_id: m.id,
+                          title: m.title,
+                          subtitle: `${new Date(m.start_time).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" })}`,
+                          link: "/meetings",
+                        });
+                        setIsPinModalOpen(false);
+                      }}
+                      className="inline-flex max-w-full cursor-pointer items-center gap-1 truncate rounded-full border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-[11px] font-medium text-teal-800 hover:bg-teal-100"
+                    >
+                      <Plus className="size-3 shrink-0" />
+                      <span className="truncate">{m.title}</span>
+                    </button>
+                  ))}
+                  {(data.official_notes_list ?? []).slice(0, 6).map((n) => (
+                    <button
+                      key={`pin-n-${n.id}`}
+                      type="button"
+                      onClick={() => {
+                        addPinnedItem({
+                          kind: "note",
+                          source_id: n.id,
+                          title: n.title,
+                          subtitle: n.content || "",
+                          link: "/official-notes",
+                        });
+                        setIsPinModalOpen(false);
+                      }}
+                      className="inline-flex max-w-full cursor-pointer items-center gap-1 truncate rounded-full border border-amber-200 bg-amber-50/70 px-2.5 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                    >
+                      <Plus className="size-3 shrink-0" />
+                      <span className="truncate">{n.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsPinModalOpen(false)}
+              >
+                Vazgeç
+              </Button>
+              <Button type="submit">Sabitle</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <MeetingFormDialog
         key={`dash-edit-meeting-${editingMeeting?.id ?? "none"}-${isMeetingEditOpen ? "open" : "closed"}`}

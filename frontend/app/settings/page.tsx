@@ -73,6 +73,7 @@ export default function SettingsPage() {
       show_tasks: dashboardPrefs.show_tasks !== false,
       show_notes_card: dashboardPrefs.show_notes_card !== false,
       show_visits: dashboardPrefs.show_visits !== false,
+      show_pin_bar: dashboardPrefs.show_pin_bar !== false,
       show_agenda: dashboardPrefs.show_agenda !== false,
       [key]: dashboardPrefs[key] === false,
     };
@@ -349,6 +350,11 @@ export default function SettingsPage() {
           <CardContent className="space-y-2.5">
             {(
               [
+                {
+                  key: "show_pin_bar",
+                  label: "Sabitlenenler (Pin) Şeridi",
+                  desc: "En üstte yer alan kalıcı sabitlenmiş not ve toplantı çubuğu",
+                },
                 {
                   key: "show_countdown",
                   label: "Sıradaki Toplantı Geri Sayımı",
