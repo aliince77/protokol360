@@ -4,7 +4,12 @@ import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { canManageOperationsRole, isSystemAdminRole } from "@/services/users";
+import {
+  canManageOperationsRole,
+  isSystemAdminRole,
+  updateDashboardPreferences,
+  type DashboardCardKey,
+} from "@/services/users";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -14,6 +19,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  GripVertical,
   ListTodo,
   MapPin,
   PhoneCall,
@@ -107,9 +113,35 @@ function formatCountdown(targetIso: string, nowMs: number) {
   return mins > 0 ? `${hours} sa ${mins} dk kaldı` : `${hours} sa kaldı`;
 }
 
+const DEFAULT_CARD_ORDER: DashboardCardKey[] = [
+  "meetings",
+  "tasks",
+  "notes",
+  "visits",
+];
+
+function normalizeCardOrder(raw?: DashboardCardKey[]): DashboardCardKey[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_CARD_ORDER;
+  const result: DashboardCardKey[] = [];
+  for (const key of raw) {
+    if (DEFAULT_CARD_ORDER.includes(key) && !result.includes(key)) {
+      result.push(key);
+    }
+  }
+  for (const key of DEFAULT_CARD_ORDER) {
+    if (!result.includes(key)) result.push(key);
+  }
+  return result;
+}
+
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, isLoading: isUserLoading } = useCurrentUser();
+  const { user, isLoading: isUserLoading, setUser } = useCurrentUser();
+  const [draggedCard, setDraggedCard] = useState<DashboardCardKey | null>(null);
+  const [dragOverCard, setDragOverCard] = useState<DashboardCardKey | null>(null);
+  const [localCardOrder, setLocalCardOrder] = useState<DashboardCardKey[] | null>(
+    null
+  );
   const isPureSystemAdmin = isSystemAdminRole(user?.role) && !user?.institution_id;
   const [data, setData] = useState<DashboardData | null>(null);
   const [meetingsPeriod, setMeetingsPeriod] =
@@ -459,6 +491,64 @@ export default function DashboardPage() {
     showNotesCardPref,
     showVisitsPref,
   ].filter(Boolean).length;
+  const cardOrder =
+    localCardOrder ?? normalizeCardOrder(dashPrefs.card_order);
+
+  function handleCardDrop(targetKey: DashboardCardKey) {
+    if (!draggedCard || draggedCard === targetKey) {
+      setDraggedCard(null);
+      setDragOverCard(null);
+      return;
+    }
+    const nextOrder = [...cardOrder];
+    const fromIdx = nextOrder.indexOf(draggedCard);
+    const toIdx = nextOrder.indexOf(targetKey);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    setLocalCardOrder(nextOrder);
+    setDraggedCard(null);
+    setDragOverCard(null);
+    void updateDashboardPreferences({
+      ...dashPrefs,
+      card_order: nextOrder,
+    })
+      .then((updatedUser) => setUser(updatedUser))
+      .catch(() => {
+        // Keep local order on transient save failure
+      });
+  }
+
+  function getCardDragProps(cardKey: DashboardCardKey) {
+    return {
+      draggable: true,
+      style: { order: cardOrder.indexOf(cardKey) },
+      onDragStart: () => setDraggedCard(cardKey),
+      onDragOver: (e: React.DragEvent) => {
+        e.preventDefault();
+        if (dragOverCard !== cardKey) setDragOverCard(cardKey);
+      },
+      onDragLeave: () => {
+        if (dragOverCard === cardKey) setDragOverCard(null);
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        handleCardDrop(cardKey);
+      },
+      onDragEnd: () => {
+        setDraggedCard(null);
+        setDragOverCard(null);
+      },
+    };
+  }
+
+  function getCardDragClass(cardKey: DashboardCardKey) {
+    if (draggedCard === cardKey) return "opacity-60";
+    if (dragOverCard === cardKey && draggedCard !== null) {
+      return "ring-2 ring-[#16877F] ring-offset-2 border-dashed";
+    }
+    return "";
+  }
   const hasVisibleCountdown =
     showCountdownPref && Boolean(data.next_upcoming && upcomingCountdown);
   const hasVisibleReminders =
@@ -692,13 +782,20 @@ export default function DashboardPage() {
       >
         {showMeetingsPref && (
         <Card
+          {...getCardDragProps("meetings")}
           className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
             isLiveHighlighted ? "ring-2 ring-[#16877F]/50 shadow-md" : ""
-          }`}
+          } ${getCardDragClass("meetings")}`}
         >
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
+                <span
+                  title="Sürükleyerek kart sırasını değiştirin"
+                  className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                >
+                  <GripVertical className="size-4" aria-hidden="true" />
+                </span>
                 <CardTitle className="text-base font-semibold text-slate-800">
                   {getPeriodTitle(meetingsPeriod, "Toplantı & Etkinlik")}
                 </CardTitle>
@@ -873,13 +970,20 @@ export default function DashboardPage() {
 
         {showTasksPref && (
         <Card
+          {...getCardDragProps("tasks")}
           className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
             isLiveHighlighted ? "ring-2 ring-[#16877F]/50 shadow-md" : ""
-          }`}
+          } ${getCardDragClass("tasks")}`}
         >
           <CardHeader className="space-y-3 border-b border-slate-100">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
+                <span
+                  title="Sürükleyerek kart sırasını değiştirin"
+                  className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                >
+                  <GripVertical className="size-4" aria-hidden="true" />
+                </span>
                 <CardTitle className="text-base font-semibold text-slate-800">
                   {getPeriodTitle(tasksPeriod, "Görevler")}
                 </CardTitle>
@@ -994,13 +1098,20 @@ export default function DashboardPage() {
 
         {showNotesCardPref && (
           <Card
+            {...getCardDragProps("notes")}
             className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
               isLiveHighlighted ? "ring-2 ring-amber-400/70 shadow-md" : ""
-            }`}
+            } ${getCardDragClass("notes")}`}
           >
             <CardHeader className="border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
+                  <span
+                    title="Sürükleyerek kart sırasını değiştirin"
+                    className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                  >
+                    <GripVertical className="size-4" aria-hidden="true" />
+                  </span>
                   <StickyNote
                     aria-hidden="true"
                     className="size-4 text-amber-600"
@@ -1182,13 +1293,20 @@ export default function DashboardPage() {
 
         {showVisitsPref && (
           <Card
+            {...getCardDragProps("visits")}
             className={`border border-slate-200/80 shadow-sm transition-all duration-700 ${
               isLiveHighlighted ? "ring-2 ring-indigo-400/60 shadow-md" : ""
-            }`}
+            } ${getCardDragClass("visits")}`}
           >
             <CardHeader className="border-b border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
+                  <span
+                    title="Sürükleyerek kart sırasını değiştirin"
+                    className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing"
+                  >
+                    <GripVertical className="size-4" aria-hidden="true" />
+                  </span>
                   <UserCheck
                     aria-hidden="true"
                     className="size-4 text-indigo-600"

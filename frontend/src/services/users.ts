@@ -15,6 +15,8 @@ export {
 } from "@/lib/rbac";
 import { type ApplicationRole } from "@/lib/rbac";
 
+export type DashboardCardKey = "meetings" | "tasks" | "notes" | "visits";
+
 export interface DashboardPreferences {
   show_countdown?: boolean;
   show_reminders?: boolean;
@@ -23,6 +25,7 @@ export interface DashboardPreferences {
   show_notes_card?: boolean;
   show_visits?: boolean;
   show_agenda?: boolean;
+  card_order?: DashboardCardKey[];
 }
 
 export interface CurrentUser {

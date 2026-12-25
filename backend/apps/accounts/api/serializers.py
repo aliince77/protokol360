@@ -147,6 +147,18 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
         for key in allowed_keys:
             if key in value:
                 cleaned[key] = bool(value[key])
+        if "card_order" in value:
+            raw_order = value.get("card_order")
+            default_cards = ["meetings", "tasks", "notes", "visits"]
+            if isinstance(raw_order, list):
+                valid_order = []
+                for item in raw_order:
+                    if item in default_cards and item not in valid_order:
+                        valid_order.append(item)
+                for item in default_cards:
+                    if item not in valid_order:
+                        valid_order.append(item)
+                cleaned["card_order"] = valid_order
         return cleaned
 
     def validate_first_name(self, value):
