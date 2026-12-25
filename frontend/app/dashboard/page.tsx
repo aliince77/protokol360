@@ -688,23 +688,23 @@ export default function DashboardPage() {
     >
       <div className="space-y-6">
         {showPinBarPref && (
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs">
+          <div className="rounded-2xl border border-indigo-300/80 bg-gradient-to-r from-indigo-50/90 via-violet-50/40 to-white p-3.5 shadow-sm dark:border-indigo-700/50 dark:from-indigo-950/45 dark:to-slate-900">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex size-6 items-center justify-center rounded-lg bg-[#16877F]/12 text-[#16877F]">
+                <span className="inline-flex size-6 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
                   <Pin className="size-3.5" aria-hidden="true" />
                 </span>
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                <span className="text-xs font-bold uppercase tracking-wide text-indigo-800">
                   Sabitlenenler ({pinnedItems.length})
                 </span>
-                <span className="hidden text-[11px] text-slate-400 sm:inline">
+                <span className="hidden text-[11px] text-indigo-700/80 sm:inline">
                   • Siz kaldırıncaya kadar burada kalır, sürükleyerek sıralayın
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPinModalOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-semibold text-[#16877F] transition-colors hover:bg-teal-100"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700"
               >
                 <Plus className="size-3" />
                 Sabitle
@@ -1174,13 +1174,16 @@ export default function DashboardPage() {
                     </>
                   );
                   return (
-                    <li key={meeting.id} className="even:bg-slate-50/60">
+                    <li
+                      key={meeting.id}
+                      className="flex items-center gap-1 pr-3 even:bg-slate-50/60"
+                    >
                       {isManager ? (
                         <button
                           type="button"
                           onClick={() => void openEditMeetingModal(meeting.id)}
                           title="Düzenlemek için tıklayın"
-                          className={`group flex w-full cursor-pointer items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
+                          className={`group flex min-w-0 flex-1 cursor-pointer items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
                             isCompletedItem ? "bg-emerald-50/35 opacity-85" : ""
                           }`}
                         >
@@ -1189,12 +1192,36 @@ export default function DashboardPage() {
                       ) : (
                         <Link
                           href="/meetings"
-                          className={`group flex items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
+                          className={`group flex min-w-0 flex-1 items-center gap-4 px-6 py-3.5 transition-colors hover:bg-slate-50/80 ${
                             isCompletedItem ? "bg-emerald-50/35 opacity-85" : ""
                           }`}
                         >
                           {rowBody}
                         </Link>
+                      )}
+                      {showPinBarPref && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addPinnedItem({
+                              kind: "meeting",
+                              source_id: meeting.id,
+                              title: meeting.title,
+                              subtitle: new Date(
+                                meeting.start_time
+                              ).toLocaleTimeString("tr-TR", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              }),
+                              link: "/meetings",
+                            })
+                          }
+                          title="Üst Sabitlenenler şeridine ekle"
+                          aria-label="Üst Sabitlenenler şeridine ekle"
+                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        >
+                          <Pin className="size-3.5" aria-hidden="true" />
+                        </button>
                       )}
                     </li>
                   );
@@ -1311,23 +1338,45 @@ export default function DashboardPage() {
                     </>
                   );
                   return (
-                    <li key={task.id} className="even:bg-slate-50/60">
+                    <li
+                      key={task.id}
+                      className="flex items-center gap-1 pr-3 even:bg-slate-50/60"
+                    >
                       {isManager ? (
                         <button
                           type="button"
                           onClick={() => void openEditTaskModal(task.id)}
                           title="Düzenlemek için tıklayın"
-                          className="group flex w-full cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
+                          className="group flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
                         >
                           {taskBody}
                         </button>
                       ) : (
                         <Link
                           href="/tasks"
-                          className="group flex items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
+                          className="group flex min-w-0 flex-1 items-center justify-between gap-4 px-6 py-4 transition-colors hover:bg-slate-50/80"
                         >
                           {taskBody}
                         </Link>
+                      )}
+                      {showPinBarPref && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addPinnedItem({
+                              kind: "task",
+                              source_id: task.id,
+                              title: task.title,
+                              subtitle: task.assigned_to_name ?? "",
+                              link: "/tasks",
+                            })
+                          }
+                          title="Üst Sabitlenenler şeridine ekle"
+                          aria-label="Üst Sabitlenenler şeridine ekle"
+                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        >
+                          <Pin className="size-3.5" aria-hidden="true" />
+                        </button>
                       )}
                     </li>
                   );
@@ -1607,10 +1656,13 @@ export default function DashboardPage() {
               data.upcoming_visits_list.length > 0 ? (
                 <ul className="max-h-[460px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden pr-1">
                   {data.upcoming_visits_list.map((visit) => (
-                    <li key={visit.id} className="even:bg-slate-50/60">
+                    <li
+                      key={visit.id}
+                      className="flex items-center gap-1 pr-1 even:bg-slate-50/60"
+                    >
                       <Link
                         href="/visits"
-                        className="group flex items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-slate-50/80"
+                        className="group flex min-w-0 flex-1 items-center justify-between gap-3 px-2 py-3 transition-colors hover:bg-slate-50/80"
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1650,6 +1702,25 @@ export default function DashboardPage() {
                           className="size-4 shrink-0 text-slate-300"
                         />
                       </Link>
+                      {showPinBarPref && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addPinnedItem({
+                              kind: "visit",
+                              source_id: visit.id,
+                              title: visit.visitor_name,
+                              subtitle: `${visit.direction_label} • ${new Date(`${visit.visit_date}T00:00:00`).toLocaleDateString("tr-TR")}${visit.visit_time ? ` ${visit.visit_time}` : ""}`,
+                              link: "/visits",
+                            })
+                          }
+                          title="Üst Sabitlenenler şeridine ekle"
+                          aria-label="Üst Sabitlenenler şeridine ekle"
+                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        >
+                          <Pin className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -1869,8 +1940,8 @@ export default function DashboardPage() {
       />
 
       <Dialog open={isPinModalOpen} onOpenChange={setIsPinModalOpen}>
-        <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-lg">
+          <DialogHeader className="min-w-0">
             <DialogTitle className="flex items-center gap-2">
               <Pin className="size-4 text-[#16877F]" />
               Sabitlenenler Çubuğuna Ekle
@@ -1881,14 +1952,14 @@ export default function DashboardPage() {
             </DialogDescription>
           </DialogHeader>
           <form
-            className="space-y-3"
+            className="min-w-0 w-full space-y-3 overflow-x-hidden"
             onSubmit={(e) => handleCreateCustomPin(e)}
           >
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <span className="block text-xs font-medium text-slate-700">
                 Tür
               </span>
-              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+              <div className="flex flex-wrap gap-1.5">
                 {(
                   [
                     { id: "custom", label: "Sabit" },
@@ -1936,13 +2007,16 @@ export default function DashboardPage() {
             </label>
 
             {(data.today_meetings_list.length > 0 ||
+              data.pending_tasks_list.length > 0 ||
               (data.official_notes_list &&
-                data.official_notes_list.length > 0)) && (
-              <div className="space-y-1.5 border-t border-slate-100 pt-2.5">
+                data.official_notes_list.length > 0) ||
+              (data.upcoming_visits_list &&
+                data.upcoming_visits_list.length > 0)) && (
+              <div className="min-w-0 space-y-1.5 border-t border-slate-100 pt-2.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Mevcut Kayıtlardan Hızlı Sabitle
                 </p>
-                <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+                <div className="flex max-h-32 min-w-0 w-full flex-wrap gap-1.5 overflow-x-hidden overflow-y-auto">
                   {data.today_meetings_list.slice(0, 6).map((m) => (
                     <button
                       key={`pin-m-${m.id}`}
@@ -1963,6 +2037,26 @@ export default function DashboardPage() {
                       <span className="truncate">{m.title}</span>
                     </button>
                   ))}
+                  {data.pending_tasks_list.slice(0, 6).map((t) => (
+                    <button
+                      key={`pin-t-${t.id}`}
+                      type="button"
+                      onClick={() => {
+                        addPinnedItem({
+                          kind: "task",
+                          source_id: t.id,
+                          title: t.title,
+                          subtitle: t.assigned_to_name ?? "",
+                          link: "/tasks",
+                        });
+                        setIsPinModalOpen(false);
+                      }}
+                      className="inline-flex max-w-full cursor-pointer items-center gap-1 truncate rounded-full border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-100"
+                    >
+                      <Plus className="size-3 shrink-0" />
+                      <span className="truncate">{t.title}</span>
+                    </button>
+                  ))}
                   {(data.official_notes_list ?? []).slice(0, 6).map((n) => (
                     <button
                       key={`pin-n-${n.id}`}
@@ -1981,6 +2075,26 @@ export default function DashboardPage() {
                     >
                       <Plus className="size-3 shrink-0" />
                       <span className="truncate">{n.title}</span>
+                    </button>
+                  ))}
+                  {(data.upcoming_visits_list ?? []).slice(0, 6).map((v) => (
+                    <button
+                      key={`pin-v-${v.id}`}
+                      type="button"
+                      onClick={() => {
+                        addPinnedItem({
+                          kind: "visit",
+                          source_id: v.id,
+                          title: v.visitor_name,
+                          subtitle: `${v.direction_label} • ${new Date(`${v.visit_date}T00:00:00`).toLocaleDateString("tr-TR")}`,
+                          link: "/visits",
+                        });
+                        setIsPinModalOpen(false);
+                      }}
+                      className="inline-flex max-w-full cursor-pointer items-center gap-1 truncate rounded-full border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-medium text-indigo-800 hover:bg-indigo-100"
+                    >
+                      <Plus className="size-3 shrink-0" />
+                      <span className="truncate">{v.visitor_name}</span>
                     </button>
                   ))}
                 </div>
