@@ -139,6 +139,8 @@ export default function DashboardPage() {
   const { user, isLoading: isUserLoading, setUser } = useCurrentUser();
   const [draggedCard, setDraggedCard] = useState<DashboardCardKey | null>(null);
   const [dragOverCard, setDragOverCard] = useState<DashboardCardKey | null>(null);
+  const [justDroppedCard, setJustDroppedCard] =
+    useState<DashboardCardKey | null>(null);
   const [localCardOrder, setLocalCardOrder] = useState<DashboardCardKey[] | null>(
     null
   );
@@ -186,6 +188,14 @@ export default function DashboardPage() {
 
   const isManager = canManageOperationsRole(user?.role);
   const canManageReminders = Boolean(user);
+
+  useEffect(() => {
+    if (!justDroppedCard) return;
+    const timer = window.setTimeout(() => {
+      setJustDroppedCard(null);
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [justDroppedCard]);
 
   useEffect(() => {
     const initialTimer = window.setTimeout(() => {
@@ -494,21 +504,10 @@ export default function DashboardPage() {
   const cardOrder =
     localCardOrder ?? normalizeCardOrder(dashPrefs.card_order);
 
-  function handleCardDrop(targetKey: DashboardCardKey) {
-    if (!draggedCard || draggedCard === targetKey) {
-      setDraggedCard(null);
-      setDragOverCard(null);
-      return;
+  function persistCardOrder(nextOrder: DashboardCardKey[], settledKey?: DashboardCardKey | null) {
+    if (settledKey) {
+      setJustDroppedCard(settledKey);
     }
-    const nextOrder = [...cardOrder];
-    const fromIdx = nextOrder.indexOf(draggedCard);
-    const toIdx = nextOrder.indexOf(targetKey);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const [moved] = nextOrder.splice(fromIdx, 1);
-    nextOrder.splice(toIdx, 0, moved);
-    setLocalCardOrder(nextOrder);
-    setDraggedCard(null);
-    setDragOverCard(null);
     void updateDashboardPreferences({
       ...dashPrefs,
       card_order: nextOrder,
@@ -519,14 +518,49 @@ export default function DashboardPage() {
       });
   }
 
+  function handleCardDragEnter(targetKey: DashboardCardKey) {
+    if (!draggedCard || draggedCard === targetKey) return;
+    if (dragOverCard !== targetKey) setDragOverCard(targetKey);
+    const nextOrder = [...cardOrder];
+    const fromIdx = nextOrder.indexOf(draggedCard);
+    const toIdx = nextOrder.indexOf(targetKey);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    const [moved] = nextOrder.splice(fromIdx, 1);
+    nextOrder.splice(toIdx, 0, moved);
+    setLocalCardOrder(nextOrder);
+  }
+
+  function handleCardDrop(targetKey: DashboardCardKey) {
+    const movedKey = draggedCard;
+    setDraggedCard(null);
+    setDragOverCard(null);
+    if (!movedKey) return;
+    if (movedKey !== targetKey) {
+      const nextOrder = [...cardOrder];
+      const fromIdx = nextOrder.indexOf(movedKey);
+      const toIdx = nextOrder.indexOf(targetKey);
+      if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+        const [moved] = nextOrder.splice(fromIdx, 1);
+        nextOrder.splice(toIdx, 0, moved);
+        setLocalCardOrder(nextOrder);
+        persistCardOrder(nextOrder, movedKey);
+        return;
+      }
+    }
+    persistCardOrder(cardOrder, movedKey);
+  }
+
   function getCardDragProps(cardKey: DashboardCardKey) {
     return {
       draggable: true,
       style: { order: cardOrder.indexOf(cardKey) },
-      onDragStart: () => setDraggedCard(cardKey),
+      onDragStart: (e: React.DragEvent) => {
+        e.dataTransfer.effectAllowed = "move";
+        setDraggedCard(cardKey);
+      },
       onDragOver: (e: React.DragEvent) => {
         e.preventDefault();
-        if (dragOverCard !== cardKey) setDragOverCard(cardKey);
+        handleCardDragEnter(cardKey);
       },
       onDragLeave: () => {
         if (dragOverCard === cardKey) setDragOverCard(null);
@@ -536,18 +570,27 @@ export default function DashboardPage() {
         handleCardDrop(cardKey);
       },
       onDragEnd: () => {
+        const settled = draggedCard;
         setDraggedCard(null);
         setDragOverCard(null);
+        if (settled) {
+          persistCardOrder(cardOrder, settled);
+        }
       },
     };
   }
 
   function getCardDragClass(cardKey: DashboardCardKey) {
-    if (draggedCard === cardKey) return "opacity-60";
-    if (dragOverCard === cardKey && draggedCard !== null) {
-      return "ring-2 ring-[#16877F] ring-offset-2 border-dashed";
+    if (draggedCard === cardKey) {
+      return "scale-[0.98] opacity-55 shadow-inner ring-2 ring-[#16877F]/50";
     }
-    return "";
+    if (dragOverCard === cardKey && draggedCard !== null) {
+      return "-translate-y-1 scale-[1.012] shadow-lg ring-2 ring-[#16877F] ring-offset-2";
+    }
+    if (justDroppedCard === cardKey) {
+      return "animate-card-settle ring-2 ring-[#16877F]/50 shadow-md";
+    }
+    return "transition-all duration-300 ease-out";
   }
   const hasVisibleCountdown =
     showCountdownPref && Boolean(data.next_upcoming && upcomingCountdown);

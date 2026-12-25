@@ -428,3 +428,19 @@ html.dark textarea {
     font-size: 16px;
   }
 }
+
+@keyframes card-settle {
+  0% {
+    transform: scale(0.97);
+  }
+  55% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-card-settle {
+  animation: card-settle 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
