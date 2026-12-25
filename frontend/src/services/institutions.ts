@@ -2,6 +2,15 @@ import { api } from "./api";
 import { downloadReportBlob, type ExportFormat } from "./auditlogs";
 import type { PaginatedResponse } from "@/lib/pagination";
 
+export type InstitutionUsageStatus = "active" | "low" | "inactive";
+
+export interface InstitutionUsageSummary {
+  active_users: number;
+  records_count: number;
+  last_activity_at: string | null;
+  status: InstitutionUsageStatus;
+}
+
 export interface Institution {
   id: number;
   name: string;
@@ -25,6 +34,9 @@ export interface Institution {
   sysadmin_phone: string;
   sysadmin_email: string;
   email_warnings?: string[];
+  allow_public_reference?: boolean;
+  last_outreach_at?: string | null;
+  usage_summary?: InstitutionUsageSummary | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -61,6 +73,8 @@ export async function getInstitutionsPage(params?: {
   search?: string;
   is_active?: boolean;
   institution_type?: ApplicantType;
+  exclude_individual?: boolean;
+  usage_status?: InstitutionUsageStatus;
 }): Promise<PaginatedResponse<Institution>> {
   const response = await api.get<PaginatedResponse<Institution>>(
     "/institutions/",
@@ -89,6 +103,32 @@ export async function updateInstitution(
 
 export async function deactivateInstitution(id: number): Promise<void> {
   await api.delete(`/institutions/${id}/`);
+}
+
+export interface InstitutionOutreachPayload {
+  subject: string;
+  message: string;
+  send_email?: boolean;
+  send_notification?: boolean;
+}
+
+export interface InstitutionOutreachResponse {
+  ok: boolean;
+  last_outreach_at: string;
+  emailed_count: number;
+  notified_count: number;
+  recipient_emails: string[];
+}
+
+export async function sendInstitutionOutreach(
+  id: number,
+  payload: InstitutionOutreachPayload
+): Promise<InstitutionOutreachResponse> {
+  const response = await api.post<InstitutionOutreachResponse>(
+    `/institutions/${id}/send-outreach/`,
+    payload
+  );
+  return response.data;
 }
 
 export async function downloadInstitutionsReport(

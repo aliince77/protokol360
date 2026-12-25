@@ -3,7 +3,7 @@
 import axios from "axios";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, Download, FileSpreadsheet, Megaphone, Pencil, Plus, Printer, Search } from "lucide-react";
+import { Building2, Download, FileSpreadsheet, Mail, Megaphone, Pencil, Plus, Printer, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { InstitutionFormDialog } from "@/components/institutions/institution-form-dialog";
+import { InstitutionOutreachDialog } from "@/components/institutions/institution-outreach-dialog";
 import { InstitutionRequestsPanel } from "@/components/institutions/institution-requests-panel";
 import {
   InstitutionStatsCards,
@@ -46,6 +47,7 @@ import {
   type ApplicantType,
   type Institution,
   type InstitutionPayload,
+  type InstitutionUsageStatus,
 } from "@/services/institutions";
 
 type ActiveFilter = "all" | "active" | "inactive";
@@ -62,6 +64,9 @@ export default function InstitutionsPage() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<ActiveFilter>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | ApplicantType>("all");
+  const [usageFilter, setUsageFilter] = useState<"all" | InstitutionUsageStatus>("all");
+  const [excludeIndividual, setExcludeIndividual] = useState(false);
+  const [outreachInstitution, setOutreachInstitution] = useState<Institution | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -103,10 +108,12 @@ export default function InstitutionsPage() {
       is_active:
         activeFilter === "all" ? undefined : activeFilter === "active",
       institution_type: typeFilter === "all" ? undefined : typeFilter,
+      exclude_individual: excludeIndividual || undefined,
+      usage_status: usageFilter === "all" ? undefined : usageFilter,
     });
     setInstitutions(res.results);
     setTotalCount(res.count);
-  }, [page, search, activeFilter, typeFilter]);
+  }, [page, search, activeFilter, typeFilter, excludeIndividual, usageFilter]);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -121,6 +128,8 @@ export default function InstitutionsPage() {
       is_active:
         activeFilter === "all" ? undefined : activeFilter === "active",
       institution_type: typeFilter === "all" ? undefined : typeFilter,
+      exclude_individual: excludeIndividual || undefined,
+      usage_status: usageFilter === "all" ? undefined : usageFilter,
     })
       .then((res) => {
         if (!isMounted) return;
@@ -144,7 +153,7 @@ export default function InstitutionsPage() {
     return () => {
       isMounted = false;
     };
-  }, [page, search, activeFilter, typeFilter, router]);
+  }, [page, search, activeFilter, typeFilter, excludeIndividual, usageFilter, router]);
 
   function openCreate() {
     setEditingInstitution(null);
@@ -476,13 +485,19 @@ export default function InstitutionsPage() {
                   Toplam {totalCount.toLocaleString("tr-TR")} kurum
                 </CardDescription>
               </div>
-              {(search || activeFilter !== "all" || typeFilter !== "all") && (
+              {(search ||
+                activeFilter !== "all" ||
+                typeFilter !== "all" ||
+                usageFilter !== "all" ||
+                excludeIndividual) && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch("");
                     setActiveFilter("all");
                     setTypeFilter("all");
+                    setUsageFilter("all");
+                    setExcludeIndividual(false);
                     setPage(1);
                   }}
                   className="cursor-pointer rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition-colors hover:border-teal-300 hover:text-teal-700"
@@ -523,6 +538,43 @@ export default function InstitutionsPage() {
                   <option value="company">Özel Kuruluş</option>
                   <option value="individual">Kişisel / Bireysel</option>
                 </select>
+
+                {isSystemAdmin && (
+                  <>
+                    <select
+                      aria-label="Kullanım durumu filtresi"
+                      value={usageFilter}
+                      onChange={(e) => {
+                        setUsageFilter(
+                          e.target.value as "all" | InstitutionUsageStatus
+                        );
+                        setPage(1);
+                      }}
+                      className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus-visible:border-[#16877F]"
+                    >
+                      <option value="all">Kullanım: Tümü</option>
+                      <option value="active">Aktif Kullananlar</option>
+                      <option value="low">Seyrek / Yeni</option>
+                      <option value="inactive">Hiç Kullanmayanlar</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExcludeIndividual((prev) => !prev);
+                        setPage(1);
+                      }}
+                      aria-pressed={excludeIndividual}
+                      className={`h-11 cursor-pointer rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                        excludeIndividual
+                          ? "border-[#16877F] bg-teal-50 text-[#0F5E58]"
+                          : "border-slate-200 bg-white text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      Bireysel Hariç
+                    </button>
+                  </>
+                )}
 
                 <div className="inline-flex h-11 items-center rounded-xl border border-slate-200 bg-white p-1 text-xs">
                 {(
@@ -582,6 +634,7 @@ export default function InstitutionsPage() {
                   <TableHead>Telefon</TableHead>
                   <TableHead>E-posta</TableHead>
                   <TableHead>Durum</TableHead>
+                  {isSystemAdmin && <TableHead>Kullanım Özeti</TableHead>}
                   {isSystemAdmin && (
                     <TableHead className="px-6 text-right">İşlemler</TableHead>
                   )}
@@ -617,8 +670,61 @@ export default function InstitutionsPage() {
                       </span>
                     </TableCell>
                     {isSystemAdmin && (
+                      <TableCell>
+                        {item.usage_summary ? (
+                          <div className="space-y-1">
+                            <span
+                              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                item.usage_summary.status === "active"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : item.usage_summary.status === "low"
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-rose-50 text-rose-700"
+                              }`}
+                            >
+                              {item.usage_summary.status === "active"
+                                ? "Aktif Kullanıyor"
+                                : item.usage_summary.status === "low"
+                                  ? "Seyrek / Yeni"
+                                  : "Hiç Kullanmıyor"}
+                            </span>
+                            <p className="text-[11px] text-slate-500">
+                              {item.usage_summary.active_users} kullanıcı •{" "}
+                              {item.usage_summary.records_count} kayıt
+                              {item.usage_summary.last_activity_at
+                                ? ` • Son: ${new Date(
+                                    item.usage_summary.last_activity_at
+                                  ).toLocaleDateString("tr-TR")}`
+                                : " • Giriş yok"}
+                            </p>
+                            {item.last_outreach_at && (
+                              <p className="text-[11px] font-medium text-teal-700">
+                                Destek iletildi:{" "}
+                                {new Date(item.last_outreach_at).toLocaleDateString(
+                                  "tr-TR"
+                                )}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </TableCell>
+                    )}
+                    {isSystemAdmin && (
                       <TableCell className="px-6 text-right">
                         <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={updatingId === item.id}
+                            onClick={() => setOutreachInstitution(item)}
+                            title="Destek İletişimi Gönder"
+                            aria-label={`${item.name} için destek iletişimi gönder`}
+                            className="text-[#16877F] hover:bg-teal-50 hover:text-[#0F5E58]"
+                          >
+                            <Mail className="size-4" />
+                          </Button>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -707,6 +813,18 @@ export default function InstitutionsPage() {
         open={isAnnouncementOpen}
         onOpenChange={setIsAnnouncementOpen}
         institutions={institutions}
+      />
+
+      <InstitutionOutreachDialog
+        institution={outreachInstitution}
+        onClose={() => setOutreachInstitution(null)}
+        onSent={(res) => {
+          setStatusMessage(
+            `Destek mesajı gönderildi (${res.emailed_count} e-posta, ${res.notified_count} bildirim).`,
+            "success"
+          );
+          void refreshInstitutions();
+        }}
       />
     </div>
   );

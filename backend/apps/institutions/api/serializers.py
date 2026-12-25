@@ -10,6 +10,8 @@ from django.core.files.base import ContentFile
 from django.core.mail import send_mail
 from django.core.validators import URLValidator
 from django.db import transaction
+from datetime import timedelta
+from django.utils import timezone
 from rest_framework import serializers
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ from apps.accounts.rbac import (
     INSTITUTION_SYSTEM_ADMIN,
     assign_application_role,
     get_application_role,
+    is_system_admin,
 )
 from apps.institutions.models import (
     Institution,
@@ -106,6 +109,7 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "address",
             "logo",
             "allow_public_reference",
+            "last_outreach_at",
             "manager_first_name",
             "manager_last_name",
             "manager_title",
@@ -122,7 +126,7 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("created_at", "updated_at")
+        read_only_fields = ("created_at", "updated_at", "last_outreach_at")
 
     def validate_logo(self, value):
         if value:
@@ -159,6 +163,33 @@ class InstitutionSerializer(serializers.ModelSerializer):
         email_warnings = getattr(self, "_email_warnings", None)
         if email_warnings:
             data["email_warnings"] = list(email_warnings)
+
+        request = self.context.get("request")
+        if (
+            request is not None
+            and is_system_admin(request.user)
+            and hasattr(instance, "active_users_count")
+        ):
+            last_activity = getattr(instance, "effective_last_activity", None)
+            records_count = int(getattr(instance, "records_count", 0) or 0)
+            now = timezone.now()
+            seven_days_ago = now - timedelta(days=7)
+            thirty_days_ago = now - timedelta(days=30)
+            if last_activity and last_activity >= seven_days_ago and records_count > 0:
+                usage_status = "active"
+            elif last_activity and last_activity >= thirty_days_ago:
+                usage_status = "low"
+            else:
+                usage_status = "inactive"
+            data["usage_summary"] = {
+                "active_users": int(getattr(instance, "active_users_count", 0) or 0),
+                "records_count": records_count,
+                "last_activity_at": last_activity.isoformat() if last_activity else None,
+                "status": usage_status,
+            }
+        else:
+            data["usage_summary"] = None
+
         return data
 
     def validate(self, attrs):

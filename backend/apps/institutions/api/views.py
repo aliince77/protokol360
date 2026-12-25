@@ -1,9 +1,11 @@
+from datetime import timedelta
 import logging
 
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Avg, Count, Prefetch, Q
+from django.db.models import Avg, Count, F, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
 from rest_framework.decorators import action
@@ -45,8 +47,13 @@ from apps.institutions.models import (
     PlatformReview,
     SupportFeedback,
 )
+from apps.contacts.models import Contact
+from apps.meetings.models import Meeting
 from apps.notifications.models import Notification
 from apps.notifications.push import send_web_push_to_users
+from apps.official_notes.models import OfficialNote
+from apps.tasks.models import Task
+from apps.visits.models import Visit
 
 logger = logging.getLogger(__name__)
 
@@ -172,11 +179,206 @@ class InstitutionViewSet(viewsets.ModelViewSet):
         if institution_type_param in {"institution", "company", "individual"}:
             queryset = queryset.filter(institution_type=institution_type_param)
 
+        exclude_individual = (
+            self.request.query_params.get("exclude_individual") or ""
+        ).strip().lower()
+        if exclude_individual in {"true", "1"}:
+            queryset = queryset.exclude(institution_type="individual")
+
+        if is_system_admin(self.request.user):
+            queryset = queryset.annotate(
+                active_users_count=Count(
+                    "users", filter=Q(users__is_active=True), distinct=True
+                ),
+                effective_last_activity=Coalesce(
+                    Max("users__last_seen_at"),
+                    Max("users__last_login"),
+                ),
+                meetings_count=Coalesce(
+                    Subquery(
+                        Meeting.objects.filter(institution_id=OuterRef("pk"))
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
+                ),
+                tasks_count=Coalesce(
+                    Subquery(
+                        Task.objects.filter(institution_id=OuterRef("pk"))
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
+                ),
+                notes_count=Coalesce(
+                    Subquery(
+                        OfficialNote.objects.filter(institution_id=OuterRef("pk"))
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
+                ),
+                visits_count=Coalesce(
+                    Subquery(
+                        Visit.objects.filter(institution_id=OuterRef("pk"))
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
+                ),
+                contacts_count=Coalesce(
+                    Subquery(
+                        Contact.objects.filter(institution_id=OuterRef("pk"))
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
+                ),
+                records_count=(
+                    F("meetings_count")
+                    + F("tasks_count")
+                    + F("notes_count")
+                    + F("visits_count")
+                    + F("contacts_count")
+                ),
+            )
+
+            usage_status_param = (
+                self.request.query_params.get("usage_status") or ""
+            ).strip()
+            now = timezone.now()
+            seven_days_ago = now - timedelta(days=7)
+            thirty_days_ago = now - timedelta(days=30)
+            if usage_status_param == "active":
+                queryset = queryset.filter(
+                    effective_last_activity__gte=seven_days_ago,
+                    records_count__gt=0,
+                )
+            elif usage_status_param == "low":
+                queryset = queryset.filter(
+                    effective_last_activity__gte=thirty_days_ago,
+                ).exclude(
+                    effective_last_activity__gte=seven_days_ago,
+                    records_count__gt=0,
+                )
+            elif usage_status_param == "inactive":
+                queryset = queryset.filter(
+                    Q(effective_last_activity__isnull=True)
+                    | Q(effective_last_activity__lt=thirty_days_ago)
+                )
+
         return queryset
 
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="send-outreach",
+        permission_classes=[IsApplicationUser, CanManageInstitutions],
+    )
+    def send_outreach(self, request, pk=None):
+        institution = self.get_object()
+        subject = (request.data.get("subject") or "").strip()
+        message = (request.data.get("message") or "").strip()
+        send_email_flag = bool(request.data.get("send_email", True))
+        send_notification_flag = bool(request.data.get("send_notification", True))
+
+        if not subject:
+            raise ValidationError({"subject": "Konu başlığı zorunludur."})
+        if not message:
+            raise ValidationError({"message": "Mesaj içeriği zorunludur."})
+
+        admin_users = list(
+            User.objects.filter(
+                institution=institution,
+                is_active=True,
+                groups__name__in=[INSTITUTION_ADMIN, INSTITUTION_SYSTEM_ADMIN],
+            ).distinct()
+        )
+        recipient_emails = list(
+            dict.fromkeys(
+                [u.email.strip() for u in admin_users if (u.email or "").strip()]
+            )
+        )
+        if not recipient_emails and (institution.email or "").strip():
+            recipient_emails = [institution.email.strip()]
+
+        emailed_count = 0
+        if send_email_flag and recipient_emails:
+            try:
+                send_protokol360_email(
+                    subject=f"Protokol360 Destek: {subject}",
+                    recipient_list=recipient_emails,
+                    body_text=(
+                        f"{message}\n\n"
+                        f"Kurum: {institution.name}\n"
+                        f"Platform: {PUBLIC_SITE_URL}\n"
+                        "Destek için bu e-postayı yanıtlayabilir veya uygulama içi Yardım & Kılavuz bölümünü inceleyebilirsiniz."
+                    ),
+                    heading=subject,
+                    intro=message,
+                    cta_label="Protokol360'a Git",
+                    cta_url=f"{PUBLIC_SITE_URL}/help",
+                )
+                emailed_count = len(recipient_emails)
+            except Exception:
+                logger.exception(
+                    "Failed to send outreach email to institution %s",
+                    institution.id,
+                )
+
+        notified_count = 0
+        if send_notification_flag and admin_users:
+            notifications = [
+                Notification(
+                    institution=institution,
+                    user=u,
+                    title=subject[:180],
+                    message=message[:500],
+                    link="/help",
+                )
+                for u in admin_users
+            ]
+            Notification.objects.bulk_create(notifications)
+            notified_count = len(notifications)
+            try:
+                send_web_push_to_users(
+                    [u.id for u in admin_users],
+                    title=subject[:100],
+                    body=message[:180],
+                    url="/help",
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to send outreach web push for institution %s",
+                    institution.id,
+                )
+
+        institution.last_outreach_at = timezone.now()
+        institution.save(update_fields=["last_outreach_at", "updated_at"])
+        return Response(
+            {
+                "ok": True,
+                "last_outreach_at": institution.last_outreach_at,
+                "emailed_count": emailed_count,
+                "notified_count": notified_count,
+                "recipient_emails": recipient_emails,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=False, methods=["get"], url_path="stats")
     def stats(self, request):

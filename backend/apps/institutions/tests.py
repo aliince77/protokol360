@@ -216,6 +216,45 @@ class InstitutionApiTests(APITestCase):
         ref_ids = [item["id"] for item in pub_after.data["reference_institutions"]]
         self.assertEqual(ref_ids, [self.institution_a.id])
 
+    def test_system_admin_usage_summary_and_outreach(self):
+        # Non-system-admin cannot send outreach
+        self.client.force_authenticate(user=self.institution_admin)
+        forbidden = self.client.post(
+            f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
+            {"subject": "Destek", "message": "Yardımcı olabilir miyiz?"},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # System admin sees usage_summary and can filter inactive institutions
+        self.client.force_authenticate(user=self.system_admin)
+        list_res = self.client.get(
+            "/api/v1/institutions/?exclude_individual=true&usage_status=inactive"
+        )
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(list_res.data["count"], 1)
+        first_inst = list_res.data["results"][0]
+        self.assertIn("usage_summary", first_inst)
+        self.assertEqual(first_inst["usage_summary"]["status"], "inactive")
+
+        # System admin sends outreach message
+        mail.outbox.clear()
+        outreach_res = self.client.post(
+            f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
+            {
+                "subject": "Kurulum Desteği",
+                "message": "Merhaba, kurulumda yardıma ihtiyacınız olursa yazabilirsiniz.",
+                "send_email": True,
+                "send_notification": True,
+            },
+            format="json",
+        )
+        self.assertEqual(outreach_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(outreach_res.data["ok"])
+        self.assertIsNotNone(outreach_res.data["last_outreach_at"])
+        self.assertGreaterEqual(outreach_res.data["notified_count"], 1)
+        self.assertEqual(len(mail.outbox), 1)
+
         self.institution_a.refresh_from_db()
         with Image.open(self.institution_a.logo.path) as saved_img:
             self.assertLessEqual(saved_img.width, 256)
@@ -501,3 +540,42 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(pub_after.status_code, status.HTTP_200_OK)
         ref_ids = [item["id"] for item in pub_after.data["reference_institutions"]]
         self.assertEqual(ref_ids, [self.institution_a.id])
+
+    def test_system_admin_usage_summary_and_outreach(self):
+        # Non-system-admin cannot send outreach
+        self.client.force_authenticate(user=self.institution_admin)
+        forbidden = self.client.post(
+            f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
+            {"subject": "Destek", "message": "Yardımcı olabilir miyiz?"},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # System admin sees usage_summary and can filter inactive institutions
+        self.client.force_authenticate(user=self.system_admin)
+        list_res = self.client.get(
+            "/api/v1/institutions/?exclude_individual=true&usage_status=inactive"
+        )
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(list_res.data["count"], 1)
+        first_inst = list_res.data["results"][0]
+        self.assertIn("usage_summary", first_inst)
+        self.assertEqual(first_inst["usage_summary"]["status"], "inactive")
+
+        # System admin sends outreach message
+        mail.outbox.clear()
+        outreach_res = self.client.post(
+            f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
+            {
+                "subject": "Kurulum Desteği",
+                "message": "Merhaba, kurulumda yardıma ihtiyacınız olursa yazabilirsiniz.",
+                "send_email": True,
+                "send_notification": True,
+            },
+            format="json",
+        )
+        self.assertEqual(outreach_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(outreach_res.data["ok"])
+        self.assertIsNotNone(outreach_res.data["last_outreach_at"])
+        self.assertGreaterEqual(outreach_res.data["notified_count"], 1)
+        self.assertEqual(len(mail.outbox), 1)
