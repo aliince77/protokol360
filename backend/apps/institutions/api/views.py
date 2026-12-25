@@ -60,7 +60,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
     ordering = ["name"]
 
     def get_permissions(self):
-        if self.action == "my_logo":
+        if self.action in {"my_logo", "my_reference_permission"}:
             return [IsApplicationUser()]
         if self.request.method in SAFE_METHODS:
             return [IsApplicationUser()]

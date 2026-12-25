@@ -153,7 +153,9 @@ export default function SettingsPage() {
       setSuccessMessage(msg);
       setStatusMessage(msg, "success");
     } catch (error) {
-      setErrorMessage(extractError(error, "Referans izni güncellenemedi."));
+      const errMsg = extractError(error, "Referans izni güncellenemedi.");
+      setErrorMessage(errMsg);
+      setStatusMessage(errMsg, "error");
     } finally {
       setIsSavingReferencePermission(false);
     }

@@ -196,7 +196,19 @@ export default function DashboardPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isLiveHighlighted, setIsLiveHighlighted] = useState(false);
+  const [pinToast, setPinToast] = useState<{
+    message: string;
+    variant: "pinned" | "unpinned";
+  } | null>(null);
   const liveHighlightTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!pinToast) return;
+    const timer = window.setTimeout(() => {
+      setPinToast(null);
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [pinToast]);
 
   const isManager = canManageOperationsRole(user?.role);
   const canManageReminders = Boolean(user);
@@ -524,23 +536,51 @@ export default function DashboardPage() {
       });
   }
 
-  function addPinnedItem(item: Omit<PinnedDashboardItem, "id">) {
-    const duplicate = pinnedItems.some(
+  function findPinnedItem(
+    kind: PinnedItemKind,
+    sourceId: number | null | undefined,
+    title: string
+  ): PinnedDashboardItem | undefined {
+    return pinnedItems.find(
       (p) =>
-        p.kind === item.kind &&
-        ((item.source_id && p.source_id === item.source_id) ||
-          p.title.toLowerCase() === item.title.toLowerCase())
+        p.kind === kind &&
+        ((sourceId && p.source_id === sourceId) ||
+          p.title.toLowerCase() === title.toLowerCase())
     );
+  }
+
+  function addPinnedItem(item: Omit<PinnedDashboardItem, "id">) {
+    const duplicate = findPinnedItem(item.kind, item.source_id, item.title);
     if (duplicate) return;
     const newItem: PinnedDashboardItem = {
       ...item,
       id: `${item.kind}-${item.source_id ?? `${pinnedItems.length + 1}-${nowMs ?? 0}`}`,
     };
     persistPinnedItems([newItem, ...pinnedItems].slice(0, 30));
+    setPinToast({
+      message: `"${item.title}" sabitlenenlere eklendi`,
+      variant: "pinned",
+    });
   }
 
   function removePinnedItem(pinId: string) {
+    const removed = pinnedItems.find((p) => p.id === pinId);
     persistPinnedItems(pinnedItems.filter((p) => p.id !== pinId));
+    if (removed) {
+      setPinToast({
+        message: `"${removed.title}" sabitlenenlerden kaldırıldı`,
+        variant: "unpinned",
+      });
+    }
+  }
+
+  function togglePinnedItem(item: Omit<PinnedDashboardItem, "id">) {
+    const existing = findPinnedItem(item.kind, item.source_id, item.title);
+    if (existing) {
+      removePinnedItem(existing.id);
+      return;
+    }
+    addPinnedItem(item);
   }
 
   function handlePinSwap(targetId: string) {
@@ -1199,30 +1239,51 @@ export default function DashboardPage() {
                           {rowBody}
                         </Link>
                       )}
-                      {showPinBarPref && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addPinnedItem({
-                              kind: "meeting",
-                              source_id: meeting.id,
-                              title: meeting.title,
-                              subtitle: new Date(
-                                meeting.start_time
-                              ).toLocaleTimeString("tr-TR", {
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              }),
-                              link: "/meetings",
-                            })
-                          }
-                          title="Üst Sabitlenenler şeridine ekle"
-                          aria-label="Üst Sabitlenenler şeridine ekle"
-                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                        >
-                          <Pin className="size-3.5" aria-hidden="true" />
-                        </button>
-                      )}
+                      {showPinBarPref && (() => {
+                        const isPinned = Boolean(
+                          findPinnedItem("meeting", meeting.id, meeting.title)
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              togglePinnedItem({
+                                kind: "meeting",
+                                source_id: meeting.id,
+                                title: meeting.title,
+                                subtitle: new Date(
+                                  meeting.start_time
+                                ).toLocaleTimeString("tr-TR", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                }),
+                                link: "/meetings",
+                              })
+                            }
+                            title={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-label={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-pressed={isPinned}
+                            className={`shrink-0 cursor-pointer rounded-full p-1.5 transition-all ${
+                              isPinned
+                                ? "bg-[#16877F] text-white shadow-xs ring-2 ring-[#16877F]/25 hover:bg-rose-600 hover:ring-rose-500/25"
+                                : "text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                            }`}
+                          >
+                            <Pin
+                              className={`size-3.5 ${isPinned ? "fill-current" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      })()}
                     </li>
                   );
                 })}
@@ -1359,25 +1420,46 @@ export default function DashboardPage() {
                           {taskBody}
                         </Link>
                       )}
-                      {showPinBarPref && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addPinnedItem({
-                              kind: "task",
-                              source_id: task.id,
-                              title: task.title,
-                              subtitle: task.assigned_to_name ?? "",
-                              link: "/tasks",
-                            })
-                          }
-                          title="Üst Sabitlenenler şeridine ekle"
-                          aria-label="Üst Sabitlenenler şeridine ekle"
-                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                        >
-                          <Pin className="size-3.5" aria-hidden="true" />
-                        </button>
-                      )}
+                      {showPinBarPref && (() => {
+                        const isPinned = Boolean(
+                          findPinnedItem("task", task.id, task.title)
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              togglePinnedItem({
+                                kind: "task",
+                                source_id: task.id,
+                                title: task.title,
+                                subtitle: task.assigned_to_name ?? "",
+                                link: "/tasks",
+                              })
+                            }
+                            title={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-label={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-pressed={isPinned}
+                            className={`shrink-0 cursor-pointer rounded-full p-1.5 transition-all ${
+                              isPinned
+                                ? "bg-[#16877F] text-white shadow-xs ring-2 ring-[#16877F]/25 hover:bg-rose-600 hover:ring-rose-500/25"
+                                : "text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                            }`}
+                          >
+                            <Pin
+                              className={`size-3.5 ${isPinned ? "fill-current" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      })()}
                     </li>
                   );
                 })}
@@ -1539,23 +1621,46 @@ export default function DashboardPage() {
 
                           {canManageReminders && (
                             <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  addPinnedItem({
-                                    kind: "note",
-                                    source_id: note.id,
-                                    title: note.title,
-                                    subtitle: note.content || "",
-                                    link: "/official-notes",
-                                  })
-                                }
-                                title="Üst Sabitlenenler şeridine ekle"
-                                aria-label="Üst Sabitlenenler şeridine ekle"
-                                className="inline-flex size-7 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-amber-800 transition-colors hover:bg-amber-100"
-                              >
-                                <Pin className="size-3.5" aria-hidden="true" />
-                              </button>
+                              {(() => {
+                                const isPinned = Boolean(
+                                  findPinnedItem("note", note.id, note.title)
+                                );
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      togglePinnedItem({
+                                        kind: "note",
+                                        source_id: note.id,
+                                        title: note.title,
+                                        subtitle: note.content || "",
+                                        link: "/official-notes",
+                                      })
+                                    }
+                                    title={
+                                      isPinned
+                                        ? "Sabitlendi • Kaldırmak için tıklayın"
+                                        : "Üst Sabitlenenler şeridine ekle"
+                                    }
+                                    aria-label={
+                                      isPinned
+                                        ? "Sabitlendi • Kaldırmak için tıklayın"
+                                        : "Üst Sabitlenenler şeridine ekle"
+                                    }
+                                    aria-pressed={isPinned}
+                                    className={`inline-flex size-7 items-center justify-center rounded-full border transition-all ${
+                                      isPinned
+                                        ? "border-[#16877F] bg-[#16877F] text-white shadow-xs ring-2 ring-[#16877F]/25 hover:border-rose-600 hover:bg-rose-600"
+                                        : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                    }`}
+                                  >
+                                    <Pin
+                                      className={`size-3.5 ${isPinned ? "fill-current" : ""}`}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                );
+                              })()}
                               {isManager && (
                                 <button
                                   type="button"
@@ -1702,25 +1807,46 @@ export default function DashboardPage() {
                           className="size-4 shrink-0 text-slate-300"
                         />
                       </Link>
-                      {showPinBarPref && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            addPinnedItem({
-                              kind: "visit",
-                              source_id: visit.id,
-                              title: visit.visitor_name,
-                              subtitle: `${visit.direction_label} • ${new Date(`${visit.visit_date}T00:00:00`).toLocaleDateString("tr-TR")}${visit.visit_time ? ` ${visit.visit_time}` : ""}`,
-                              link: "/visits",
-                            })
-                          }
-                          title="Üst Sabitlenenler şeridine ekle"
-                          aria-label="Üst Sabitlenenler şeridine ekle"
-                          className="shrink-0 cursor-pointer rounded-full p-1.5 text-slate-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                        >
-                          <Pin className="size-3.5" aria-hidden="true" />
-                        </button>
-                      )}
+                      {showPinBarPref && (() => {
+                        const isPinned = Boolean(
+                          findPinnedItem("visit", visit.id, visit.visitor_name)
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              togglePinnedItem({
+                                kind: "visit",
+                                source_id: visit.id,
+                                title: visit.visitor_name,
+                                subtitle: `${visit.direction_label} • ${new Date(`${visit.visit_date}T00:00:00`).toLocaleDateString("tr-TR")}${visit.visit_time ? ` ${visit.visit_time}` : ""}`,
+                                link: "/visits",
+                              })
+                            }
+                            title={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-label={
+                              isPinned
+                                ? "Sabitlendi • Kaldırmak için tıklayın"
+                                : "Üst Sabitlenenler şeridine ekle"
+                            }
+                            aria-pressed={isPinned}
+                            className={`shrink-0 cursor-pointer rounded-full p-1.5 transition-all ${
+                              isPinned
+                                ? "bg-[#16877F] text-white shadow-xs ring-2 ring-[#16877F]/25 hover:bg-rose-600 hover:ring-rose-500/25"
+                                : "text-slate-400 hover:bg-indigo-50 hover:text-indigo-600"
+                            }`}
+                          >
+                            <Pin
+                              className={`size-3.5 ${isPinned ? "fill-current" : ""}`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                        );
+                      })()}
                     </li>
                   ))}
                 </ul>
@@ -2149,6 +2275,28 @@ export default function DashboardPage() {
         }}
         onSubmit={handleSaveTaskEdit}
       />
+
+      {pinToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg transition-all animate-in fade-in slide-in-from-bottom-2 ${
+            pinToast.variant === "pinned"
+              ? "border-[#16877F]/30 bg-[#10243A] text-white"
+              : "border-slate-200 bg-white text-slate-700"
+          }`}
+        >
+          <Pin
+            className={`size-3.5 shrink-0 ${
+              pinToast.variant === "pinned"
+                ? "fill-current text-teal-300"
+                : "text-slate-400"
+            }`}
+            aria-hidden="true"
+          />
+          <span>{pinToast.message}</span>
+        </div>
+      )}
     </div>
   );
 }
