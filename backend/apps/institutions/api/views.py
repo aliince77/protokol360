@@ -4,7 +4,7 @@ import logging
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
-from django.db.models import Avg, Count, F, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Avg, Count, DateTimeField, F, IntegerField, Max, OuterRef, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import filters, mixins, status, viewsets
@@ -187,12 +187,31 @@ class InstitutionViewSet(viewsets.ModelViewSet):
 
         if is_system_admin(self.request.user):
             queryset = queryset.annotate(
-                active_users_count=Count(
-                    "users", filter=Q(users__is_active=True), distinct=True
+                active_users_count=Coalesce(
+                    Subquery(
+                        User.objects.filter(
+                            institution_id=OuterRef("pk"), is_active=True
+                        )
+                        .values("institution_id")
+                        .annotate(c=Count("id"))
+                        .values("c")[:1],
+                        output_field=IntegerField(),
+                    ),
+                    0,
                 ),
-                effective_last_activity=Coalesce(
-                    Max("users__last_seen_at"),
-                    Max("users__last_login"),
+                last_seen_max=Subquery(
+                    User.objects.filter(institution_id=OuterRef("pk"))
+                    .values("institution_id")
+                    .annotate(m=Max("last_seen_at"))
+                    .values("m")[:1],
+                    output_field=DateTimeField(),
+                ),
+                last_login_max=Subquery(
+                    User.objects.filter(institution_id=OuterRef("pk"))
+                    .values("institution_id")
+                    .annotate(m=Max("last_login"))
+                    .values("m")[:1],
+                    output_field=DateTimeField(),
                 ),
                 meetings_count=Coalesce(
                     Subquery(
@@ -244,6 +263,8 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                     ),
                     0,
                 ),
+            ).annotate(
+                effective_last_activity=Coalesce("last_seen_max", "last_login_max"),
                 records_count=(
                     F("meetings_count")
                     + F("tasks_count")
