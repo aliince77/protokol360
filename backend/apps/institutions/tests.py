@@ -178,6 +178,44 @@ class InstitutionApiTests(APITestCase):
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[1].to)
 
+    def test_institution_reference_permission_controls_public_showcase(self):
+        # By default, institutions are not listed in public showcase references
+        self.client.force_authenticate(user=None)
+        pub_before = self.client.get("/api/v1/institutions/public-showcase/")
+        self.assertEqual(pub_before.status_code, status.HTTP_200_OK)
+        self.assertEqual(pub_before.data["reference_institutions"], [])
+
+        # Viewer cannot change institution reference permission
+        self.client.force_authenticate(user=self.viewer)
+        forbidden = self.client.patch(
+            "/api/v1/institutions/my-reference-permission/",
+            {"allow_public_reference": True},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Institution admin can enable reference permission
+        self.client.force_authenticate(user=self.institution_admin)
+        enable_res = self.client.patch(
+            "/api/v1/institutions/my-reference-permission/",
+            {"allow_public_reference": True},
+            format="json",
+        )
+        self.assertEqual(enable_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(enable_res.data["allow_public_reference"])
+
+        # /accounts/me/ reflects the updated flag
+        me_res = self.client.get("/api/v1/accounts/me/")
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(me_res.data["institution_allow_public_reference"])
+
+        # Public showcase now includes only the permitted institution
+        self.client.force_authenticate(user=None)
+        pub_after = self.client.get("/api/v1/institutions/public-showcase/")
+        self.assertEqual(pub_after.status_code, status.HTTP_200_OK)
+        ref_ids = [item["id"] for item in pub_after.data["reference_institutions"]]
+        self.assertEqual(ref_ids, [self.institution_a.id])
+
         self.institution_a.refresh_from_db()
         with Image.open(self.institution_a.logo.path) as saved_img:
             self.assertLessEqual(saved_img.width, 256)
@@ -425,3 +463,41 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(len(mail.outbox), 2)
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[0].to)
         self.assertIn("murat.ozdemir@example.gov.tr", mail.outbox[1].to)
+
+    def test_institution_reference_permission_controls_public_showcase(self):
+        # By default, institutions are not listed in public showcase references
+        self.client.force_authenticate(user=None)
+        pub_before = self.client.get("/api/v1/institutions/public-showcase/")
+        self.assertEqual(pub_before.status_code, status.HTTP_200_OK)
+        self.assertEqual(pub_before.data["reference_institutions"], [])
+
+        # Viewer cannot change institution reference permission
+        self.client.force_authenticate(user=self.viewer)
+        forbidden = self.client.patch(
+            "/api/v1/institutions/my-reference-permission/",
+            {"allow_public_reference": True},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        # Institution admin can enable reference permission
+        self.client.force_authenticate(user=self.institution_admin)
+        enable_res = self.client.patch(
+            "/api/v1/institutions/my-reference-permission/",
+            {"allow_public_reference": True},
+            format="json",
+        )
+        self.assertEqual(enable_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(enable_res.data["allow_public_reference"])
+
+        # /accounts/me/ reflects the updated flag
+        me_res = self.client.get("/api/v1/accounts/me/")
+        self.assertEqual(me_res.status_code, status.HTTP_200_OK)
+        self.assertTrue(me_res.data["institution_allow_public_reference"])
+
+        # Public showcase now includes only the permitted institution
+        self.client.force_authenticate(user=None)
+        pub_after = self.client.get("/api/v1/institutions/public-showcase/")
+        self.assertEqual(pub_after.status_code, status.HTTP_200_OK)
+        ref_ids = [item["id"] for item in pub_after.data["reference_institutions"]]
+        self.assertEqual(ref_ids, [self.institution_a.id])

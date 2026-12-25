@@ -23,6 +23,7 @@ class Institution(models.Model):
     website = models.CharField(max_length=255, blank=True)
     address = models.TextField(blank=True)
     logo = models.ImageField(upload_to="institutions/", blank=True, null=True)
+    allow_public_reference = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True, db_index=True)

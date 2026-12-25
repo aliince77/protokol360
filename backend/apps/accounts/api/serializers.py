@@ -48,6 +48,7 @@ class UserSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
     institution_logo = serializers.SerializerMethodField()
+    institution_allow_public_reference = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -61,6 +62,7 @@ class UserSerializer(serializers.ModelSerializer):
             "institution_id",
             "institution_name",
             "institution_logo",
+            "institution_allow_public_reference",
             "title",
             "department",
             "office_location",
@@ -102,6 +104,11 @@ class UserSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         url = user.institution.logo.url
         return request.build_absolute_uri(url) if request is not None else url
+
+    def get_institution_allow_public_reference(self, user):
+        if not user.institution:
+            return False
+        return bool(user.institution.allow_public_reference)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -282,6 +289,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
     institution_logo = serializers.SerializerMethodField()
+    institution_allow_public_reference = serializers.SerializerMethodField()
     groups = serializers.SlugRelatedField(
         many=True,
         read_only=True,
@@ -312,6 +320,7 @@ class UserManagementSerializer(serializers.ModelSerializer):
             "institution",
             "institution_name",
             "institution_logo",
+            "institution_allow_public_reference",
             "role",
             "role_assignment",
             "groups",
@@ -347,6 +356,11 @@ class UserManagementSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         url = user.institution.logo.url
         return request.build_absolute_uri(url) if request is not None else url
+
+    def get_institution_allow_public_reference(self, user):
+        if not user.institution:
+            return False
+        return bool(user.institution.allow_public_reference)
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

@@ -105,6 +105,7 @@ class InstitutionSerializer(serializers.ModelSerializer):
             "website",
             "address",
             "logo",
+            "allow_public_reference",
             "manager_first_name",
             "manager_last_name",
             "manager_title",

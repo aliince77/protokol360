@@ -3,7 +3,7 @@
 import axios from "axios";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Building2, Check, Copy, ImagePlus, KeyRound, LayoutGrid, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { Building2, Check, Copy, Globe, ImagePlus, KeyRound, LayoutGrid, Mail, Palette, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { useCurrentUser } from "@/components/layout/current-user-context";
 import { useStatusBar } from "@/components/layout/status-context";
 import { useTheme } from "@/components/layout/theme-context";
@@ -26,6 +26,7 @@ import {
   setupTotp,
   updateDashboardPreferences,
   updateEmailOtpPreference,
+  updateInstitutionReferencePermission,
   uploadInstitutionLogo,
   canManageUsersRole,
   type DashboardPreferences,
@@ -59,6 +60,7 @@ export default function SettingsPage() {
   const [disablePassword, setDisablePassword] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isSavingReferencePermission, setIsSavingReferencePermission] = useState(false);
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [isSavingDashboardPrefs, setIsSavingDashboardPrefs] = useState(false);
 
@@ -130,6 +132,30 @@ export default function SettingsPage() {
       setErrorMessage(extractError(error, "Kurum logosu kaldırılamadı."));
     } finally {
       setIsUploadingLogo(false);
+    }
+  }
+
+  async function handleToggleReferencePermission() {
+    if (!user) return;
+    const nextValue = !user.institution_allow_public_reference;
+    setErrorMessage("");
+    setSuccessMessage("");
+    setIsSavingReferencePermission(true);
+    try {
+      const res = await updateInstitutionReferencePermission(nextValue);
+      setUser({
+        ...user,
+        institution_allow_public_reference: res.allow_public_reference,
+      });
+      const msg = res.allow_public_reference
+        ? "Kurumunuz protokol360.com referans listesinde yayınlanmak üzere onaylandı."
+        : "Kurumunuz protokol360.com referans listesinden kaldırıldı.";
+      setSuccessMessage(msg);
+      setStatusMessage(msg, "success");
+    } catch (error) {
+      setErrorMessage(extractError(error, "Referans izni güncellenemedi."));
+    } finally {
+      setIsSavingReferencePermission(false);
     }
   }
 
@@ -726,6 +752,58 @@ export default function SettingsPage() {
                   </Button>
                 )}
               </div>
+            </div>
+          </CardHeader>
+        </Card>
+      )}
+
+      {canManageInstitutionLogo && (
+        <Card>
+          <CardHeader>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex size-12 items-center justify-center rounded-xl border border-slate-200 bg-teal-50/70 text-[#16877F]">
+                  <Globe className="size-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-base">
+                      protokol360.com Referans İzni
+                    </CardTitle>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        user?.institution_allow_public_reference
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {user?.institution_allow_public_reference
+                        ? "Sitede Yayınlanıyor"
+                        : "Yayınlanmıyor"}
+                    </span>
+                  </div>
+                  <CardDescription className="mt-1">
+                    Onay vermeniz halinde kurum adınız ({user?.institution_name})
+                    protokol360.com ana sayfasındaki “Referans Kurumlarımız”
+                    bölümünde yayınlanır.
+                  </CardDescription>
+                </div>
+              </div>
+
+              <label className="flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100/70">
+                <input
+                  type="checkbox"
+                  checked={Boolean(user?.institution_allow_public_reference)}
+                  disabled={isSavingReferencePermission}
+                  onChange={() => void handleToggleReferencePermission()}
+                  className="size-4 shrink-0 accent-[#16877F]"
+                />
+                <span>
+                  {isSavingReferencePermission
+                    ? "Kaydediliyor..."
+                    : "Referans olarak yayınla"}
+                </span>
+              </label>
             </div>
           </CardHeader>
         </Card>

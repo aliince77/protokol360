@@ -112,6 +112,38 @@ class InstitutionViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
+    @action(
+        detail=False,
+        methods=["patch"],
+        url_path="my-reference-permission",
+    )
+    def my_reference_permission(self, request):
+        user = request.user
+        role = get_application_role(user)
+        if not is_system_admin(user) and role not in {
+            INSTITUTION_ADMIN,
+            INSTITUTION_SYSTEM_ADMIN,
+        }:
+            raise PermissionDenied(
+                "Kurum referans iznini yalnızca kurum yöneticisi güncelleyebilir."
+            )
+        if not user.institution_id:
+            raise ValidationError({"detail": "Kullanıcıya atanmış kurum bulunamadı."})
+
+        raw_value = request.data.get("allow_public_reference")
+        if not isinstance(raw_value, bool):
+            raise ValidationError(
+                {"allow_public_reference": "Geçerli bir izin değeri (true/false) gönderin."}
+            )
+
+        institution = user.institution
+        institution.allow_public_reference = raw_value
+        institution.save(update_fields=["allow_public_reference", "updated_at"])
+        return Response(
+            {"allow_public_reference": institution.allow_public_reference},
+            status=status.HTTP_200_OK,
+        )
+
     def get_queryset(self):
         queryset = super().get_queryset().prefetch_related(
             Prefetch(
@@ -527,7 +559,7 @@ class PublicShowcaseAPIView(APIView):
             review_count=Count("id"),
         )
         reference_institutions = list(
-            Institution.objects.filter(is_active=True)
+            Institution.objects.filter(is_active=True, allow_public_reference=True)
             .exclude(institution_type="individual")
             .order_by("name")
             .values("id", "name", "short_name", "institution_type")[:12]

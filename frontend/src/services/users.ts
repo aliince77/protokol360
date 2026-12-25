@@ -50,6 +50,7 @@ export interface CurrentUser {
   institution_id: number | null;
   institution_name: string | null;
   institution_logo?: string | null;
+  institution_allow_public_reference?: boolean;
   title: string;
   department: string;
   office_location: string;
@@ -137,6 +138,16 @@ export async function deleteInstitutionLogo(): Promise<{
 }> {
   const response = await api.delete<{ institution_logo: string | null }>(
     "/institutions/my-logo/"
+  );
+  return response.data;
+}
+
+export async function updateInstitutionReferencePermission(
+  allowPublicReference: boolean
+): Promise<{ allow_public_reference: boolean }> {
+  const response = await api.patch<{ allow_public_reference: boolean }>(
+    "/institutions/my-reference-permission/",
+    { allow_public_reference: allowPublicReference }
   );
   return response.data;
 }
