@@ -74,6 +74,9 @@ export default function LandingPage() {
             <a href="#basvuru" className="hover:text-[#10243A]">
               Üyelik Başvurusu
             </a>
+            <Link href="/guide" className="hover:text-[#10243A]">
+              Kullanım Kılavuzu
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
@@ -246,6 +249,10 @@ export default function LandingPage() {
             Kurumsal Yönetim Platformu
           </p>
           <p>
+            <Link href="/guide" className="mr-3 text-slate-600 hover:text-[#10243A] hover:underline">
+              Kullanım Kılavuzu
+            </Link>
+            •{" "}
             Sistemia Yazılım Teknolojileri •{" "}
             <a
               href="mailto:destek@sistemia.com.tr"

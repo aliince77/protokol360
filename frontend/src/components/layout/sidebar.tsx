@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BarChart3,
+  BookOpen,
   Building2,
   CalendarDays,
   ClipboardList,
@@ -128,6 +129,13 @@ export const navigation: NavigationItem[] = [
     href: "/settings",
     section: "Sistem",
     icon: Settings,
+    disabled: false,
+  },
+  {
+    title: "Yardım & Kılavuz",
+    href: "/help",
+    section: "Sistem",
+    icon: BookOpen,
     disabled: false,
   },
 ];
