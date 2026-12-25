@@ -118,8 +118,8 @@ function ConvertNoteForm({
           await toggleOfficialNoteResolve(
             note.id,
             targetType === "visit_incoming"
-              ? "Gelen misafir kaydına dönüştürüldü"
-              : "Yapılan ziyaret kaydına dönüştürüldü"
+              ? "Misafir kaydına dönüştürüldü"
+              : "Ziyaret kaydına dönüştürüldü"
           );
         }
 
@@ -251,7 +251,7 @@ function ConvertNoteForm({
         >
           <ArrowDownLeft className="size-4 shrink-0 text-[#16877F]" />
           <div>
-            <span className="block text-xs font-bold">Gelen Misafir</span>
+            <span className="block text-xs font-bold">Misafir</span>
             <span className="block text-[11px] opacity-80">Makama ziyaret</span>
           </div>
         </button>
@@ -270,7 +270,7 @@ function ConvertNoteForm({
         >
           <ArrowUpRight className="size-4 shrink-0 text-indigo-600" />
           <div>
-            <span className="block text-xs font-bold">Yapılan Ziyaret</span>
+            <span className="block text-xs font-bold">Ziyaret</span>
             <span className="block text-[11px] opacity-80">Dış ziyaret</span>
           </div>
         </button>
@@ -469,9 +469,9 @@ function ConvertNoteForm({
             : targetType === "event"
               ? "Etkinliğe Çevir"
               : targetType === "visit_incoming"
-                ? "Gelen Misafire Çevir"
+                ? "Misafire Çevir"
                 : targetType === "visit_outgoing"
-                  ? "Yapılan Ziyarete Çevir"
+                  ? "Ziyarete Çevir"
                   : "Toplantıya Çevir"}
         </Button>
       </DialogFooter>
