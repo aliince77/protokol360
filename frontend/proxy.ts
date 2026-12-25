@@ -1,16 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const LOGIN_PATHS = ["/login", "/auth/login"];
+const PUBLIC_PATHS = ["/", "/guide"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLoginPath = LOGIN_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`)
   );
-  const isLandingPath = pathname === "/";
+  const isPublicPath = PUBLIC_PATHS.some(
+    (path) => pathname === path || (path !== "/" && pathname.startsWith(`${path}/`))
+  );
   const accessToken = request.cookies.get("access")?.value;
 
-  if (!accessToken && !isLoginPath && !isLandingPath) {
+  if (!accessToken && !isLoginPath && !isPublicPath) {
     const loginUrl = new URL("/auth/login", request.url);
     return NextResponse.redirect(loginUrl);
   }
