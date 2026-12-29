@@ -8,9 +8,8 @@ from apps.accounts.models import User
 from apps.accounts.rbac import (
     INSTITUTION_ADMIN,
     INSTITUTION_SYSTEM_ADMIN,
-    MANAGER,
+    PERSONNEL,
     PRIVATE_SECRETARY,
-    STAFF,
     VIEWER,
     assign_application_role,
 )
@@ -120,7 +119,7 @@ class Command(BaseCommand):
                 "office_location": "Suite 1810",
                 "mobile_phone": "+1 415 555 0104",
                 "extension_number": "104",
-                "role": MANAGER,
+                "role": PRIVATE_SECRETARY,
             },
             {
                 "email": "ryan.cole@northstar-demo.local",
@@ -131,7 +130,7 @@ class Command(BaseCommand):
                 "office_location": "Suite 1812",
                 "mobile_phone": "+1 415 555 0105",
                 "extension_number": "105",
-                "role": STAFF,
+                "role": PERSONNEL,
             },
             {
                 "email": "sophia.chen@northstar-demo.local",
