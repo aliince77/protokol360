@@ -9,7 +9,7 @@
 # Protokol360 — Multi-Tenant Executive & Protocol Management SaaS
 
 > **Enterprise-grade operations platform for executive offices, public institutions, municipalities, and leadership teams.**  
-> Live Production: **[protokol360.com](https://protokol360.com)**
+> Live Production: **[protokol360.com](https://protokol360.com)** &nbsp;|&nbsp; 📄 **[Read the Full English Case Study →](docs/CASE_STUDY_EN.md)**
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-6.1-092E20?logo=django&logoColor=white)
