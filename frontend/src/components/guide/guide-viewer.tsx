@@ -9,6 +9,8 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  X,
+  ZoomIn,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,6 +32,10 @@ export function GuideViewer({
   subtitle?: string;
 }) {
   const [search, setSearch] = useState("");
+  const [lightboxImage, setLightboxImage] = useState<{
+    path: string;
+    caption?: string;
+  } | null>(null);
 
   const filteredSections = useMemo(() => {
     const q = search.trim().toLocaleLowerCase("tr-TR");
@@ -161,21 +167,52 @@ export function GuideViewer({
                 </CardHeader>
 
                 <CardContent className="space-y-4 pt-4">
-                  {sec.imagePath && (
-                    <figure className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={sec.imagePath}
-                        alt={sec.imageCaption || sec.title}
-                        className="max-h-[420px] w-full object-contain"
-                      />
-                      {sec.imageCaption && (
-                        <figcaption className="border-t border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
-                          {sec.imageCaption}
-                        </figcaption>
-                      )}
-                    </figure>
-                  )}
+                  {(() => {
+                    const sectionImages =
+                      sec.images && sec.images.length > 0
+                        ? sec.images
+                        : sec.imagePath
+                          ? [{ path: sec.imagePath, caption: sec.imageCaption }]
+                          : [];
+                    if (sectionImages.length === 0) return null;
+                    return (
+                      <div
+                        className={`grid gap-3 ${
+                          sectionImages.length > 1 ? "sm:grid-cols-2" : ""
+                        }`}
+                      >
+                        {sectionImages.map((img, idx) => (
+                          <figure
+                            key={`${sec.id}-img-${idx}`}
+                            className="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setLightboxImage(img)}
+                              className="relative block w-full cursor-zoom-in overflow-hidden bg-slate-100/60"
+                              title="Büyütmek için tıklayın"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={img.path}
+                                alt={img.caption || sec.title}
+                                className="max-h-[340px] w-full object-contain transition-transform duration-200 group-hover:scale-[1.01]"
+                              />
+                              <span className="absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-lg bg-slate-900/75 px-2 py-1 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                <ZoomIn className="size-3" />
+                                Büyüt
+                              </span>
+                            </button>
+                            {img.caption && (
+                              <figcaption className="border-t border-slate-200 bg-white px-3 py-2 text-xs text-slate-500">
+                                {img.caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   <div className="space-y-2">
                     <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -218,6 +255,40 @@ export function GuideViewer({
           )}
         </div>
       </div>
+
+      {lightboxImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-2xl border border-slate-700 bg-white shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxImage(null)}
+              aria-label="Kapat"
+              className="absolute top-3 right-3 z-10 inline-flex size-9 cursor-pointer items-center justify-center rounded-full bg-slate-900/80 text-white transition hover:bg-slate-900"
+            >
+              <X className="size-4" />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxImage.path}
+              alt={lightboxImage.caption || "Ekran görüntüsü"}
+              className="max-h-[80vh] w-auto max-w-full object-contain bg-slate-100"
+            />
+            {lightboxImage.caption && (
+              <p className="border-t border-slate-200 bg-white px-4 py-2.5 text-center text-xs font-medium text-slate-700">
+                {lightboxImage.caption}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

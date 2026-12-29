@@ -1,3 +1,8 @@
+export interface GuideImage {
+  path: string;
+  caption?: string;
+}
+
 export interface GuideSection {
   id: string;
   badge: string;
@@ -7,15 +12,15 @@ export interface GuideSection {
   steps: string[];
   tips: string[];
   /**
-   * İleride `frontend/public/guide/` altına sentetik ekran görüntüsü eklendiğinde
-   * buraya örn. `/guide/dashboard.png` yazmanız yeterlidir.
+   * `frontend/public/guide/` altındaki ekran görüntüsü yolları.
    */
   imagePath?: string;
   imageCaption?: string;
+  images?: GuideImage[];
 }
 
-export const GUIDE_LAST_UPDATED = "25 Aralık 2026";
-export const GUIDE_VERSION = "v1.4";
+export const GUIDE_LAST_UPDATED = "29 Aralık 2026";
+export const GUIDE_VERSION = "v1.5";
 
 export const GUIDE_SECTIONS: GuideSection[] = [
   {
@@ -42,6 +47,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       "Her kurumun verisi yalnızca kendi kurum kullanıcılarına görünür; kurumlar arası veri geçişi kapalıdır.",
       "Kullanıcı hesapları silinmek yerine güvenli şekilde pasife alınır; böylece geçmiş işlem ve denetim kayıtları korunur.",
     ],
+    images: [
+      { path: "/guide/Users.png", caption: "Kurum içi kullanıcı listesi ve rol dağılımı" },
+      { path: "/guide/User_options.png", caption: "Kullanıcı yetkilendirme ve hesap seçenekleri" },
+      { path: "/guide/Reports.png", caption: "Yetkili roller için denetim ve analiz raporları" },
+    ],
   },
   {
     id: "yonetim-merkezi",
@@ -60,6 +70,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       "Üst barda anlık dijital saat ve gün bilgisi her zaman görünür.",
       "Kartlardaki herhangi bir toplantı, görev veya not başlığına tıklayarak doğrudan düzenleme penceresini açabilirsiniz.",
     ],
+    images: [
+      { path: "/guide/Main_DashBoard_1.png", caption: "Yönetim Merkezi — Pin Bar, geri sayım ve ana modül kartları" },
+      { path: "/guide/Main_DashBoard_2.png", caption: "Yönetim Merkezi — Sürükle-bırak kart düzeni ve alt modüller" },
+    ],
   },
   {
     id: "ajanda",
@@ -75,6 +89,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       "Takvim noktaları türe göre ayrılır: Turkuaz (Toplantı/Etkinlik), Kehribar (Not/Hatırlatma), Gri (Görev), Mor/İndigo (Ziyaret/Misafir).",
+    ],
+    images: [
+      { path: "/guide/Agenda.png", caption: "Canlı Ajanda takvimi ve hızlı kayıt ekleme" },
     ],
   },
   {
@@ -94,6 +111,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       "Yeni toplantı veya etkinlik eklendiğinde kurumdaki diğer aktif kullanıcılara zil bildirimi ve Web Push gider.",
       "Toplantı başlamadan son 60 dakika içinde yaklaşan toplantı hatırlatma bildirimi otomatik üretilir.",
     ],
+    images: [
+      { path: "/guide/Meetings-Events.png", caption: "Toplantı & Etkinlik listesi ve katılımcı yönetimi" },
+    ],
   },
   {
     id: "ziyaret-misafir",
@@ -110,6 +130,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       "Not ve Hatırlatmalar üzerindeki 'Çevir' butonunu kullanarak bir notu doğrudan Gelen Misafir veya Yapılan Ziyaret kaydına da dönüştürebilirsiniz.",
+    ],
+    images: [
+      { path: "/guide/Vizits_Guests.png", caption: "Gelen Misafir ve Yapılan Ziyaret takip ekranı" },
     ],
   },
   {
@@ -128,6 +151,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     tips: [
       "Ana sayfadaki 'Notlar ve Hatırlatmalar' kartında başlıklar tam genişlikte 2 satıra kadar okunur ve her satır hafif renk tonlarıyla ayrılır.",
     ],
+    images: [
+      { path: "/guide/Notes-Reminders.png", caption: "Notlar, acil hatırlatmalar ve tek tıkla programa dönüştürme" },
+    ],
   },
   {
     id: "gorev-ve-mesaj",
@@ -145,6 +171,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     tips: [
       "Mesajlaşma ekranı Koyu Modda göz yormayan koyu yeşil/lacivert sohbet temasıyla uyumludur.",
     ],
+    images: [
+      { path: "/guide/Tasks.png", caption: "Görev atama, öncelik ve yüzde ilerleme takibi" },
+      { path: "/guide/Messaging_in_Corp.png", caption: "Kurum içi anlık mesajlaşma ve hazır şablonlar" },
+    ],
   },
   {
     id: "rehber-ve-aramalar",
@@ -160,6 +190,10 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       "Veri güvenliği gereği rehberin toplu Excel/CSV/Yazdır dışa aktarımı yalnızca yetkili yöneticilere açıktır ve her dışa aktarım Denetim Kayıtlarına (AuditLog) işlenir.",
+    ],
+    images: [
+      { path: "/guide/Contacts.png", caption: "Kurumsal Rehber, kategori ve Excel/CSV aktarımı" },
+      { path: "/guide/Calls.png", caption: "Arama trafiği ve geri aranacaklar listesi" },
     ],
   },
   {
@@ -178,6 +212,9 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     tips: [
       "Mobilde internet geçici olarak kopsa veya telefon uykudan uyansa bile oturumunuz gereksiz yere kapatılmaz.",
     ],
+    images: [
+      { path: "/guide/Push_Notifications.png", caption: "Canlı bildirim menüsü ve Web Push izin yönetimi" },
+    ],
   },
   {
     id: "guvenlik-tema-destek",
@@ -193,6 +230,13 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
     tips: [
       "Sistem Yöneticisi gönderdiğiniz istek/hata bildirimlerine yanıt yazdığında yanıt doğrudan zil bildirimi ve Web Push olarak size ulaşır.",
+    ],
+    images: [
+      { path: "/guide/Settings_1.png", caption: "Ayarlar — Tema, Ana Sayfa Modül Tercihleri ve Kart Sıralama" },
+      { path: "/guide/Settings_2.png", caption: "Ayarlar — 2FA Güvenlik, Kurum Logosu ve Referans İzni" },
+      { path: "/guide/User_Profile.png", caption: "Kullanıcı profil bilgileri ve güncelleme ekranı" },
+      { path: "/guide/Comments_Claims_Points.png", caption: "Değerlendirme, puanlama ve ekran görüntülü destek bildirimi" },
+      { path: "/guide/Help_App_Guide.png", caption: "Uygulama içi Yardım & Kullanım Kılavuzu" },
     ],
   },
 ];
