@@ -324,10 +324,10 @@ class Command(BaseCommand):
 
         Notification.objects.bulk_create(
             [
-                Notification(institution=institution, user=admin_user, title="Upcoming Meeting (15:00)", message="Apex Cloud Partnership Review — Conference Room 2", link="/meetings"),
-                Notification(institution=institution, user=admin_user, title="Task Progress Updated (75%)", message="Finalize Q4 Enterprise SLA Package updated by Claire Bennett", link="/tasks"),
-                Notification(institution=institution, user=admin_user, title="Urgent Note Reminder", message="Confirm Apex Cloud Executive Seating & NDA", link="/official-notes"),
-                Notification(institution=institution, user=admin_user, title="Scheduled Guest Today (14:30)", message="Olivia Vance & Product Team — Executive Lounge", link="/visits"),
+                Notification(institution=institution, recipient=admin_user, title="Upcoming Meeting (15:00)", message="Apex Cloud Partnership Review — Conference Room 2", link="/meetings"),
+                Notification(institution=institution, recipient=admin_user, title="Task Progress Updated (75%)", message="Finalize Q4 Enterprise SLA Package updated by Claire Bennett", link="/tasks"),
+                Notification(institution=institution, recipient=admin_user, title="Urgent Note Reminder", message="Confirm Apex Cloud Executive Seating & NDA", link="/official-notes"),
+                Notification(institution=institution, recipient=admin_user, title="Scheduled Guest Today (14:30)", message="Olivia Vance & Product Team — Executive Lounge", link="/visits"),
             ]
         )
 

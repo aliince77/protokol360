@@ -374,7 +374,7 @@ class InstitutionViewSet(viewsets.ModelViewSet):
             notifications = [
                 Notification(
                     institution=institution,
-                    user=u,
+                    recipient=u,
                     title=subject[:180],
                     message=message[:500],
                     link="/help",
