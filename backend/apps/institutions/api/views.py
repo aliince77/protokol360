@@ -351,15 +351,21 @@ class InstitutionViewSet(viewsets.ModelViewSet):
                 send_protokol360_email(
                     subject=f"Protokol360 Destek: {subject}",
                     recipient_list=recipient_emails,
-                    body_text=(
+                    plain_text=(
                         f"{message}\n\n"
                         f"Kurum: {institution.name}\n"
-                        f"Platform: {PUBLIC_SITE_URL}\n"
+                        f"Platform: {PUBLIC_SITE_URL}/help\n"
                         "Destek için bu e-postayı yanıtlayabilir veya uygulama içi Yardım & Kılavuz bölümünü inceleyebilirsiniz."
                     ),
-                    heading=subject,
-                    intro=message,
-                    cta_label="Protokol360'a Git",
+                    badge="Kurumsal Destek",
+                    title=subject,
+                    greeting=f"Sayın {institution.name} Yetkilisi,",
+                    paragraphs=[
+                        p.strip() for p in message.splitlines() if p.strip()
+                    ]
+                    or [message],
+                    details=[("Kurum", institution.name)],
+                    cta_label="Yardım & Kılavuzu Aç",
                     cta_url=f"{PUBLIC_SITE_URL}/help",
                 )
                 emailed_count = len(recipient_emails)

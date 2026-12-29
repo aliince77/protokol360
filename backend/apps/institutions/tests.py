@@ -186,7 +186,13 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(pub_before.data["reference_institutions"], [])
 
         # Viewer cannot change institution reference permission
-        self.client.force_authenticate(user=self.viewer)
+        viewer = User.objects.create_user(
+            username="inst-viewer-ref",
+            password="Str0ng-password!",
+            institution=self.institution_a,
+        )
+        assign_application_role(viewer, VIEWER)
+        self.client.force_authenticate(user=viewer)
         forbidden = self.client.patch(
             "/api/v1/institutions/my-reference-permission/",
             {"allow_public_reference": True},
@@ -238,6 +244,8 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(first_inst["usage_summary"]["status"], "inactive")
 
         # System admin sends outreach message
+        self.institution_admin.email = "admin@kuruma.example.com"
+        self.institution_admin.save(update_fields=["email"])
         mail.outbox.clear()
         outreach_res = self.client.post(
             f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
@@ -511,7 +519,13 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(pub_before.data["reference_institutions"], [])
 
         # Viewer cannot change institution reference permission
-        self.client.force_authenticate(user=self.viewer)
+        viewer = User.objects.create_user(
+            username="inst-viewer-ref",
+            password="Str0ng-password!",
+            institution=self.institution_a,
+        )
+        assign_application_role(viewer, VIEWER)
+        self.client.force_authenticate(user=viewer)
         forbidden = self.client.patch(
             "/api/v1/institutions/my-reference-permission/",
             {"allow_public_reference": True},
@@ -563,6 +577,8 @@ class InstitutionApiTests(APITestCase):
         self.assertEqual(first_inst["usage_summary"]["status"], "inactive")
 
         # System admin sends outreach message
+        self.institution_admin.email = "admin@kuruma.example.com"
+        self.institution_admin.save(update_fields=["email"])
         mail.outbox.clear()
         outreach_res = self.client.post(
             f"/api/v1/institutions/{self.institution_a.id}/send-outreach/",
